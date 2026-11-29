@@ -719,6 +719,77 @@ int powerLiveCandleDirection(string symbol,ENUM_TIMEFRAMES timeframe){
    if(current[0].close<current[0].open)return -1;
    return 0;
 }
+long powerDashboardCurrentTickVolume(string symbol,ENUM_TIMEFRAMES timeframe){
+   MqlRates current[];
+   ArraySetAsSeries(current,true);
+   if(CopyRates(symbol,timeframe,0,1,current)!=1)return 0;
+   return current[0].tick_volume;
+}
+void powerDashboardCandleCard(string symbol,ENUM_TIMEFRAMES timeframe,string tfName,
+                               int x,int y,long maxVolume,color bull,color bear,color neutral,
+                               color card,color edge){
+   string base=RAYYAN_DASH_PREFIX+"MTF_"+tfName+"_";
+   powerDashboardBox(base+"CARD",x,y,90,82,card,edge);
+   MqlRates current[];
+   ArraySetAsSeries(current,true);
+   if(CopyRates(symbol,timeframe,0,1,current)!=1){
+      powerDashboardLabel(base+"TITLE",tfName,x+7,y+3,neutral,8);
+      powerDashboardLabel(base+"WAIT","WAIT DATA",x+12,y+35,neutral,7);
+      ObjectDelete(0,base+"OPEN"); ObjectDelete(0,base+"WICK");
+      ObjectDelete(0,base+"BODY"); ObjectDelete(0,base+"VOLBG");
+      ObjectDelete(0,base+"VOL");
+      return;
+   }
+
+   double candleOpen=current[0].open;
+   double candleClose=current[0].close;
+   double candleHigh=current[0].high;
+   double candleLow=current[0].low;
+   double point=SymbolInfoDouble(symbol,SYMBOL_POINT);
+   if(point<=0.0)point=0.00001;
+   double rawRange=candleHigh-candleLow;
+   if(rawRange<point)rawRange=point*10.0;
+   // Auto-fit the complete wick range with padding, so long candles never clip.
+   double padding=MathMax(rawRange*0.18,point*2.0);
+   double scaleLow=candleLow-padding;
+   double scaleHigh=candleHigh+padding;
+   double scaleRange=scaleHigh-scaleLow;
+   if(scaleRange<=0.0)scaleRange=point*10.0;
+
+   int plotTop=y+19;
+   int plotBottom=y+50;
+   int plotHeight=plotBottom-plotTop;
+   int yHigh=plotBottom-(int)MathRound((candleHigh-scaleLow)/scaleRange*plotHeight);
+   int yLow=plotBottom-(int)MathRound((candleLow-scaleLow)/scaleRange*plotHeight);
+   int yOpen=plotBottom-(int)MathRound((candleOpen-scaleLow)/scaleRange*plotHeight);
+   int yClose=plotBottom-(int)MathRound((candleClose-scaleLow)/scaleRange*plotHeight);
+   yHigh=(int)MathMax(plotTop,MathMin(plotBottom,yHigh));
+   yLow=(int)MathMax(plotTop,MathMin(plotBottom,yLow));
+   yOpen=(int)MathMax(plotTop,MathMin(plotBottom,yOpen));
+   yClose=(int)MathMax(plotTop,MathMin(plotBottom,yClose));
+
+   int direction=(candleClose>candleOpen?1:(candleClose<candleOpen?-1:0));
+   color candleColor=(direction>0?bull:(direction<0?bear:neutral));
+   powerDashboardLabel(base+"TITLE",tfName,x+7,y+3,candleColor,8);
+
+   // The horizontal OPEN guide is colored by the live candle direction.
+   powerDashboardBox(base+"OPEN",x+17,yOpen,56,1,candleColor,candleColor);
+   powerDashboardLabel(base+"OPENMARK","O",x+7,yOpen-5,candleColor,6);
+
+   int wickTop=(int)MathMin(yHigh,yLow);
+   int wickHeight=(int)MathMax(1,MathAbs(yLow-yHigh)+1);
+   powerDashboardBox(base+"WICK",x+44,wickTop,2,wickHeight,candleColor,candleColor);
+   int bodyTop=(int)MathMin(yOpen,yClose);
+   int bodyHeight=(int)MathMax(2,MathAbs(yClose-yOpen));
+   powerDashboardBox(base+"BODY",x+39,bodyTop,12,bodyHeight,candleColor,candleColor);
+
+   long tickVolume=current[0].tick_volume;
+   powerDashboardLabel(base+"TV","TV "+(string)tickVolume,x+7,y+54,C'190,205,220',7);
+   powerDashboardBox(base+"VOLBG",x+19,y+69,52,7,C'48,59,75',C'48,59,75');
+   int volumeWidth=(maxVolume>0?(int)MathRound(52.0*(double)tickVolume/(double)maxVolume):1);
+   volumeWidth=(int)MathMax(1,MathMin(52,volumeWidth));
+   powerDashboardBox(base+"VOL",x+19,y+69,volumeWidth,7,candleColor,candleColor);
+}
 void powerDashboardDelete(){
    ObjectsDeleteAll(0,RAYYAN_DASH_PREFIX);
 }
@@ -922,6 +993,19 @@ void powerDashboardRefresh(bool force=false){
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKVALUE",
       (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),182,472,
       (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),13);
+
+   // One live candle per timeframe; volume bars show current broker tick volume.
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"MTFHEAD","LIVE M15 / H1 / H4 CANDLES + TICK VOLUME",
+      19,501,C'185,200,220',8);
+   long volumeM15=powerDashboardCurrentTickVolume(symbol,PERIOD_M15);
+   long volumeH1=powerDashboardCurrentTickVolume(symbol,PERIOD_H1);
+   long volumeH4=powerDashboardCurrentTickVolume(symbol,PERIOD_H4);
+   long maxLiveVolume=volumeM15;
+   if(volumeH1>maxLiveVolume)maxLiveVolume=volumeH1;
+   if(volumeH4>maxLiveVolume)maxLiveVolume=volumeH4;
+   powerDashboardCandleCard(symbol,PERIOD_M15,"M15",18,514,maxLiveVolume,bull,bear,neutral,card,edge);
+   powerDashboardCandleCard(symbol,PERIOD_H1,"H1",114,514,maxLiveVolume,bull,bear,neutral,card,edge);
+   powerDashboardCandleCard(symbol,PERIOD_H4,"H4",210,514,maxLiveVolume,bull,bear,neutral,card,edge);
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5RING");
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5CLOCK");
