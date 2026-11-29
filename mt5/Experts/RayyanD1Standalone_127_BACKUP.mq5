@@ -3384,8 +3384,6 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       int side=(isBuy?1:-1);
       double executable=(isBuy?tick.bid:tick.ask);
       double entry=PositionGetDouble(POSITION_PRICE_OPEN);
-      double brokerSL=PositionGetDouble(POSITION_SL);
-      double slBoundary=(brokerSL>0.0?brokerSL:entry);
       bool m5Break=powerA6StructureBreak(symbol,PERIOD_M5,isBuy,12);
       int macroStructure=powerCachedConsensusStructure(index,symbol);
       int m15Structure=powerConfirmedSwingStructure(symbol,PERIOD_M15);
@@ -3393,11 +3391,9 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       bool rescueTrendStillAgainst=(macroStructure==-side&&
                                     (m15Structure==-side||m15Break)&&m5Break);
 
-      // Independent recovery gate: price must be outside the existing
-      // peak-to-SL loss zone, projected net must be positive, and closed M5
-      // swing structure must confirm the original position direction.
-      // M15 is deliberately not required. Rescue phase mechanics below remain
-      // unchanged unless this complete recovery gate is satisfied.
+      // Recovery gate: price must be outside the peak-to-entry/open zone,
+      // projected net must be positive, and both closed M5 and M15 structures
+      // must confirm the original position direction.
       string peakPriceKey="PW_PEAK_"+suffix;
       double peakPrice=(GlobalVariableCheck(peakPriceKey)?GlobalVariableGet(peakPriceKey):entry);
       double recoveryTolerance=tickSize*0.1;
@@ -3428,9 +3424,10 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
             if(GlobalVariableCheck(rescueKey))GlobalVariableDel(rescueKey);
          }
          Print("POWERFULL MODE RECOVERY symbol=",symbol," ticket=",ticket,
-            " mode=TREND_HOLD reason=OUTSIDE_LOSS_ZONE_AND_POSITIVE_NET_AND_M5_CONFIRMED",
-            " outside_loss_zone=true projected_net=",DoubleToString(rescueNet,2),
-            " m5_structure=",recoveryM5," m15_required=false",
+            " mode=TREND_HOLD reason=PEAK_TO_ENTRY_OUTSIDE_POSITIVE_NET_M5_M15_CONFIRMED",
+            " outside_peak_to_entry_zone=true projected_net=",DoubleToString(rescueNet,2),
+            " rescue_peak_net=",DoubleToString(rescuePeakNet,2),
+            " m5_structure=",recoveryM5," m15_structure=",recoveryM15," m15_required=true",
             " peak_price_preserved=true peak_net_preserved=true");
          continue;
       }
@@ -3447,8 +3444,8 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       double pullback=(GlobalVariableCheck(pullbackKey)?GlobalVariableGet(pullbackKey):0.0);
       double rebound2=(GlobalVariableCheck(rebound2Key)?GlobalVariableGet(rebound2Key):0.0);
 
-      // A negative-net rescue may close early only on confirmed M5+M15+H1/H4
-      // structural failure. A failed second rebound alone is not a loss-close.
+      // A negative-net rescue may close early only on the existing confirmed
+      // M5+M15+H1/H4 structural-failure rule. A failed second rebound alone is not a loss-close.
       // Broker SL and the hard-loss guard remain the final loss protections.
       bool newAdverse=(isBuy?executable<adverseExtreme-tickSize:executable>adverseExtreme+tickSize);
       if(newAdverse){
@@ -3523,7 +3520,7 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
             " pullback=",DoubleToString(pullback,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " rebound2=",DoubleToString(rebound2,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " m5_structure=",m5Structure," m5_break=",m5Break,
-            " sl_boundary=",DoubleToString(slBoundary,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)));
+            " entry_open=",DoubleToString(entry,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)));
          powerWriteLossRescueLog(ticket,symbol,isBuy,net,peakNet,adverseExtreme,executable,
             (isBuy?(adverseExtreme-executable):(executable-adverseExtreme))/tickSize,0,
             "REBOUND_PHASE_"+IntegerToString(phase));
@@ -3615,7 +3612,6 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
    string symbol=powerSymbols[index];
    double point=SymbolInfoDouble(symbol,SYMBOL_POINT),ts=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
    if(point<=0.0||ts<=0.0)return;
-   int consensusStructure=powerCachedConsensusStructure(index,symbol);
    MqlRates liveM5[],liveM15[];
    ArraySetAsSeries(liveM5,true); ArraySetAsSeries(liveM15,true);
    bool haveM5=(CopyRates(symbol,PERIOD_M5,0,1,liveM5)==1);
@@ -3674,25 +3670,21 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
       }
       string adverseKey="PW_LR_ADVERSE_TICKS_"+suffix;
       int side=(isBuy?1:-1);
-      int structure=consensusStructure; // H1/H4 macro consensus.
       int m5Structure=m5StructureNow;
       int m15Structure=m15StructureNow;
       bool m5LiveAgainst=(haveM5&&(isBuy?tick.bid<liveM5[0].open-ts*2.0:
                                              tick.ask>liveM5[0].open+ts*2.0));
       bool m5Against=(m5LiveAgainst||m5Structure==-side);
-      bool m15Against=(m15Structure==-side||
-                       (haveM15&&(isBuy?tick.bid<liveM15[0].open-ts*2.0:
-                                              tick.ask>liveM15[0].open+ts*2.0)));
       bool m5Break=(isBuy?m5BreakBuy:m5BreakSell);
       bool m15Break=(isBuy?m15BreakBuy:m15BreakSell);
-      double lossProgress=(hard>0.0?MathMax(0.0,adverse)/hard:0.0);
 
-      // NET PROFIT LOCK: use projected net profit, not price-distance retracement.
-      // Activate the 25% trail only when peak net profit reaches $2.
-      // The $0-$2 stage belongs to LOSS_RESCUE positive-value preservation.
-      // At $20 and above, retain the existing stepped protection percentages.
+      // NET PROFIT LOCK: floor percentages are measured from peak net profit.
+      // $2 to <$20: 25% trailing (75% floor).
+      // $20 to <$50: retain the existing 75% protection.
+      // $50 and above: retain the existing stepped protection percentages.
       double lockPercent=0.0;
-      if(peakNet>=2.0&&peakNet<50.0) lockPercent=0.75;
+      if(peakNet>=2.0&&peakNet<20.0) lockPercent=0.75;
+      else if(peakNet>=20.0&&peakNet<50.0) lockPercent=0.75;
       else if(peakNet>=50.0&&peakNet<100.0) lockPercent=0.80;
       else if(peakNet>=100.0&&peakNet<200.0) lockPercent=0.85;
       else if(peakNet>=200.0&&peakNet<500.0) lockPercent=0.88;
@@ -3732,21 +3724,21 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
             " ticket=",ticket," floor=",DoubleToString(protectedFloor,2));
       }
 
-      // The loss zone is measured from the best post-entry candle extreme to SL,
-      // NOT from entry to SL. Entry remains only the position's opening price.
-      double slBoundary=(brokerSL>0.0?brokerSL:(isBuy?entry-hard:entry+hard));
-      bool lossZone=(hard>0.0&&
-         (isBuy?(executable<peakPrice-ts*0.1&&executable>slBoundary+ts*0.1):
-                (executable>peakPrice+ts*0.1&&executable<slBoundary-ts*0.1)));
-      // TREND_HOLD has priority until price is in the loss zone and M5 shows
-      // counter-pressure or a confirmed M5 structural break.
-      // TREND_CONFLICT requires closed M15 structure/break plus H1/H4 macro
-      // consensus against the position. M5 alone is never enough to arm rescue.
+      // LOSS_RESCUE activation zone is measured only from the tracked peak to
+      // the position entry/open price. SL and synthetic hard-loss boundaries
+      // are not used to define this zone.
+      double lossZoneTolerance=ts*0.1;
+      bool lossZone=(isBuy?
+         (executable<peakPrice-lossZoneTolerance&&executable>entry+lossZoneTolerance):
+         (executable>peakPrice+lossZoneTolerance&&executable<entry-lossZoneTolerance));
+      // Activation requires all three locked confirmations:
+      // 1) price is inside the peak-to-entry loss zone;
+      // 2) M15 structure or confirmed M15 break conflicts with the position;
+      // 3) M5 counter-pressure/structure or confirmed M5 break confirms failure.
+      // H1/H4 macro direction is not an activation requirement.
       bool m15ConfirmedAgainst=(m15Structure==-side||m15Break);
-      bool macroConfirmedAgainst=(structure==-side);
-      bool trendConflict=(m15ConfirmedAgainst&&macroConfirmedAgainst);
       bool failureConfirmed=(m5Against||m5Break);
-      bool rescueRequired=(lossZone&&trendConflict&&failureConfirmed);
+      bool rescueRequired=(lossZone&&m15ConfirmedAgainst&&failureConfirmed);
       if(mode==POWERFULL_MODE_LOSS_RESCUE){
          // Once LOSS_RESCUE is armed, its per-ticket rebound state machine owns
          // the decision until it closes the position or confirms recovery.
@@ -3759,10 +3751,10 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
             GlobalVariableSet(modeKey,(double)POWERFULL_MODE_LOSS_RESCUE);
             if(GlobalVariableCheck(adverseKey))GlobalVariableDel(adverseKey);
             Print("POWERFULL MODE symbol=",symbol," ticket=",ticket,
-               " mode=LOSS_RESCUE reason=LOSS_ZONE_AND_TREND_CONFLICT_CONFIRMED",
-               " trend_conflict=true h1_h4_structure=",structure," m5_against=",m5Against," m15_against=",m15Against,
-               " loss_zone_from_extreme=",DoubleToString(peakPrice,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-               " sl_boundary=",DoubleToString(slBoundary,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
+               " mode=LOSS_RESCUE reason=PEAK_TO_ENTRY_ZONE_M15_CONFLICT_M5_FAILURE",
+               " m15_conflict=",m15ConfirmedAgainst," m5_failure=",failureConfirmed,
+               " loss_zone_peak=",DoubleToString(peakPrice,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
+               " entry_boundary=",DoubleToString(entry,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
                " action=START_PER_TICKET_REBOUND_STRUCTURE");
          }
          continue;
@@ -3771,10 +3763,10 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
       GlobalVariableSet(modeKey,(double)initialMode);
       Print("POWERFULL MODE INIT symbol=",symbol," ticket=",ticket,
          " mode=",(initialMode==POWERFULL_MODE_LOSS_RESCUE?"LOSS_RESCUE":"TREND_HOLD"),
-         " trend_conflict=",trendConflict," h1_h4_structure=",structure," m5_structure=",m5Structure," m15_structure=",m15Structure,
-         " m5_against=",m5Against," m15_against=",m15Against,
+         " m15_conflict=",m15ConfirmedAgainst," m5_failure=",failureConfirmed,
+         " m5_structure=",m5Structure," m15_structure=",m15Structure,
          " m5_break=",m5Break," m15_break=",m15Break,
-         " sl_progress=",DoubleToString(lossProgress*100.0,1),"% projected_net=",DoubleToString(currentNet,2),
+         " peak_to_entry_loss_zone=",lossZone," projected_net=",DoubleToString(currentNet,2),
          " peak_net_tracked=",DoubleToString(peakNet,2));
    }
    powerManageLossRescue(index,tick,hasPreviousTick,previousBid,previousAsk);
