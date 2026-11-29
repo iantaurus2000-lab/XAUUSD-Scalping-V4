@@ -112,3 +112,19 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Tata letak: bagian panel di bawah harga realtime digeser secukupnya agar label spread tidak bertumpuk; panel diperluas untuk menjaga seluruh isi tetap terlihat.
 - Status: **SOURCE UPDATED ONLY — belum build/compile**. Build #166 tetap artifact terakhir yang berhasil dikompilasi.
 - EA original #127 tetap tidak diubah.
+
+
+## Revisi panel multiframe candle aktual — source-only
+- Branch: `RAYYAN`
+- Source BACKUP commit: `c550c583b68e6bf78e2242cce2d7e6edfc0619a4`
+- Blob SHA BACKUP: `c49f6783123d3f169b0919a73ace53923b964935`
+- Basis tampilan spread: revisi Spread #167; guard validasi tick yang aman dari revisi berikutnya tetap dipertahankan.
+- Ditambahkan tiga kartu candle aktual: M15, H1, H4; masing-masing hanya candle berjalan (shift 0).
+- Setiap kartu menggambar wick, body, garis horizontal Open, angka tick volume aktual, dan batang tick volume.
+- Warna candle dan garis Open mengikuti candle berjalan: bullish hijau, bearish merah, doji netral.
+- Skala harga setiap kartu menyesuaikan otomatis berdasarkan High-Low candle ditambah padding 18%, agar candle panjang tetap terlihat utuh di area panel.
+- Batang volume dinormalisasi relatif terhadap tick volume terbesar di antara tiga candle aktual; angka TV tetap menampilkan nilai tick volume broker yang sebenarnya.
+- Penempatan berada di bawah floating P/L; panel existing dipertahankan.
+- Perubahan hanya visual/panel BACKUP. Tidak mengubah entry POWERFULL, TREND_HOLD, LOSS_RESCUE, Profit Lock, spread policy, atau manajemen posisi.
+- EA original `mt5/Experts/RayyanD1Standalone.mq5` tetap dilindungi dan tidak diubah (SHA tetap `eeb24edef340ba11563f5e429be1b348c5df51d0`).
+- Status: source diperbarui; kompilasi untuk revisi multiframe belum diverifikasi. Build #167 tetap artifact pilihan sebelumnya sampai build terbaru dikonfirmasi.
