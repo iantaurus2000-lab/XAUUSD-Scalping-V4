@@ -100,3 +100,15 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Perubahan: menambahkan Emergency Close saat Projected Net `>$0` dan `<$2`, peak net masih `<$2`, serta M5/M15/H1/H4 tidak mendukung arah posisi; menambahkan jalur aktivasi langsung TREND_HOLD saat peak net `>$2` dan M15/H1/H4 searah.
 - Ketentuan lama Early Exit, recovery TREND_HOLD, entry POWERFULL, Profit Lock, LOSS_RESCUE, dan proteksi EA original tetap dipertahankan.
 - Catatan: hasil compile sukses; tetap lakukan forward test di akun demo MT5 sebelum live.
+
+## Revisi panel kontrol MT5 — spread aktual (source only)
+- Tanggal: 2026-11-29
+- Branch: `RAYYAN`
+- Source commit: `3e6837837f4ff222b9e31d51bcb279b42aff646d`
+- Backup source blob SHA: `bda2627d54f548152f0e3fbff25f4d90d6ef1fc4`
+- Penambahan: nilai SPREAD aktual ditampilkan tepat di bawah harga realtime pada panel dashboard.
+- Perhitungan: `(Ask - Bid) / SYMBOL_POINT`, ditampilkan dalam broker points dan diperbarui melalui refresh dashboard.
+- Sifat: tampilan/informasi saja; tidak menjadi filter entry, tidak memblokir order, dan tidak mengubah strategi POWERFULL.
+- Tata letak: bagian panel di bawah harga realtime digeser secukupnya agar label spread tidak bertumpuk; panel diperluas untuk menjaga seluruh isi tetap terlihat.
+- Status: **SOURCE UPDATED ONLY — belum build/compile**. Build #166 tetap artifact terakhir yang berhasil dikompilasi.
+- EA original #127 tetap tidak diubah.
