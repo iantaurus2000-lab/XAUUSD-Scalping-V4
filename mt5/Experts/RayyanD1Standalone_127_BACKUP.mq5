@@ -3388,8 +3388,8 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       int macroStructure=powerCachedConsensusStructure(index,symbol);
       int m15Structure=powerConfirmedSwingStructure(symbol,PERIOD_M15);
       bool m15Break=powerA6StructureBreak(symbol,PERIOD_M15,isBuy,8);
-      bool rescueTrendStillAgainst=(macroStructure==-side&&
-                                    (m15Structure==-side||m15Break)&&m5Break);
+      // Early exit uses M5 and M15 structure only; H1/H4 is excluded.
+      bool rescueTrendStillAgainst=((m15Structure==-side||m15Break)&&m5Break);
 
       // Recovery gate: price must be outside the peak-to-entry/open zone,
       // projected net must be positive, and both closed M5 and M15 structures
@@ -3444,8 +3444,8 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       double pullback=(GlobalVariableCheck(pullbackKey)?GlobalVariableGet(pullbackKey):0.0);
       double rebound2=(GlobalVariableCheck(rebound2Key)?GlobalVariableGet(rebound2Key):0.0);
 
-      // A negative-net rescue may close early only on the existing confirmed
-      // M5+M15+H1/H4 structural-failure rule. A failed second rebound alone is not a loss-close.
+      // A negative-net rescue may close early only when M5 and M15 confirm
+      // structural failure. A failed second rebound alone is not a loss-close.
       // Broker SL and the hard-loss guard remain the final loss protections.
       bool newAdverse=(isBuy?executable<adverseExtreme-tickSize:executable>adverseExtreme+tickSize);
       if(newAdverse){
@@ -3457,7 +3457,7 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       if(adverseExtensionPending&&rescueNet>0.0&&rescueTrendStillAgainst){
          Print("POWERFULL LOSS_RESCUE EARLY EXIT symbol=",symbol," ticket=",ticket,
             " new_adverse_extreme=",DoubleToString(adverseExtreme,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-            " m5_break=true m15_structure=",m15Structure," h1_h4_structure=",macroStructure,
+            " m5_break=true m15_structure=",m15Structure,
             " projected_net=",DoubleToString(rescueNet,2),
             " action=CLOSE_CONFIRMED_MTF_FAILURE");
          if(powerClosePosition(ticket,"LOSS_RESCUE_CONFIRMED_MTF_FAILURE")){
