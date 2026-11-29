@@ -3387,8 +3387,16 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       bool m5Break=powerA6StructureBreak(symbol,PERIOD_M5,isBuy,12);
       int m15Structure=powerConfirmedSwingStructure(symbol,PERIOD_M15);
       bool m15Break=powerA6StructureBreak(symbol,PERIOD_M15,isBuy,8);
-      // Early exit uses M5 and M15 structure only; H1/H4 is excluded.
+      // Additional emergency/activation paths read H1 and H4 independently.
+      int h1Structure=powerConfirmedSwingStructure(symbol,PERIOD_H1);
+      int h4Structure=powerConfirmedSwingStructure(symbol,PERIOD_H4);
+      // Preserve the original Early Exit confirmation exactly as it was.
       bool rescueTrendStillAgainst=((m15Structure==-side||m15Break)&&m5Break);
+      // "Not supporting" includes an opposing or neutral confirmed structure.
+      bool m5NotSupporting=(m5Structure!=side||m5Break);
+      bool m15NotSupporting=(m15Structure!=side||m15Break);
+      bool h1NotSupporting=(h1Structure!=side);
+      bool h4NotSupporting=(h4Structure!=side);
 
       // Recovery gate: price must be outside the peak-to-entry/open zone,
       // projected net must be positive, and both closed M5 and M15 structures
@@ -3410,6 +3418,49 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       string rescuePeakNetKey="PW_PEAK_NET_"+suffix;
       double rescuePeakNet=(GlobalVariableCheck(rescuePeakNetKey)?
          GlobalVariableGet(rescuePeakNetKey):MathMax(0.0,rescueNet));
+
+      // ADDITIVE EMERGENCY CLOSE: only before the $2 peak-profit Profit Lock
+      // activation. All four timeframes must no longer support the open side,
+      // and live Projected Net must be positive but still below $2.
+      // This is an additional immediate-close path; the original Early Exit
+      // below remains intact and independently available.
+      if(rescuePeakNet<2.0&&rescueNet>0.0&&rescueNet<2.0&&
+         m5NotSupporting&&m15NotSupporting&&h1NotSupporting&&h4NotSupporting){
+         Print("POWERFULL LOSS_RESCUE EMERGENCY CLOSE symbol=",symbol," ticket=",ticket,
+            " projected_net=",DoubleToString(rescueNet,2),
+            " peak_net=",DoubleToString(rescuePeakNet,2),
+            " m5_structure=",m5Structure," m15_structure=",m15Structure,
+            " h1_structure=",h1Structure," h4_structure=",h4Structure,
+            " reason=ALL_M5_M15_H1_H4_NOT_SUPPORTING_BEFORE_PROFIT_LOCK",
+            " action=CLOSE_IMMEDIATELY");
+         if(powerClosePosition(ticket,"LOSS_RESCUE_EMERGENCY_MTF_FAILURE_POSITIVE_NET_BELOW_2")){
+            closedAny=true;closedCount++;continue;
+         }
+      }
+
+      // ADDITIVE TREND_HOLD ACTIVATION: once peak net is strictly above $2,
+      // M15/H1/H4 alignment may activate TREND_HOLD immediately. Profit Lock
+      // has already been evaluated with priority in powerManagePositions.
+      // The original recovery gate below is retained unchanged as another path.
+      if(rescuePeakNet>2.0&&recoveryM15==side&&h1Structure==side&&h4Structure==side){
+         GlobalVariableSet(modeKey,(double)POWERFULL_MODE_TREND_HOLD);
+         string directHoldKeys[7]={"PW_LR_PHASE_","PW_LR_ADVERSE_","PW_LR_RB1_",
+            "PW_LR_PULLBACK_","PW_LR_RB2_","PW_LR_ADVERSE_BREAK_","PW_LR_WAS_NEG_"};
+         for(int k=0;k<ArraySize(directHoldKeys);k++){
+            string directHoldKey=directHoldKeys[k]+suffix;
+            if(GlobalVariableCheck(directHoldKey))GlobalVariableDel(directHoldKey);
+         }
+         Print("POWERFULL MODE DIRECT ACTIVATION symbol=",symbol," ticket=",ticket,
+            " mode=TREND_HOLD reason=PEAK_ABOVE_2_M15_H1_H4_ALIGNED",
+            " peak_net=",DoubleToString(rescuePeakNet,2),
+            " projected_net=",DoubleToString(rescueNet,2),
+            " m15_structure=",recoveryM15," h1_structure=",h1Structure,
+            " h4_structure=",h4Structure,
+            " profit_lock=ACTIVE_OR_ALREADY_ARMED",
+            " legacy_recovery_gate=RETAINED");
+         continue;
+      }
+
       // Before the $2 net-profit activation threshold, LOSS_RESCUE retains
       // ownership of the position even during a temporary positive recovery.
       // This prevents TREND_HOLD from bypassing the positive-value rescue stage.
