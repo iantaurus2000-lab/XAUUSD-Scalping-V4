@@ -128,3 +128,18 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Perubahan hanya visual/panel BACKUP. Tidak mengubah entry POWERFULL, TREND_HOLD, LOSS_RESCUE, Profit Lock, spread policy, atau manajemen posisi.
 - EA original `mt5/Experts/RayyanD1Standalone.mq5` tetap dilindungi dan tidak diubah (SHA tetap `eeb24edef340ba11563f5e429be1b348c5df51d0`).
 - Status: source diperbarui; kompilasi untuk revisi multiframe belum diverifikasi. Build #167 tetap artifact pilihan sebelumnya sampai build terbaru dikonfirmasi.
+
+
+## Revisi panel: posisi Live Candle Direction dan harga realtime M5
+- Branch: `RAYYAN`
+- Source BACKUP commit: `9da9c6c3a2d791b7a8c73a403691589d5e515700`
+- Blob SHA BACKUP: `121d1de2289096612bac8baf2625200c5b0622b8`
+- Dasar tampilan: multiframe candle M15/H1/H4 yang sudah berhasil dikompilasi pada Build #169.
+- LIVE CANDLE DIRECTION dinaikkan ke baris y=78, sejajar dengan label SPREAD.
+- Kartu arah M15/H1/H4 dinaikkan 18 px; seluruh bagian panel di bawahnya juga digeser naik 18 px, termasuk statistik, entry, profit/loss, daftar posisi terbuka, floating P/L, dan tiga kartu candle aktual.
+- Baris posisi terbuka disesuaikan naik 18 px agar tetap berada dalam area panel.
+- Harga realtime di bagian atas sekarang mengambil close candle M5 berjalan (shift 0), yang merepresentasikan Bid berjalan; bila data candle belum tersedia, memakai Bid tick live sebagai fallback. Warna harga mengikuti arah candle M5 aktual.
+- Spread tetap dihitung dari Ask-Bid aktual dan bersifat informasi saja, tidak menjadi filter entry.
+- Tidak mengubah strategi entry POWERFULL, TREND_HOLD, LOSS_RESCUE, Profit Lock, atau manajemen posisi.
+- EA original `mt5/Experts/RayyanD1Standalone.mq5` tetap tidak diubah; SHA: `eeb24edef340ba11563f5e429be1b348c5df51d0`.
+- Build #169 sebelumnya berhasil; kompilasi revisi panel ini menunggu hasil workflow berikutnya.
