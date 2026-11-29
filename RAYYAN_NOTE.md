@@ -50,3 +50,37 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Commit: `de430774e6296fbf3804fd82321d396a9afbba09`
 - Workflow run ID: `46000490694`
 - Perubahan: harga realtime MT5 dipindahkan ke bawah status ALGO, rata kanan, font lebih besar dan tebal.
+
+## Tambahan manajemen posisi — dikunci untuk kelanjutan obrolan
+
+**Status: DIKUNCI sebagai tambahan. Seluruh aturan lama tetap berlaku dan tidak boleh diganti, dihapus, atau ditafsirkan ulang.**
+
+### Emergency Close sebelum Profit Lock
+- Berlaku hanya untuk posisi LOSS_RESCUE yang peak net profit-nya masih di bawah $2 (Profit Lock belum aktif).
+- Projected Net harus positif: lebih besar dari $0 dan kurang dari $2.
+- Struktur M5, M15, H1, dan H4 semuanya sudah tidak mendukung arah posisi yang sedang terbuka.
+- Jika seluruh kondisi terpenuhi bersamaan, tutup order segera; tidak menunggu adverse-extension tambahan.
+- Jalur Early Exit LOSS_RESCUE lama tetap dipertahankan sebagai jalur tersendiri.
+- Begitu peak net profit mencapai $2, aturan Profit Lock lama yang berlaku; Emergency Close sub-$2 tidak mengambil alih Profit Lock.
+
+### Aktivasi langsung TREND_HOLD — jalur tambahan
+- Jika peak net profit lebih besar dari $2 dan struktur M15, H1, serta H4 searah dengan posisi BUY/SELL, aktifkan TREND_HOLD langsung.
+- Profit Lock yang sudah dikunci tetap aktif dan memiliki prioritas close sesuai floor.
+- Jalur ini ditambahkan tanpa menghapus atau mengganti jalur pemulihan TREND_HOLD lama (outside peak-to-entry zone, projected net positif, M5+M15 searah).
+- Jika syarat tambahan ini tidak terpenuhi, jalur pemulihan lama tetap berjalan seperti sebelumnya.
+
+### Profit Lock — tetap
+- Peak $2–<$20: floor 75% (trailing 25%).
+- Peak $20–<$50: floor 75%.
+- Peak $50–<$100: floor 80%.
+- Peak $100–<$200: floor 85%.
+- Peak $200–<$500: floor 88%.
+- Peak $500+: floor 90%.
+- Tidak mengubah mapping, nilai floor, maupun prioritas Profit Lock.
+
+### Batas perubahan dan perlindungan
+- Semua aturan POWERFULL entry #162 tetap terkunci.
+- Semua aturan LOSS_RESCUE, zona peak-to-entry, hard-loss guard, recovery lama, TREND_HOLD, dan Profit Lock yang sudah ada tetap dipertahankan.
+- EA original `mt5/Experts/RayyanD1Standalone.mq5` tidak boleh diubah atau dikompilasi.
+- Semua perubahan hanya pada `mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5`, branch `RAYYAN`.
+- Catatan ini menjadi pegangan untuk obrolan berikutnya; tidak boleh ada perubahan strategi tanpa izin eksplisit.
