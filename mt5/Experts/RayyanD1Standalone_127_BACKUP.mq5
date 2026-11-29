@@ -856,11 +856,11 @@ void powerDashboardOpenPositions(string symbol,color bull,color bear,color neutr
       string line=sideText+"  "+DoubleToString(volume,2)+"  @ "+DoubleToString(entry,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
                   "   "+(net>=0?"+":"")+DoubleToString(net,2);
       color lineColor=(net>0?bull:(net<0?bear:neutral));
-      powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(row),line,27,374+row*18,lineColor,8);
+      powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(row),line,27,356+row*18,lineColor,8);
       row++;
    }
    for(int j=row;j<5;j++)ObjectDelete(0,RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(j));
-   if(row==0)powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPEN0","No open POWERFULL positions",27,374,neutral,8);
+   if(row==0)powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPEN0","No open POWERFULL positions",27,356,neutral,8);
 }
 void powerDashboardRefresh(bool force=false){
    if(!StandaloneD1Mode)return;
@@ -898,10 +898,16 @@ void powerDashboardRefresh(bool force=false){
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SYMBOL",symbol,19,47,C'175,195,220',8);
    MqlTick dashTick={0}; string quoteText="PRICE WAITING";
    int quoteDigits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
-   color quoteColor=(m15>0?bull:(m15<0?bear:neutral));
+   int m5Direction=powerLiveCandleDirection(symbol,PERIOD_M5);
+   color quoteColor=(m5Direction>0?bull:(m5Direction<0?bear:neutral));
    bool haveDashTick=SymbolInfoTick(symbol,dashTick)&&dashTick.bid>0.0&&dashTick.ask>=dashTick.bid;
-   if(haveDashTick)quoteText=DoubleToString(dashTick.bid,quoteDigits);
-   // Put the live MT5 quote directly below ALGO status on the right side.
+   MqlRates liveM5[];
+   ArraySetAsSeries(liveM5,true);
+   if(CopyRates(symbol,PERIOD_M5,0,1,liveM5)==1)
+      quoteText=DoubleToString(liveM5[0].close,quoteDigits);
+   else if(haveDashTick)
+      quoteText=DoubleToString(dashTick.bid,quoteDigits);
+   // Live price is the forming M5 candle close (current Bid), colored by M5 direction.
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"QUOTE",quoteText,202,59,quoteColor,15);
    // Actual live spread is display-only: current Ask minus current Bid in broker points.
    double spreadPoints=0.0;
@@ -917,41 +923,41 @@ void powerDashboardRefresh(bool force=false){
       (algoOn?C'24,74,58':C'83,56,34'),statusColor);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STATUS",(algoOn?"●  ALGO ON":"●  ALGO OFF"),211,32,statusColor,9);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"TRENDHEAD","LIVE CANDLE DIRECTION",19,96,C'185,200,220',8);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"M15BOX",18,112,90,43,card,edge);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"H1BOX",114,112,90,43,card,edge);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"H4BOX",210,112,90,43,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"M15","M15  "+powerDashboardDirectionText(m15),25,127,(m15>0?bull:(m15<0?bear:neutral)),8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"H1","H1    "+powerDashboardDirectionText(h1),121,127,(h1>0?bull:(h1<0?bear:neutral)),8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"H4","H4    "+powerDashboardDirectionText(h4),217,127,(h4>0?bull:(h4<0?bear:neutral)),8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"TRENDHEAD","LIVE CANDLE DIRECTION",19,78,C'185,200,220',8);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"M15BOX",18,94,90,43,card,edge);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"H1BOX",114,94,90,43,card,edge);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"H4BOX",210,94,90,43,card,edge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"M15","M15  "+powerDashboardDirectionText(m15),25,109,(m15>0?bull:(m15<0?bear:neutral)),8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"H1","H1    "+powerDashboardDirectionText(h1),121,109,(h1>0?bull:(h1<0?bear:neutral)),8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"H4","H4    "+powerDashboardDirectionText(h4),217,109,(h4>0?bull:(h4<0?bear:neutral)),8);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STATHEAD","SESSION PERFORMANCE",19,167,C'185,200,220',8);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"WINRATEBOX",18,182,138,51,card,edge);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"WINBOX",164,182,65,51,card,edge);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"LOSSBOX",237,182,63,51,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATE","WINRATE",27,190,C'185,200,220',8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEVAL",DoubleToString(winrate,2)+"%",27,205,(closed>0?bull:neutral),14);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINS","WIN",174,190,C'185,200,220',8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINSVAL",IntegerToString(wins),174,206,bull,13);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSES","LOSS",246,190,C'185,200,220',8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSESVAL",IntegerToString(losses),246,206,bear,13);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STATHEAD","SESSION PERFORMANCE",19,149,C'185,200,220',8);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"WINRATEBOX",18,164,138,51,card,edge);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"WINBOX",164,164,65,51,card,edge);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"LOSSBOX",237,164,63,51,card,edge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATE","WINRATE",27,172,C'185,200,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEVAL",DoubleToString(winrate,2)+"%",27,187,(closed>0?bull:neutral),14);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINS","WIN",174,172,C'185,200,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINSVAL",IntegerToString(wins),174,188,bull,13);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSES","LOSS",246,172,C'185,200,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSESVAL",IntegerToString(losses),246,188,bear,13);
 
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"ENTRYBOX",18,242,138,43,card,edge);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"CLOSEDBOX",164,242,136,43,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRIES","TOTAL ENTRY",27,249,C'185,200,220',8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRIESVAL",IntegerToString(entries),27,263,clrWhite,12);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"CLOSED","CLOSED TRADES",173,249,C'185,200,220',8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"CLOSEDVAL",IntegerToString(closed),173,263,clrWhite,12);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"ENTRYBOX",18,224,138,43,card,edge);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"CLOSEDBOX",164,224,136,43,card,edge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRIES","TOTAL ENTRY",27,231,C'185,200,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRIESVAL",IntegerToString(entries),27,245,clrWhite,12);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"CLOSED","CLOSED TRADES",173,231,C'185,200,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"CLOSEDVAL",IntegerToString(closed),173,245,clrWhite,12);
 
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"PROFITBOX",18,294,138,43,C'24,61,51',C'52,125,94');
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"LOSSVALBOX",164,294,136,43,C'69,39,45',C'143,69,78');
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFIT","TOTAL PROFIT",27,301,C'185,220,200',9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITVAL",DoubleToString(totalProfit,2),27,315,bull,13);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSS","TOTAL LOSS",173,301,C'230,190,195',9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSVAL",DoubleToString(totalLoss,2),173,315,bear,13);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"PROFITBOX",18,276,138,43,C'24,61,51',C'52,125,94');
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"LOSSVALBOX",164,276,136,43,C'69,39,45',C'143,69,78');
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFIT","TOTAL PROFIT",27,283,C'185,220,200',9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITVAL",DoubleToString(totalProfit,2),27,297,bull,13);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSS","TOTAL LOSS",173,283,C'230,190,195',9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSVAL",DoubleToString(totalLoss,2),173,297,bear,13);
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"REFRESH");
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPENHEAD","RUNNING ENTRY  /  OPEN POSITIONS",19,350,C'185,200,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPENHEAD","RUNNING ENTRY  /  OPEN POSITIONS",19,332,C'185,200,220',8);
    powerDashboardOpenPositions(symbol,bull,bear,neutral);
 
    // Live floating P/L and layer count are read directly from MT5 positions.
@@ -983,29 +989,29 @@ void powerDashboardRefresh(bool force=false){
    ObjectSetInteger(0,layerName,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,layerName,OBJPROP_HIDDEN,true);
 
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"FLOATBOX",18,455,282,42,
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"FLOATBOX",18,437,282,42,
       (floatingNet>=0?C'24,61,51':C'69,39,45'),(floatingNet>=0?C'52,125,94':C'143,69,78'));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATHEAD","LIVE FLOAT P/L (MT5)",27,458,C'220,225,235',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATHEAD","LIVE FLOAT P/L (MT5)",27,440,C'220,225,235',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATVALUE",
-      (floatingNet>=0?"+":"")+DoubleToString(floatingNet,2),27,470,
+      (floatingNet>=0?"+":"")+DoubleToString(floatingNet,2),27,452,
       (floatingNet>0?bull:(floatingNet<0?bear:neutral)),17);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKHEAD","SUM OF TICKET PEAKS",182,458,C'220,225,235',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKHEAD","SUM OF TICKET PEAKS",182,440,C'220,225,235',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKVALUE",
-      (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),182,472,
+      (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),182,454,
       (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),13);
 
    // One live candle per timeframe; volume bars show current broker tick volume.
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"MTFHEAD","LIVE M15 / H1 / H4 CANDLES + TICK VOLUME",
-      19,501,C'185,200,220',8);
+      19,483,C'185,200,220',8);
    long volumeM15=powerDashboardCurrentTickVolume(symbol,PERIOD_M15);
    long volumeH1=powerDashboardCurrentTickVolume(symbol,PERIOD_H1);
    long volumeH4=powerDashboardCurrentTickVolume(symbol,PERIOD_H4);
    long maxLiveVolume=volumeM15;
    if(volumeH1>maxLiveVolume)maxLiveVolume=volumeH1;
    if(volumeH4>maxLiveVolume)maxLiveVolume=volumeH4;
-   powerDashboardCandleCard(symbol,PERIOD_M15,"M15",18,514,maxLiveVolume,bull,bear,neutral,card,edge);
-   powerDashboardCandleCard(symbol,PERIOD_H1,"H1",114,514,maxLiveVolume,bull,bear,neutral,card,edge);
-   powerDashboardCandleCard(symbol,PERIOD_H4,"H4",210,514,maxLiveVolume,bull,bear,neutral,card,edge);
+   powerDashboardCandleCard(symbol,PERIOD_M15,"M15",18,496,maxLiveVolume,bull,bear,neutral,card,edge);
+   powerDashboardCandleCard(symbol,PERIOD_H1,"H1",114,496,maxLiveVolume,bull,bear,neutral,card,edge);
+   powerDashboardCandleCard(symbol,PERIOD_H4,"H4",210,496,maxLiveVolume,bull,bear,neutral,card,edge);
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5RING");
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5CLOCK");
