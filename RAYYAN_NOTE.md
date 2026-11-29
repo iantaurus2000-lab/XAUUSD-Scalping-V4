@@ -84,3 +84,19 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - EA original `mt5/Experts/RayyanD1Standalone.mq5` tidak boleh diubah atau dikompilasi.
 - Semua perubahan hanya pada `mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5`, branch `RAYYAN`.
 - Catatan ini menjadi pegangan untuk obrolan berikutnya; tidak boleh ada perubahan strategi tanpa izin eksplisit.
+
+### Workflow build #166 — Add pre-lock Emergency Close and direct TREND_HOLD activation
+- Build number: #166
+- Workflow run ID: `46271416098`
+- Workflow: https://github.com/iantaurus2000-lab/XAUUSD-Scalping-V4/actions/runs/46271416098
+- Branch: `RAYYAN`
+- Source commit: `140801e33627ba231b54be0af7306f235cd11e8c`
+- Backup source blob SHA: `73440360fc42eaab503fbe73afc67a5537d2aacb`
+- Standalone BACKUP EA: **0 errors, 0 warnings**
+- Gateway EA: **0 errors, 0 warnings**
+- Artifact: `RAYYAN-127-BACKUP-EA`
+- Artifact ID: `15313668952`
+- ZIP SHA256: `415b2c21fff851034bb5bbbfb8a61742a8397bbe64f2601d55443fbca38f9ebe`
+- Perubahan: menambahkan Emergency Close saat Projected Net `>$0` dan `<$2`, peak net masih `<$2`, serta M5/M15/H1/H4 tidak mendukung arah posisi; menambahkan jalur aktivasi langsung TREND_HOLD saat peak net `>$2` dan M15/H1/H4 searah.
+- Ketentuan lama Early Exit, recovery TREND_HOLD, entry POWERFULL, Profit Lock, LOSS_RESCUE, dan proteksi EA original tetap dipertahankan.
+- Catatan: hasil compile sukses; tetap lakukan forward test di akun demo MT5 sebelum live.
