@@ -3385,7 +3385,6 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       double executable=(isBuy?tick.bid:tick.ask);
       double entry=PositionGetDouble(POSITION_PRICE_OPEN);
       bool m5Break=powerA6StructureBreak(symbol,PERIOD_M5,isBuy,12);
-      int macroStructure=powerCachedConsensusStructure(index,symbol);
       int m15Structure=powerConfirmedSwingStructure(symbol,PERIOD_M15);
       bool m15Break=powerA6StructureBreak(symbol,PERIOD_M15,isBuy,8);
       // Early exit uses M5 and M15 structure only; H1/H4 is excluded.
