@@ -825,18 +825,18 @@ void powerDashboardRefresh(bool force=false){
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483647);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN  /  POWERFULL",19,27,clrWhite,11);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SYMBOL",symbol,19,47,C'175,195,220',8);
-   MqlTick dashTick; string quoteText="PRICE WAITING";
+   MqlTick dashTick={0}; string quoteText="PRICE WAITING";
    int quoteDigits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
    color quoteColor=(m15>0?bull:(m15<0?bear:neutral));
-   if(SymbolInfoTick(symbol,dashTick)&&dashTick.bid>0.0&&dashTick.ask>=dashTick.bid)
-      quoteText=DoubleToString(dashTick.bid,quoteDigits);
+   bool haveDashTick=SymbolInfoTick(symbol,dashTick)&&dashTick.bid>0.0&&dashTick.ask>=dashTick.bid;
+   if(haveDashTick)quoteText=DoubleToString(dashTick.bid,quoteDigits);
    // Put the live MT5 quote directly below ALGO status on the right side.
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"QUOTE",quoteText,202,59,quoteColor,15);
    // Actual live spread is display-only: current Ask minus current Bid in broker points.
    double spreadPoints=0.0;
    string spreadText="SPREAD WAITING";
    double pointSize=SymbolInfoDouble(symbol,SYMBOL_POINT);
-   if(dashTick.bid>0.0&&dashTick.ask>=dashTick.bid&&pointSize>0.0){
+   if(haveDashTick&&pointSize>0.0){
       spreadPoints=(dashTick.ask-dashTick.bid)/pointSize;
       spreadText="SPREAD  "+DoubleToString(spreadPoints,1)+" pts";
    }
