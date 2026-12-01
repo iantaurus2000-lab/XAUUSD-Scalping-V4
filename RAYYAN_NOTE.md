@@ -226,8 +226,8 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Tanggal: 2026-12-01
 - Branch: `RAYYAN` (tidak membuat branch baru).
 - Baseline sebelumnya: Build #176, commit `4f6f5315d4c62fe50a15d061c25123dc4b27aa56`, backup blob SHA `f7e099bcc58785c5913a9a7a3309b3c481d76198`.
-- Source commit revisi final: `7bffaebfdb8863983a6e3cf3d7dbe362b8ea0f0d`.
-- Backup source blob SHA final: `ee12e05b550e1df5f50cc65f092ad1b08d9d558c`.
+- Source commit revisi final: `d861fb06752680dbb1661f6c29c83dc73117e211`.
+- Backup source blob SHA final: `408df6dbae4e534b7c83d2ec2f6996fd7f423b7f`.
 - File yang diubah hanya: `mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5`.
 - EA original `mt5/Experts/RayyanD1Standalone.mq5` tidak diubah; SHA tetap `eeb24edef340ba11563f5e429be1b348c5df51d0`.
 
