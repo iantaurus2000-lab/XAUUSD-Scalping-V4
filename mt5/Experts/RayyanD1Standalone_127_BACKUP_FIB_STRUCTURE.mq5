@@ -44,8 +44,6 @@ void manageTP2RetraceProtection();
 void updateChartCountdown();
 void uploadChartSnapshot();
 void publishNativeChartBars();
-void updateHarmonicOverlay();
-void clearHarmonicOverlay();
 bool appendBarsForTimeframe(string symbol,ENUM_TIMEFRAMES tf,string tfName,int count,string &batch);
 void publishBarsForTimeframe(string symbol,ENUM_TIMEFRAMES tf,string tfName,int count);
 string chartTimeframeName(ENUM_TIMEFRAMES tf);
@@ -54,14 +52,9 @@ uint lastScreenshotTick=0;
 
 // Native chart layers are managed by this same EA; no second EA is needed.
 input int SRLookbackBars=80;
-input int FiboLookbackBars=60;
-input bool EnableHarmonicOverlay=true; // Visual-only; never participates in trade decisions.
-input int HarmonicLookbackBars=260;
-input int HarmonicPivotDepth=3;
-input double HarmonicRatioTolerance=0.12;
 int hEma50=INVALID_HANDLE, hEma200=INVALID_HANDLE;
 // Fail closed: no strategy means no technical indicators on the MT5 chart.
-bool onEma50=false, onEma200=false, onSR=false, onFibo=false;
+
 string indicatorStrategy="OFF";
 string lastIndicatorCommandId="";
 datetime lastIndicatorBar=0, lastIndicatorDiag=0;
@@ -848,8 +841,6 @@ bool powerDashboardNeedsRefresh=true;
 datetime powerDashboardStructureBar[3][4];
 int powerDashboardStructureValue[3][4];
 uint powerLastSessionRefreshMs=0;
-uint powerLastHarmonicRefreshMs=0;
-uint powerLastFiboRefreshMs=0;
 
 void powerDashboardLabel(string name,string value,int x,int y,color clr,int size=9){
    if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_LABEL,0,0,0);
@@ -1306,7 +1297,12 @@ void OnDeinit(const int r){
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"REFRESH");
    ObjectDelete(0,"RAYYAN8_SR_RESISTANCE");
    ObjectDelete(0,"RAYYAN8_SR_SUPPORT");
-   ObjectDelete(0,"RAYYAN8_FIBO");
+   // Purge obsolete chart objects left by older EA versions.
+   for(int oldObj=ObjectsTotal(0,0,-1)-1;oldObj>=0;oldObj--){
+      string oldName=ObjectName(0,oldObj,0,-1);
+      if(StringFind(oldName,"RAYYAN_HARM_")==0 ||
+         StringFind(oldName,"RAYYAN8_FIBO_ZONE_")==0 || oldName=="RAYYAN8_FIBO") ObjectDelete(0,oldName);
+   }
    deleteEmaSegments("RAYYAN_EMA50_SEG_");
    deleteEmaSegments("RAYYAN_EMA200_SEG_");
    if(hEma50!=INVALID_HANDLE)IndicatorRelease(hEma50);
@@ -1339,15 +1335,6 @@ void OnTimer(){
       powerDashboardRefresh(powerDashboardNeedsRefresh);
       // Legacy TP drawings are removed once only; no full chart-object scan on every tick.
       powerUpdateTrailingTPChart();
-      // Visual analysis is throttled separately and cannot delay the dashboard every timer pass.
-      if(powerLastHarmonicRefreshMs==0 || (uint)(uiNow-powerLastHarmonicRefreshMs)>=2000){
-         powerLastHarmonicRefreshMs=uiNow;
-         updateHarmonicOverlay();
-      }
-      if(powerLastFiboRefreshMs==0 || (uint)(uiNow-powerLastFiboRefreshMs)>=2000){
-         powerLastFiboRefreshMs=uiNow;
-         updateFibo();
-      }
       return;
    }
    // Fast quote path: publish changed MT5 ticks without waiting for the OHLC batch.
@@ -2214,14 +2201,9 @@ void processIndicatorQueue(){
          if(requestedStrategy!="STANDAR" && requestedStrategy!="EXCELLENT" &&
             requestedStrategy!="POWERFULL") requestedStrategy="OFF";
          indicatorStrategy=requestedStrategy;
-         // Only STANDAR owns the EMA50/EMA200, SR and Fibonacci drawing layer.
-         // EXCELLENT uses its own internal EMA20/50 + RSI/ATR calculations;
-         // POWERFULL uses its distribution model and must not inherit classic overlays.
          onEma50=(indicatorStrategy=="STANDAR" && field(cmd,"ema50")=="1");
          onEma200=(indicatorStrategy=="STANDAR" && field(cmd,"ema200")=="1");
-         onSR=(indicatorStrategy=="STANDAR" && field(cmd,"sr")=="1");
-         onFibo=(indicatorStrategy=="STANDAR" && field(cmd,"fibo")=="1");
-         applyAll();
+         onSR=(indicatorStrategy=="STANDAR" && field(cmd,"sr")=="1");         applyAll();
 
          string ack="";
          if(indicatorGet("/indicator_ack?id="+id,ack) &&
@@ -2230,7 +2212,6 @@ void processIndicatorQueue(){
             Print("RAYYAN4 indicators ACK id=",id,
                   " strategy=",indicatorStrategy,
                   " EMA50=",onEma50," EMA200=",onEma200,
-                  " SR=",onSR," FIBO=",onFibo);
          }else{
             Print("RAYYAN4 indicator ACK not confirmed id=",id,
                   " response=",ack);
@@ -2285,7 +2266,6 @@ void applyAll(){
    drawEmaSegments(hEma50,"RAYYAN_EMA50_SEG_",onEma50,clrOrange);
    drawEmaSegments(hEma200,"RAYYAN_EMA200_SEG_",onEma200,clrMediumOrchid);
    updateSR();
-   updateFibo();
    ChartRedraw(0);
 }
 
@@ -2333,196 +2313,6 @@ void drawEmaSegments(int handle,string prefix,bool enabled,color lineColor){
 }
 
 
-#define RAYYAN_HARMONIC_PREFIX "RAYYAN_HARM_"
-struct HarmonicPivot { int shift; datetime time; double price; bool isHigh; };
-bool harmonicNear(double value,double target,double tolerance){
-   return(MathAbs(value-target)<=MathMax(0.015,tolerance)*target);
-}
-bool harmonicBetween(double value,double low,double high){
-   return(value>=low && value<=high);
-}
-void clearHarmonicOverlay(){
-   int total=ObjectsTotal(0,0,-1);
-   for(int i=total-1;i>=0;i--){
-      string name=ObjectName(0,i,0,-1);
-      if(StringFind(name,RAYYAN_HARMONIC_PREFIX)==0) ObjectDelete(0,name);
-   }
-}
-void harmonicTrend(string name,datetime t1,double p1,datetime t2,double p2,color c,int width=2){
-   if(ObjectFind(0,name)<0) ObjectCreate(0,name,OBJ_TREND,0,t1,p1,t2,p2);
-   else { ObjectMove(0,name,0,t1,p1); ObjectMove(0,name,1,t2,p2); }
-   ObjectSetInteger(0,name,OBJPROP_COLOR,c);
-   ObjectSetInteger(0,name,OBJPROP_WIDTH,width);
-   ObjectSetInteger(0,name,OBJPROP_RAY_RIGHT,false);
-   ObjectSetInteger(0,name,OBJPROP_RAY_LEFT,false);
-   ObjectSetInteger(0,name,OBJPROP_BACK,false);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,10);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-}
-void harmonicText(string name,datetime t,double p,string label,color c){
-   if(ObjectFind(0,name)<0) ObjectCreate(0,name,OBJ_TEXT,0,t,p);
-   else ObjectMove(0,name,0,t,p);
-   ObjectSetString(0,name,OBJPROP_TEXT,label);
-   ObjectSetInteger(0,name,OBJPROP_COLOR,c);
-   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,8);
-   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_LEFT_LOWER);
-   ObjectSetInteger(0,name,OBJPROP_BACK,false);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,10);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-}
-void harmonicZone(string name,datetime t1,double top,datetime t2,double bottom,color c){
-   if(ObjectFind(0,name)<0) ObjectCreate(0,name,OBJ_RECTANGLE,0,t1,top,t2,bottom);
-   else { ObjectMove(0,name,0,t1,top); ObjectMove(0,name,1,t2,bottom); }
-   ObjectSetInteger(0,name,OBJPROP_COLOR,c);
-   ObjectSetInteger(0,name,OBJPROP_STYLE,STYLE_SOLID);
-   ObjectSetInteger(0,name,OBJPROP_WIDTH,1);
-   ObjectSetInteger(0,name,OBJPROP_FILL,true);
-   ObjectSetInteger(0,name,OBJPROP_BACK,true);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,0);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,name,OBJPROP_SELECTED,false);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-}
-void harmonicAppendDetection(string symbol,string pattern,string side,
-                             datetime dTime,double x,double a,double b,double c,double d,
-                             double rAB,double rBC,double rCD,double rAD,
-                             double przLow,double przHigh,int h1){
-   string file="RAYYAN_HARMONIC_DETECTIONS.csv";
-   int h=FileOpen(file,FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_COMMON,';');
-   if(h==INVALID_HANDLE)return;
-   if(FileSize(h)==0)
-      FileWrite(h,"event","time","symbol","timeframe","pattern","direction",
-                "X","A","B","C","D","AB_XA","BC_AB","CD_BC","AD_XA",
-                "PRZ_LOW","PRZ_HIGH","H1_STRUCTURE","evaluation");
-   string key="RHY_"+symbol+"_"+IntegerToString((long)dTime);
-   if(!GlobalVariableCheck(key)){
-      FileSeek(h,0,SEEK_END);
-      int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
-      FileWrite(h,"DETECTED",TimeToString(TimeCurrent(),TIME_DATE|TIME_SECONDS),symbol,
-         EnumToString(_Period),pattern,side,
-         DoubleToString(x,digits),DoubleToString(a,digits),DoubleToString(b,digits),
-         DoubleToString(c,digits),DoubleToString(d,digits),
-         DoubleToString(rAB,4),DoubleToString(rBC,4),DoubleToString(rCD,4),DoubleToString(rAD,4),
-         DoubleToString(przLow,digits),DoubleToString(przHigh,digits),
-         (h1>0?"BULLISH":(h1<0?"BEARISH":"NEUTRAL")),"PENDING_MANUAL_REVIEW");
-      GlobalVariableSet(key,(double)TimeCurrent());
-   }
-   FileClose(h);
-}
-void updateHarmonicOverlay(){
-   if(!EnableHarmonicOverlay){ clearHarmonicOverlay(); return; }
-   int depth=(int)MathMax(2,MathMin(8,HarmonicPivotDepth));
-   int bars=(int)MathMax(80,MathMin(600,HarmonicLookbackBars));
-   MqlRates rates[];
-   ArraySetAsSeries(rates,true);
-   int copied=CopyRates(_Symbol,_Period,0,bars,rates);
-   if(copied<depth*2+30)return;
-   HarmonicPivot pivots[];
-   ArrayResize(pivots,0);
-   // Closed bars only; a pivot is confirmed after depth bars on both sides.
-   for(int i=depth+1;i<copied-depth;i++){
-      bool hi=true,lo=true;
-      for(int k=1;k<=depth;k++){
-         if(rates[i].high<=rates[i-k].high || rates[i].high<rates[i+k].high)hi=false;
-         if(rates[i].low>=rates[i-k].low || rates[i].low>rates[i+k].low)lo=false;
-      }
-      if(hi==lo)continue;
-      HarmonicPivot p;
-      p.shift=i;p.time=rates[i].time;p.isHigh=hi;p.price=(hi?rates[i].high:rates[i].low);
-      int n=ArraySize(pivots);
-      if(n>0&&pivots[n-1].isHigh==p.isHigh){
-         bool replace=(p.isHigh?p.price>pivots[n-1].price:p.price<pivots[n-1].price);
-         if(replace)pivots[n-1]=p;
-      }else{ArrayResize(pivots,n+1);pivots[n]=p;}
-   }
-   // CopyRates is series-indexed (0 = newest), so pivots were collected newest-first.
-   // Reverse once so X-A-B-C-D follows chronological time from left to right.
-   for(int left=0,right=ArraySize(pivots)-1;left<right;left++,right--){
-      HarmonicPivot swap=pivots[left];
-      pivots[left]=pivots[right];
-      pivots[right]=swap;
-   }
-   int n=ArraySize(pivots);
-   if(n<5){clearHarmonicOverlay();return;}
-   string pattern="";
-   bool bullish=false;
-   HarmonicPivot X,A,B,C,D;
-   // Initialize all pivot fields before the search loop so every compiler path
-   // has defined values, including early exits and incomplete pivot sequences.
-   ZeroMemory(X);ZeroMemory(A);ZeroMemory(B);ZeroMemory(C);ZeroMemory(D);
-   double xa=0,ab=0,bc=0,cd=0,ad=0,rAB=0,rBC=0,rCD=0,rAD=0;
-   double tol=MathMax(0.03,MathMin(0.25,HarmonicRatioTolerance));
-   // Search newest-to-oldest valid alternating five-pivot sequence. A newer
-   // incomplete/invalid sequence must not hide the most recent valid pattern.
-   for(int q=n-5;q>=0;q--){
-      X=pivots[q];A=pivots[q+1];B=pivots[q+2];C=pivots[q+3];D=pivots[q+4];
-      if(X.isHigh==A.isHigh||A.isHigh==B.isHigh||B.isHigh==C.isHigh||C.isHigh==D.isHigh)continue;
-      xa=MathAbs(A.price-X.price);ab=MathAbs(B.price-A.price);
-      bc=MathAbs(C.price-B.price);cd=MathAbs(D.price-C.price);ad=MathAbs(D.price-A.price);
-      if(xa<=_Point*2||ab<=_Point*2||bc<=_Point*2)continue;
-      rAB=ab/xa;rBC=bc/ab;rCD=cd/bc;rAD=ad/xa;
-      bullish=(!X.isHigh&&A.isHigh&&!B.isHigh&&C.isHigh&&!D.isHigh);
-      bool bearish=(X.isHigh&&!A.isHigh&&B.isHigh&&!C.isHigh&&D.isHigh);
-      if(!bullish&&!bearish)continue;
-      pattern="";
-      if(harmonicNear(rAB,0.618,tol)&&harmonicBetween(rBC,0.382-tol,0.886+tol)&&
-         harmonicBetween(rCD,1.27-tol,1.618+tol)&&harmonicNear(rAD,0.786,tol))pattern="GARTLEY";
-      else if(harmonicBetween(rAB,0.382-tol,0.500+tol)&&harmonicBetween(rBC,0.382-tol,0.886+tol)&&
-         harmonicBetween(rCD,1.618-tol,2.618+tol)&&harmonicNear(rAD,0.886,tol))pattern="BAT";
-      else if(harmonicNear(rAB,0.786,tol)&&harmonicBetween(rBC,0.382-tol,0.886+tol)&&
-         harmonicBetween(rCD,1.618-tol,2.240+tol)&&harmonicBetween(rAD,1.27-tol,1.618+tol))pattern="BUTTERFLY";
-      else if(harmonicBetween(rAB,0.382-tol,0.618+tol)&&harmonicBetween(rBC,0.382-tol,0.886+tol)&&
-         harmonicBetween(rCD,2.24-tol,3.618+tol)&&harmonicNear(rAD,1.618,tol))pattern="CRAB";
-      if(pattern!="")break;
-   }
-   if(pattern==""){clearHarmonicOverlay();return;}
-   // PRZ is the overlap of the XA retracement projection and the BC extension
-   // projection. If they do not overlap, do not draw a fabricated PRZ.
-   double xaRatio=0.786,bcRatio=1.618;
-   if(pattern=="BAT"){xaRatio=0.886;bcRatio=2.0;}
-   else if(pattern=="BUTTERFLY"){xaRatio=1.27;bcRatio=1.618;}
-   else if(pattern=="CRAB"){xaRatio=1.618;bcRatio=2.618;}
-   double xaTarget=(bullish?A.price-xa*xaRatio:A.price+xa*xaRatio);
-   double bcTarget=(bullish?C.price-bc*bcRatio:C.price+bc*bcRatio);
-   double halfXA=xa*MathMax(0.015,tol*0.5);
-   double halfBC=bc*MathMax(0.015,tol*0.5);
-   double xaLo=xaTarget-halfXA,xaHi=xaTarget+halfXA;
-   double bcLo=bcTarget-halfBC,bcHi=bcTarget+halfBC;
-   double przLow=MathMax(xaLo,bcLo),przHigh=MathMin(xaHi,bcHi);
-   if(przLow>przHigh){
-      // No overlap means no valid Potential Reversal Zone: never invent a target zone.
-      clearHarmonicOverlay();
-      return;
-   }
-   clearHarmonicOverlay();
-   color c=(bullish?C'34,197,94':C'239,68,68');
-   string side=(bullish?"BUY":"SELL"),tag=pattern+" "+side;
-   harmonicTrend(RAYYAN_HARMONIC_PREFIX+"XA",X.time,X.price,A.time,A.price,c,2);
-   harmonicTrend(RAYYAN_HARMONIC_PREFIX+"AB",A.time,A.price,B.time,B.price,c,2);
-   harmonicTrend(RAYYAN_HARMONIC_PREFIX+"BC",B.time,B.price,C.time,C.price,c,2);
-   harmonicTrend(RAYYAN_HARMONIC_PREFIX+"CD",C.time,C.price,D.time,D.price,c,2);
-   harmonicText(RAYYAN_HARMONIC_PREFIX+"X",X.time,X.price,"X",clrGold);
-   harmonicText(RAYYAN_HARMONIC_PREFIX+"A",A.time,A.price,"A",clrGold);
-   harmonicText(RAYYAN_HARMONIC_PREFIX+"B",B.time,B.price,"B",clrGold);
-   harmonicText(RAYYAN_HARMONIC_PREFIX+"C",C.time,C.price,"C",clrGold);
-   harmonicText(RAYYAN_HARMONIC_PREFIX+"D",D.time,D.price,"D",clrGold);
-   int h1=powerConfirmedSwingStructure(_Symbol,PERIOD_H1);
-   string h1Text=(h1>0?"H1 BULLISH":(h1<0?"H1 BEARISH":"H1 NEUTRAL"));
-   harmonicText(RAYYAN_HARMONIC_PREFIX+"TITLE",D.time,D.price,
-      tag+" | "+h1Text+" | AB/XA "+DoubleToString(rAB,3)+
-      " BC/AB "+DoubleToString(rBC,3)+" CD/BC "+DoubleToString(rCD,3)+
-      " AD/XA "+DoubleToString(rAD,3),c);
-   datetime rightTime=TimeCurrent()+(datetime)(PeriodSeconds(_Period)*18);
-   harmonicZone(RAYYAN_HARMONIC_PREFIX+"PRZ",D.time,przHigh,rightTime,przLow,c);
-   harmonicText(RAYYAN_HARMONIC_PREFIX+"PRZ_LABEL",rightTime,przHigh,
-      "PRZ "+DoubleToString(przLow,_Digits)+" - "+DoubleToString(przHigh,_Digits),c);
-   harmonicAppendDetection(_Symbol,pattern,side,D.time,X.price,A.price,B.price,C.price,D.price,
-                           rAB,rBC,rCD,rAD,przLow,przHigh,h1);
-   ChartRedraw(0);
-}
-
 void updateSR(){
    if(!onSR){
       ObjectDelete(0,"RAYYAN8_SR_RESISTANCE");
@@ -2544,96 +2334,6 @@ void drawLevel(string name,double price,color c){
    ObjectSetInteger(0,name,OBJPROP_WIDTH,1);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
 }
-
-#define RAYYAN_FIBO_ZONE_PREFIX "RAYYAN8_FIBO_ZONE_"
-void fiboZone(string name,datetime leftTime,datetime rightTime,double pA,double pB,color zoneColor){
-   double top=MathMax(pA,pB),bottom=MathMin(pA,pB);
-   if(ObjectFind(0,name)<0) ObjectCreate(0,name,OBJ_RECTANGLE,0,leftTime,top,rightTime,bottom);
-   else { ObjectMove(0,name,0,leftTime,top); ObjectMove(0,name,1,rightTime,bottom); }
-   ObjectSetInteger(0,name,OBJPROP_COLOR,zoneColor);
-   ObjectSetInteger(0,name,OBJPROP_STYLE,STYLE_SOLID);
-   ObjectSetInteger(0,name,OBJPROP_WIDTH,1);
-   ObjectSetInteger(0,name,OBJPROP_FILL,true);
-   ObjectSetInteger(0,name,OBJPROP_BACK,true);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,0);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,name,OBJPROP_SELECTED,false);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-}
-void clearFiboZones(){
-   int total=ObjectsTotal(0,0,-1);
-   for(int i=total-1;i>=0;i--){
-      string name=ObjectName(0,i,0,-1);
-      if(StringFind(name,RAYYAN_FIBO_ZONE_PREFIX)==0)ObjectDelete(0,name);
-   }
-}
-void updateFibo(){
-   // Fibonacci is a visual background layer only; it must never cover chart controls or trade information.
-   if(!onFibo && !StandaloneD1Mode){
-      ObjectDelete(0,"RAYYAN8_FIBO");clearFiboZones();return;
-   }
-   int depth=(int)MathMax(2,MathMin(8,HarmonicPivotDepth));
-   int lookback=(int)MathMax(30,MathMin(600,FiboLookbackBars));
-   int highShift=-1,lowShift=-1;
-   // Use confirmed local swing pivots only, not arbitrary highest/lowest bars.
-   // Series index 0 is newest, so the first confirmed pivot found is the latest.
-   for(int i=depth+1;i<lookback-depth;i++){
-      bool isHigh=true,isLow=true;
-      double candidateHigh=iHigh(_Symbol,_Period,i);
-      double candidateLow=iLow(_Symbol,_Period,i);
-      for(int k=1;k<=depth;k++){
-         if(candidateHigh<=iHigh(_Symbol,_Period,i-k) ||
-            candidateHigh<iHigh(_Symbol,_Period,i+k))isHigh=false;
-         if(candidateLow>=iLow(_Symbol,_Period,i-k) ||
-            candidateLow>iLow(_Symbol,_Period,i+k))isLow=false;
-      }
-      if(isHigh&&highShift<0)highShift=i;
-      if(isLow&&lowShift<0)lowShift=i;
-      if(highShift>=0&&lowShift>=0)break;
-   }
-   if(highShift<0||lowShift<0||highShift==lowShift)return;
-   datetime th=iTime(_Symbol,_Period,highShift),tl=iTime(_Symbol,_Period,lowShift);
-   double ph=iHigh(_Symbol,_Period,highShift),pl=iLow(_Symbol,_Period,lowShift);
-   if(th<=0||tl<=0||ph<=pl)return;
-   // Anchor 0% at the most recent confirmed swing extreme.
-   bool highIsRecent=(th>tl);
-   datetime t1=highIsRecent?th:tl;
-   datetime t2=highIsRecent?tl:th;
-   double p1=highIsRecent?ph:pl;
-   double p2=highIsRecent?pl:ph;
-   if(ObjectFind(0,"RAYYAN8_FIBO")<0)
-      ObjectCreate(0,"RAYYAN8_FIBO",OBJ_FIBO,0,t1,p1,t2,p2);
-   else{
-      ObjectMove(0,"RAYYAN8_FIBO",0,t1,p1);
-      ObjectMove(0,"RAYYAN8_FIBO",1,t2,p2);
-   }
-   ObjectSetInteger(0,"RAYYAN8_FIBO",OBJPROP_COLOR,clrGold);
-   ObjectSetInteger(0,"RAYYAN8_FIBO",OBJPROP_RAY_RIGHT,true);
-   ObjectSetInteger(0,"RAYYAN8_FIBO",OBJPROP_BACK,true);
-   ObjectSetInteger(0,"RAYYAN8_FIBO",OBJPROP_ZORDER,0);
-   ObjectSetInteger(0,"RAYYAN8_FIBO",OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,"RAYYAN8_FIBO",OBJPROP_SELECTED,false);
-   ObjectSetInteger(0,"RAYYAN8_FIBO",OBJPROP_HIDDEN,true);
-   // Retracement bands: colored areas are drawn behind candles, Fibonacci lines and all foreground UI.
-   double levels[]={0.0,0.236,0.382,0.5,0.618,0.786,1.0,-0.272};
-   string labels[]={"0","23.6","38.2","50","61.8","78.6","100","127.2 TP2"};
-   for(int i=0;i<8;i++){
-      ObjectSetDouble(0,"RAYYAN8_FIBO",OBJPROP_LEVELVALUE,i,levels[i]);
-      ObjectSetString(0,"RAYYAN8_FIBO",OBJPROP_LEVELTEXT,i,labels[i]);
-   }
-   datetime leftTime=(datetime)MathMin((long)t1,(long)t2);
-   datetime rightTime=TimeCurrent()+(datetime)(PeriodSeconds(_Period)*24);
-   double p236=p1+(p2-p1)*0.236;
-   double p382=p1+(p2-p1)*0.382;
-   double p500=p1+(p2-p1)*0.500;
-   double p618=p1+(p2-p1)*0.618;
-   double p786=p1+(p2-p1)*0.786;
-   fiboZone(RAYYAN_FIBO_ZONE_PREFIX+"236_382",leftTime,rightTime,p236,p382,C'40,90,150');
-   fiboZone(RAYYAN_FIBO_ZONE_PREFIX+"382_500",leftTime,rightTime,p382,p500,C'35,120,115');
-   fiboZone(RAYYAN_FIBO_ZONE_PREFIX+"500_618",leftTime,rightTime,p500,p618,C'150,115,35');
-   fiboZone(RAYYAN_FIBO_ZONE_PREFIX+"618_786",leftTime,rightTime,p618,p786,C'145,75,55');
-}
-
 
 /* =========================================================================
    SMART AUTO-POWERFULL -- isolated M5 distribution / dual LIMIT strategy.
