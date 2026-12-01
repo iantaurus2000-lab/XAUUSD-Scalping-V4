@@ -268,3 +268,19 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Visual routine does not write or modify Profit Lock floor values, tier percentages, peak tracking, close conditions, TREND_HOLD/LOSS_RESCUE state, or entry rules. Profit Lock remains the trading authority; chart line is an informational price projection, not a broker-side TP order.
 - EA original mt5/Experts/RayyanD1Standalone.mq5 remains untouched; required original blob SHA: eeb24edef340ba11563f5e429be1b348c5df51d0.
 - Compile and artifact status: pending workflow run. Build #180 remains the last verified artifact until this run completes successfully.
+
+
+## Build #182 — Observation-only Trend Context Analyzer
+- Baseline: Build #181, branch RAYYAN, baseline commit 8e5424b5d8fdd90c7c3314bcee50abda0ff3ab34.
+- Source revision commit: 64ba5aa91bcfb9198723cd6e5bf81688273a8b25; this note update follows on the same RAYYAN branch.
+- Scope: observation and reporting only in mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5.
+- Reuses the existing confirmed swing-structure reader for H4, H1, M15 and M5: bullish HH/HL, bearish LH/LL, or unconfirmed/mixed.
+- At the first broker-confirmed POWERFULL entry for each position ID, records the four timeframe structures and live candle directions, entry side, price, volume, and context classification: WITH_TREND, COUNTER_TREND, TREND_CONFLICT, or UNCONFIRMED.
+- At full position closure (not partial close), appends a CLOSED row with total realized net including profit, swap, commission and fee; identifies broker SL and stop-out reasons separately.
+- Writes TREND_CONTEXT_LOG.csv inside the original ON/OFF session folder for that position. Existing entry snapshot is retained across later layers and used for the final outcome row.
+- Adds a compact confirmed-swing structure line to the existing MT5 dashboard for H4/H1/M15/M5. Existing live candle cards remain unchanged.
+- Adds the trend log reference to the session summary and analysis report.
+- Strict isolation: analyzer is called only after broker-confirmed trade transactions. It cannot block, delay, accelerate, reverse, or modify entry orders; it does not change POWERFULL entry conditions, layer limits, SL, Profit Lock, TREND_HOLD, LOSS_RESCUE, M15 emergency close, or any position-management decision.
+- EA original mt5/Experts/RayyanD1Standalone.mq5 must remain untouched; required original blob SHA: eeb24edef340ba11563f5e429be1b348c5df51d0.
+- Compile and artifact status: pending workflow run. Build #181 remains the last verified artifact until Build #182 compiles successfully and artifact integrity is checked.
+- Runtime limitation: compile success will not prove live MT5 display or forward-test behavior; dashboard and CSV output require verification in MT5 demo.
