@@ -1,8 +1,8 @@
 # BUILD #183 — CUSTOM FIBONACCI + M15 MARKET STRUCTURE/BOS (SOURCE REVISION)
 - Branch: `RAYYAN` only.
 - Development file: `mt5/Experts/RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5`.
-- Development source commit: `a37c91b42f19dabc114c42b18ce204d76a8f5952`.
-- Development source blob SHA: `472f623a7ec36d01aa142130f1835e3c81a0bfba`.
+- Development source commit: `1d04b81b440ae05935594e1d30a11e0b159c8b82`.
+- Development source blob SHA: `38ca2c62c11bcb9c34dde428279c421a2546428e`.
 - Workflow pipeline commit: `b56f892f69860bf64e749f01e27a810226b0411c`.
 - Trigger: M5 actual live candle remains the entry trigger; M15 is the primary Market Structure/BOS timeframe; H1 live candle direction remains the existing direction filter; H4 remains context.
 - Custom Fibonacci: eight user-provided pattern coordinates are dynamically mapped to the latest confirmed M15 swing low/high. They are custom pattern coordinates, not standard Fibonacci ratios.
