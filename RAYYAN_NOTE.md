@@ -284,3 +284,5 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - EA original mt5/Experts/RayyanD1Standalone.mq5 must remain untouched; required original blob SHA: eeb24edef340ba11563f5e429be1b348c5df51d0.
 - Compile and artifact status: pending workflow run. Build #181 remains the last verified artifact until Build #182 compiles successfully and artifact integrity is checked.
 - Runtime limitation: compile success will not prove live MT5 display or forward-test behavior; dashboard and CSV output require verification in MT5 demo.
+
+- Final analyzer source hardening commit: 607aa79db379a33de20bae5ed07371131af1d26c (preserves the original first-entry snapshot if a CSV write must be retried; verifies appended row size before marking the record complete; caches dashboard structure reads per timeframe candle to avoid repeated swing scans on every 100 ms refresh).
