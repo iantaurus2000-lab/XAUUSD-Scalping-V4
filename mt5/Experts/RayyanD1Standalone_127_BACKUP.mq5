@@ -189,6 +189,8 @@ bool powerCancelDistantPendings(int index,const MqlTick &tick);
 bool powerHasPendingSide(string symbol,bool buySide);
 bool powerPlacePendingSide(int index,bool buySide,datetime barTime,const MqlTick &tick,double target);
 int powerConfirmedSwingStructure(string symbol,ENUM_TIMEFRAMES timeframe);
+int powerLiveCandleDirection(string symbol,ENUM_TIMEFRAMES timeframe);
+void powerRecordTrendContext(ulong deal);
 void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double candleOpen,
                           bool candleJustChanged,bool hasPreviousTick,double previousBid,double previousAsk);
 bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,double previousBid,double previousAsk);
@@ -280,7 +282,7 @@ void powerSessionWriteSummary(string folder,datetime started,datetime ended){
       "<h1>RAYYAN POWERFULL Test Session</h1><p>Session ID: "+powerSessionStamp(started)+
       "</p><p>Start: "+TimeToString(started,TIME_DATE|TIME_SECONDS)+
       "</p><p>Algo Trading OFF: "+(ended>0?TimeToString(ended,TIME_DATE|TIME_SECONDS):"ACTIVE")+
-      "</p><p>See LOSS_ANALYSIS.html, LOSS_RECORDER.csv, ENTRY_CANDLE_LOG.csv, OPEN_POSITIONS.csv and LOSS_RESCUE_MONITOR_V2.csv.</p>"+
+      "</p><p>See LOSS_ANALYSIS.html, LOSS_RECORDER.csv, ENTRY_CANDLE_LOG.csv, TREND_CONTEXT_LOG.csv, OPEN_POSITIONS.csv and LOSS_RESCUE_MONITOR_V2.csv.</p>"+
       "<p>Late closing deals remain assigned to their original position session.</p></body></html>";
    FileWriteString(h,html); FileClose(h);
    int a=FileOpen(folder+"\\LOSS_ANALYSIS.html",FILE_WRITE|FILE_TXT|FILE_ANSI);
@@ -526,6 +528,7 @@ void powerWriteAnalysisReport(string targetPath,datetime sessionStart){
       "<div class='card'>Net Realized<div class='value'>"+DoubleToString(net,2)+"</div></div>"+
       "<div class='card'>Best Position Net<div class='value'>"+(haveClosed?DoubleToString(bestTrade,2):"0.00")+"</div></div>"+
       "<div class='card'>Worst Position Net<div class='value'>"+(haveClosed?DoubleToString(worstTrade,2):"0.00")+"</div></div></div>"+
+      "<p>Trend structure at entry and final position outcome: TREND_CONTEXT_LOG.csv (observation only)</p>"+
       "<p>Per-ticket projected net, peak net and live rescue decision: LOSS_RESCUE_MONITOR_V2.csv</p>"+
       "<div class='tablewrap'><table><thead><tr><th>Time</th><th>Position ID</th><th>Symbol</th><th>Deal</th><th>Side</th>"+
       "<th>Volume</th><th>Price</th><th>Gross</th><th>Swap</th><th>Commission</th><th>Fee</th><th>Net/Deal</th><th>Reason</th></tr></thead><tbody>"+
@@ -656,6 +659,140 @@ void powerCaptureEntryCandle(ulong deal){
       " symbol=",symbol," screenshot=",shotState," csv=",powerSessionCandlePath(positionId));
 }
 
+
+string powerTrendStructureName(int direction){
+   if(direction>0)return "BULLISH_HH_HL";
+   if(direction<0)return "BEARISH_LH_LL";
+   return "UNCONFIRMED_MIXED";
+}
+string powerTrendContextName(int contextCode){
+   if(contextCode==1)return "WITH_TREND";
+   if(contextCode==-1)return "COUNTER_TREND";
+   if(contextCode==2)return "TREND_CONFLICT";
+   return "UNCONFIRMED";
+}
+void powerRecordTrendContext(ulong deal){
+   // OBSERVATION ONLY: called after a broker-confirmed deal; never controls trading.
+   if(!EnableEAReports||deal==0||!HistoryDealSelect(deal))return;
+   ulong positionId=(ulong)HistoryDealGetInteger(deal,DEAL_POSITION_ID);
+   if(positionId==0)return;
+   ENUM_DEAL_ENTRY entry=(ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal,DEAL_ENTRY);
+   string sideKey="PW_TCTX_SIDE_"+(string)positionId;
+   string doneKey="PW_TCTX_DONE_"+(string)positionId;
+   if(entry==DEAL_ENTRY_IN||entry==DEAL_ENTRY_INOUT){
+      if((long)HistoryDealGetInteger(deal,DEAL_MAGIC)!=POWERFULL_MAGIC||GlobalVariableCheck(sideKey))return;
+      string symbol=HistoryDealGetString(deal,DEAL_SYMBOL);
+      ENUM_DEAL_TYPE dealType=(ENUM_DEAL_TYPE)HistoryDealGetInteger(deal,DEAL_TYPE);
+      if(dealType!=DEAL_TYPE_BUY&&dealType!=DEAL_TYPE_SELL)return;
+      int side=(dealType==DEAL_TYPE_BUY?1:-1);
+      int h4=powerConfirmedSwingStructure(symbol,PERIOD_H4);
+      int h1=powerConfirmedSwingStructure(symbol,PERIOD_H1);
+      int m15=powerConfirmedSwingStructure(symbol,PERIOD_M15);
+      int m5=powerConfirmedSwingStructure(symbol,PERIOD_M5);
+      int contextCode=0;
+      if(h4!=0&&h1!=0){
+         if(h4!=h1)contextCode=2;
+         else if(h4==side)contextCode=1;
+         else contextCode=-1;
+      }
+      int h4Live=powerLiveCandleDirection(symbol,PERIOD_H4);
+      int h1Live=powerLiveCandleDirection(symbol,PERIOD_H1);
+      int m15Live=powerLiveCandleDirection(symbol,PERIOD_M15);
+      int m5Live=powerLiveCandleDirection(symbol,PERIOD_M5);
+      GlobalVariableSet(sideKey,(double)side);
+      GlobalVariableSet("PW_TCTX_H4_"+(string)positionId,(double)h4);
+      GlobalVariableSet("PW_TCTX_H1_"+(string)positionId,(double)h1);
+      GlobalVariableSet("PW_TCTX_M15_"+(string)positionId,(double)m15);
+      GlobalVariableSet("PW_TCTX_M5_"+(string)positionId,(double)m5);
+      GlobalVariableSet("PW_TCTX_H4LIVE_"+(string)positionId,(double)h4Live);
+      GlobalVariableSet("PW_TCTX_H1LIVE_"+(string)positionId,(double)h1Live);
+      GlobalVariableSet("PW_TCTX_M15LIVE_"+(string)positionId,(double)m15Live);
+      GlobalVariableSet("PW_TCTX_M5LIVE_"+(string)positionId,(double)m5Live);
+      GlobalVariableSet("PW_TCTX_CODE_"+(string)positionId,(double)contextCode);
+      string filePath=powerSessionPath(positionId,"TREND_CONTEXT_LOG.csv");
+      if(filePath=="")return;
+      int h=FileOpen(filePath,FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,';');
+      if(h==INVALID_HANDLE){Print("RAYYAN TREND CONTEXT CSV OPEN FAILED position_id=",positionId," err=",GetLastError());return;}
+      if(FileSize(h)==0)FileWrite(h,"event","time","deal_ticket","position_id","symbol","side","entry_price","volume",
+         "h4_structure","h1_structure","m15_structure","m5_structure","h4_live_candle","h1_live_candle",
+         "m15_live_candle","m5_live_candle","entry_context","outcome","realized_net","close_reason");
+      FileSeek(h,0,SEEK_END);
+      int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+      FileWrite(h,"ENTRY",TimeToString((datetime)HistoryDealGetInteger(deal,DEAL_TIME),TIME_DATE|TIME_SECONDS),
+         (string)deal,(string)positionId,symbol,(side>0?"BUY":"SELL"),
+         DoubleToString(HistoryDealGetDouble(deal,DEAL_PRICE),digits),
+         DoubleToString(HistoryDealGetDouble(deal,DEAL_VOLUME),8),
+         powerTrendStructureName(h4),powerTrendStructureName(h1),powerTrendStructureName(m15),powerTrendStructureName(m5),
+         powerTrendStructureName(h4Live),powerTrendStructureName(h1Live),
+         powerTrendStructureName(m15Live),powerTrendStructureName(m5Live),
+         powerTrendContextName(contextCode),"","","");
+      FileFlush(h);FileClose(h);
+      Print("RAYYAN TREND CONTEXT ENTRY RECORDED position_id=",positionId," side=",(side>0?"BUY":"SELL"),
+         " H4=",powerTrendStructureName(h4)," H1=",powerTrendStructureName(h1),
+         " M15=",powerTrendStructureName(m15)," M5=",powerTrendStructureName(m5),
+         " context=",powerTrendContextName(contextCode));
+      return;
+   }
+   if(entry!=DEAL_ENTRY_OUT&&entry!=DEAL_ENTRY_OUT_BY&&entry!=DEAL_ENTRY_INOUT)return;
+   if(GlobalVariableCheck(doneKey))return;
+   // Do not label partial closes as final outcomes.
+   for(int p=PositionsTotal()-1;p>=0;p--){
+      ulong ticket=PositionGetTicket(p);
+      if(ticket==0||!PositionSelectByTicket(ticket))continue;
+      if((ulong)PositionGetInteger(POSITION_IDENTIFIER)==positionId)return;
+   }
+   if(!HistorySelectByPosition(positionId)){
+      Print("RAYYAN TREND CONTEXT HISTORY WAIT position_id=",positionId," err=",GetLastError());return;
+   }
+   double realizedNet=0.0;bool hasStopLoss=false,hasStopOut=false;
+   datetime exitTime=0;string closeReason="UNKNOWN";
+   string symbol=HistoryDealGetString(deal,DEAL_SYMBOL);
+   for(int i=0;i<HistoryDealsTotal();i++){
+      ulong historyDeal=HistoryDealGetTicket(i);if(historyDeal==0)continue;
+      realizedNet+=HistoryDealGetDouble(historyDeal,DEAL_PROFIT)+HistoryDealGetDouble(historyDeal,DEAL_SWAP)+
+         HistoryDealGetDouble(historyDeal,DEAL_COMMISSION)+HistoryDealGetDouble(historyDeal,DEAL_FEE);
+      ENUM_DEAL_ENTRY historyEntry=(ENUM_DEAL_ENTRY)HistoryDealGetInteger(historyDeal,DEAL_ENTRY);
+      if(historyEntry==DEAL_ENTRY_OUT||historyEntry==DEAL_ENTRY_OUT_BY||historyEntry==DEAL_ENTRY_INOUT){
+         ENUM_DEAL_REASON reason=(ENUM_DEAL_REASON)HistoryDealGetInteger(historyDeal,DEAL_REASON);
+         if(reason==DEAL_REASON_SL)hasStopLoss=true;
+         if(reason==DEAL_REASON_SO)hasStopOut=true;
+         datetime candidateTime=(datetime)HistoryDealGetInteger(historyDeal,DEAL_TIME);
+         if(candidateTime>=exitTime){exitTime=candidateTime;closeReason=EnumToString(reason);}
+      }
+   }
+   string outcome=(hasStopLoss?"STOP_LOSS":(hasStopOut?"STOP_OUT":
+      (realizedNet>0.0?"PROFIT":(realizedNet<0.0?"LOSS":"BREAKEVEN"))));
+   if(hasStopLoss)closeReason="DEAL_REASON_SL";else if(hasStopOut)closeReason="DEAL_REASON_SO";
+   string filePath=powerSessionPath(positionId,"TREND_CONTEXT_LOG.csv");
+   if(filePath=="")return;
+   int h=FileOpen(filePath,FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,';');
+   if(h==INVALID_HANDLE){Print("RAYYAN TREND CONTEXT CLOSE CSV OPEN FAILED position_id=",positionId," err=",GetLastError());return;}
+   if(FileSize(h)==0)FileWrite(h,"event","time","deal_ticket","position_id","symbol","side","entry_price","volume",
+      "h4_structure","h1_structure","m15_structure","m5_structure","h4_live_candle","h1_live_candle",
+      "m15_live_candle","m5_live_candle","entry_context","outcome","realized_net","close_reason");
+   FileSeek(h,0,SEEK_END);
+   int side=(GlobalVariableCheck(sideKey)?(int)GlobalVariableGet(sideKey):0);
+   int h4=(GlobalVariableCheck("PW_TCTX_H4_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_H4_"+(string)positionId):0);
+   int h1=(GlobalVariableCheck("PW_TCTX_H1_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_H1_"+(string)positionId):0);
+   int m15=(GlobalVariableCheck("PW_TCTX_M15_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_M15_"+(string)positionId):0);
+   int m5=(GlobalVariableCheck("PW_TCTX_M5_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_M5_"+(string)positionId):0);
+   int h4Live=(GlobalVariableCheck("PW_TCTX_H4LIVE_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_H4LIVE_"+(string)positionId):0);
+   int h1Live=(GlobalVariableCheck("PW_TCTX_H1LIVE_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_H1LIVE_"+(string)positionId):0);
+   int m15Live=(GlobalVariableCheck("PW_TCTX_M15LIVE_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_M15LIVE_"+(string)positionId):0);
+   int m5Live=(GlobalVariableCheck("PW_TCTX_M5LIVE_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_M5LIVE_"+(string)positionId):0);
+   int contextCode=(GlobalVariableCheck("PW_TCTX_CODE_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_CODE_"+(string)positionId):0);
+   FileWrite(h,"CLOSED",TimeToString(exitTime,TIME_DATE|TIME_SECONDS),(string)deal,(string)positionId,
+      symbol,(side>0?"BUY":(side<0?"SELL":"UNKNOWN")),"","",
+      powerTrendStructureName(h4),powerTrendStructureName(h1),powerTrendStructureName(m15),powerTrendStructureName(m5),
+      powerTrendStructureName(h4Live),powerTrendStructureName(h1Live),
+      powerTrendStructureName(m15Live),powerTrendStructureName(m5Live),
+      powerTrendContextName(contextCode),outcome,DoubleToString(realizedNet,2),closeReason);
+   FileFlush(h);FileClose(h);
+   GlobalVariableSet(doneKey,(double)TimeCurrent());
+   Print("RAYYAN TREND CONTEXT CLOSED position_id=",positionId," outcome=",outcome,
+      " net=",DoubleToString(realizedNet,2)," entry_context=",powerTrendContextName(contextCode)," reason=",closeReason);
+}
+
 void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &request,const MqlTradeResult &result){
    if(trans.type!=TRADE_TRANSACTION_DEAL_ADD||trans.deal==0)return;
    if(!HistoryDealSelect(trans.deal))return;
@@ -674,6 +811,7 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
    powerAppendDealRecord(trans.deal);
    if(dealMagic==POWERFULL_MAGIC)
       powerCaptureEntryCandle(trans.deal); // Entry diagnostics only; never gates or delays an order.
+   powerRecordTrendContext(trans.deal); // Trend observation only; never gates or delays trading.
 }
 
 
@@ -941,6 +1079,18 @@ void powerDashboardRefresh(bool force=false){
    powerDashboardCandleCard(symbol,PERIOD_M15,"M15",15,94,maxLiveVolume,bull,bear,neutral,card,edge);
    powerDashboardCandleCard(symbol,PERIOD_H1,"H1",110,94,maxLiveVolume,bull,bear,neutral,card,edge);
    powerDashboardCandleCard(symbol,PERIOD_H4,"H4",205,94,maxLiveVolume,bull,bear,neutral,card,edge);
+
+   int h4Swing=powerConfirmedSwingStructure(symbol,PERIOD_H4);
+   int h1Swing=powerConfirmedSwingStructure(symbol,PERIOD_H1);
+   int m15Swing=powerConfirmedSwingStructure(symbol,PERIOD_M15);
+   int m5Swing=powerConfirmedSwingStructure(symbol,PERIOD_M5);
+   string structureSummary="SWING H4 "+(h4Swing>0?"BULL":(h4Swing<0?"BEAR":"MIXED"))+
+      " | H1 "+(h1Swing>0?"BULL":(h1Swing<0?"BEAR":"MIXED"))+
+      " | M15 "+(m15Swing>0?"BULL":(m15Swing<0?"BEAR":"MIXED"))+
+      " | M5 "+(m5Swing>0?"BULL":(m5Swing<0?"BEAR":"MIXED"));
+   color structureColor=(h4Swing!=0&&h4Swing==h1Swing?(h4Swing>0?bull:bear):neutral);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURE",structureSummary,19,180,structureColor,7);
+
 
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STATHEAD","SESSION PERFORMANCE",19,190,C'185,200,220',8);
    powerDashboardBox(RAYYAN_DASH_PREFIX+"WINRATEBOX",18,205,138,51,card,edge);
