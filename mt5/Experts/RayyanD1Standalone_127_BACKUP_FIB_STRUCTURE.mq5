@@ -1143,11 +1143,11 @@ void powerDashboardToggleButton(){
    string name=RAYYAN_DASH_PREFIX+"TOGGLE";
    if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_BUTTON,0,0,0);
    ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
-   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,(powerDashboardCollapsed?8:258));
-   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,(powerDashboardCollapsed?18:22));
-   ObjectSetInteger(0,name,OBJPROP_XSIZE,(powerDashboardCollapsed?118:48));
-   ObjectSetInteger(0,name,OBJPROP_YSIZE,22);
-   ObjectSetString(0,name,OBJPROP_TEXT,(powerDashboardCollapsed?"RAYYAN  +  OPEN":"−"));
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,(powerDashboardCollapsed?8:270));
+   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,(powerDashboardCollapsed?18:2));
+   ObjectSetInteger(0,name,OBJPROP_XSIZE,(powerDashboardCollapsed?118:30));
+   ObjectSetInteger(0,name,OBJPROP_YSIZE,20);
+   ObjectSetString(0,name,OBJPROP_TEXT,(powerDashboardCollapsed?"RAYYAN  +  OPEN":"×"));
    ObjectSetString(0,name,OBJPROP_FONT,"Arial Bold");
    ObjectSetInteger(0,name,OBJPROP_FONTSIZE,9);
    ObjectSetInteger(0,name,OBJPROP_COLOR,clrWhite);
@@ -1284,8 +1284,6 @@ void powerDashboardRefresh(bool force=false){
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSVAL",DoubleToString(totalLoss,2),173,380,bear,13);
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"REFRESH");
-    ObjectDelete(0,RAYYAN_DASH_PREFIX+"TOGGLE");
-    powerFibDeleteObjects();
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPENHEAD","RUNNING ENTRY  /  OPEN POSITIONS  (MAX 5)",19,398,C'185,200,220',9);
    powerDashboardOpenPositions(symbol,bull,bear,neutral);
 
@@ -1318,23 +1316,24 @@ void powerDashboardRefresh(bool force=false){
    ObjectSetInteger(0,layerName,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,layerName,OBJPROP_HIDDEN,true);
 
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"FLOATBOX",18,510,138,58,
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"FLOATBOX",18,510,138,40,
       (floatingNet>=0?C'24,61,51':C'69,39,45'),(floatingNet>=0?C'52,125,94':C'143,69,78'));
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"PEAKBOX",164,510,136,58,
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"PEAKBOX",164,510,136,40,
       (peakFloatingNet>=0?C'24,61,51':C'69,39,45'),(peakFloatingNet>=0?C'52,125,94':C'143,69,78'));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATHEAD","LIVE FLOAT P/L MT5",26,517,C'220,225,235',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATHEAD","LIVE FLOAT P/L MT5",26,513,C'220,225,235',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATVALUE",
-      (floatingNet>=0?"+":"")+DoubleToString(floatingNet,2),26,540,
+      (floatingNet>=0?"+":"")+DoubleToString(floatingNet,2),26,527,
       (floatingNet>0?bull:(floatingNet<0?bear:neutral)),14);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKHEAD","SUM OF TICKET PEAKS",172,517,C'220,225,235',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKHEAD","SUM OF TICKET PEAKS",172,513,C'220,225,235',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKVALUE",
-      (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),172,540,
+      (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),172,527,
       (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),14);
 
    // The three live candle cards are displayed at the top of the dashboard.
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5RING");
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5CLOCK");
+   powerDashboardToggleButton(); // Restore close control above the panel after each redraw.
    powerDashboardNeedsRefresh=false;
    ChartRedraw(0);
 }
