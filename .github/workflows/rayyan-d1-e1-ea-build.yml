@@ -5,11 +5,7 @@ on:
     branches:
       - RAYYAN
     paths:
-      - 'mt5/Experts/Rayyan4GatewayEA.mq5'
-      - 'mt5/Experts/RayyanD1Standalone.mq5'
-      - 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'
       - 'mt5/Experts/RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5'
-      - 'gateway/server.py'
       - '.github/workflows/rayyan-d1-e1-ea-build.yml'
 jobs:
   mt5-ea:
@@ -21,8 +17,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Validate VPS Gateway relay syntax
-        run: python -m py_compile gateway/server.py
       - name: Install MetaTrader 5 and prepare MetaEditor
         shell: pwsh
         run: |
@@ -87,7 +81,7 @@ jobs:
           }
           "METAEDITOR=$editor" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "MT5ROOT=$mt5Root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Compile both Gateway and D1 Standalone EAs
+      - name: Compile FIB STRUCTURE standalone EA only
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path build\ea | Out-Null
@@ -98,8 +92,6 @@ jobs:
           $experts = Join-Path $mt5Root 'MQL5\Experts'
           New-Item -ItemType Directory -Force -Path $experts | Out-Null
           $sources = @(
-            @{ Source = 'mt5/Experts/Rayyan4GatewayEA.mq5'; Name = 'Rayyan4GatewayEA' },
-            @{ Source = 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'; Name = 'RayyanD1Standalone_127_BACKUP' },
             @{ Source = 'mt5/Experts/RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5'; Name = 'RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE' }
           )
           foreach ($item in $sources) {
@@ -142,7 +134,7 @@ jobs:
           Set-Content -Path 'build/ea/RAYYAN_NOTE.md' -Value ($header + $note) -Encoding utf8
       - uses: actions/upload-artifact@v4
         with:
-          name: RAYYAN-127-BACKUP-EA
+          name: RAYYAN-127-BACKUP-FIB-STRUCTURE-EA
           path: build/ea/*
           if-no-files-found: error
           retention-days: 30
