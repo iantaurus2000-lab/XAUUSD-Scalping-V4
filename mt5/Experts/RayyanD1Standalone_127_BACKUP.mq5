@@ -3915,13 +3915,13 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
       }
       if(GlobalVariableCheck(m15EmergencyCloseKey))continue;
 
-      // Until peak net profit reaches $2, route this ticket through the
-      // LOSS_RESCUE positive-value preservation state machine.
+      // At or below $2.00 peak net, keep this ticket in LOSS_RESCUE.
+      // TREND_HOLD recovery is permitted only when peak net is strictly > $2.00.
       if(peakNet<=2.0&&mode!=POWERFULL_MODE_LOSS_RESCUE){
          GlobalVariableSet(modeKey,(double)POWERFULL_MODE_LOSS_RESCUE);
          mode=POWERFULL_MODE_LOSS_RESCUE;
          Print("POWERFULL MODE symbol=",symbol," ticket=",ticket,
-            " mode=LOSS_RESCUE reason=POSITIVE_VALUE_PRESERVATION_BELOW_USD_2",
+            " mode=LOSS_RESCUE reason=POSITIVE_VALUE_PRESERVATION_AT_OR_BELOW_USD_2",
             " current_net=",DoubleToString(currentNet,2),
             " peak_net=",DoubleToString(peakNet,2));
       }
