@@ -1151,7 +1151,7 @@ void powerDashboardRefresh(bool force=false){
    powerDashboardBox(RAYYAN_DASH_PREFIX+"WINBOX",164,247,65,51,card,edge);
    powerDashboardBox(RAYYAN_DASH_PREFIX+"LOSSBOX",237,247,63,51,card,edge);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATE","WINRATE",27,255,C'185,200,220',8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEVAL",DoubleToString(winrate,2)+"%",27,228,(closed>0?bull:neutral),14);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEVAL",DoubleToString(winrate,2)+"%",27,270,(closed>0?bull:neutral),14);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINS","WIN",174,255,C'185,200,220',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINSVAL",IntegerToString(wins),174,271,bull,13);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSES","LOSS",246,255,C'185,200,220',8);
@@ -1167,9 +1167,9 @@ void powerDashboardRefresh(bool force=false){
    powerDashboardBox(RAYYAN_DASH_PREFIX+"PROFITBOX",18,359,138,43,C'24,61,51',C'52,125,94');
    powerDashboardBox(RAYYAN_DASH_PREFIX+"LOSSVALBOX",164,359,136,43,C'69,39,45',C'143,69,78');
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFIT","TOTAL PROFIT",27,366,C'185,220,200',9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITVAL",DoubleToString(totalProfit,2),27,338,bull,13);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITVAL",DoubleToString(totalProfit,2),27,380,bull,13);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSS","TOTAL LOSS",173,366,C'230,190,195',9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSVAL",DoubleToString(totalLoss,2),173,338,bear,13);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSVAL",DoubleToString(totalLoss,2),173,380,bear,13);
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"REFRESH");
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPENHEAD","RUNNING ENTRY  /  OPEN POSITIONS",19,415,C'185,200,220',8);
@@ -1204,7 +1204,7 @@ void powerDashboardRefresh(bool force=false){
    ObjectSetInteger(0,layerName,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,layerName,OBJPROP_HIDDEN,true);
 
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"FLOATBOX",18,520,324,42,
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"FLOATBOX",18,478,282,42,
       (floatingNet>=0?C'24,61,51':C'69,39,45'),(floatingNet>=0?C'52,125,94':C'143,69,78'));
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATHEAD","LIVE FLOAT P/L (MT5)",27,523,C'220,225,235',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATVALUE",
