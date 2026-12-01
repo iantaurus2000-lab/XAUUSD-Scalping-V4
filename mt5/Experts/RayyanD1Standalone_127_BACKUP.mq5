@@ -3917,7 +3917,7 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
 
       // Until peak net profit reaches $2, route this ticket through the
       // LOSS_RESCUE positive-value preservation state machine.
-      if(peakNet<2.0&&mode!=POWERFULL_MODE_LOSS_RESCUE){
+      if(peakNet<=2.0&&mode!=POWERFULL_MODE_LOSS_RESCUE){
          GlobalVariableSet(modeKey,(double)POWERFULL_MODE_LOSS_RESCUE);
          mode=POWERFULL_MODE_LOSS_RESCUE;
          Print("POWERFULL MODE symbol=",symbol," ticket=",ticket,
