@@ -74,6 +74,7 @@ input int PowerfullFridayCloseMinute=30;
 #define POWERFULL_MODE_TREND_HOLD 1
 #define POWERFULL_MODE_LOSS_RESCUE 2
 #define POWERFULL_HISTORY_LIMIT 105120
+#define POWERFULL_M15_RESCUE_EXTREME_POINTS 3000.0
 #define POWERFULL_CONFIG_TIMEOUT_MS 300
 #define POWERFULL_STATUS_TIMEOUT_MS 100
 #define POWERFULL_GATEWAY_MIN_GAP_MS 500
@@ -3489,11 +3490,11 @@ bool powerClosePosition(ulong ticket,string reason){
       // Retain per-ticket peak and mode state if the broker filled only part of the close.
       if(!remains||remainingVolume<=0.0){
          string suffix=IntegerToString((long)ticket);
-         string keys[25]={"PW_HMODE_","PW_HBAR_","PW_PEAK_","PW_PEAK_NET_","PW_LR_WAS_NEG_",
+         string keys[26]={"PW_HMODE_","PW_HBAR_","PW_PEAK_","PW_PEAK_NET_","PW_LR_WAS_NEG_",
             "PW_LR_PEAK_NET_","PW_RISK_ARM_","PW_RISK_ADVERSE_","PW_RISK_RECOVERY_",
             "PW_RISK_LASTPX_","PW_RISK_REC_TICKS_","PW_A5_ARM_","PW_A5_ADVERSE_COUNT_",
             "PW_A5_LAST_BAR_","PW_A5_COOLDOWN_","PW_LR_ADVERSE_TICKS_","PW_LR_LOG_MS_","PW_NET_LIVE_","PW_NET_HISTORY_WARN_",
-            "PW_LR_PHASE_","PW_LR_ADVERSE_","PW_LR_RB1_","PW_LR_PULLBACK_","PW_LR_RB2_","PW_LR_ADVERSE_BREAK_"};
+            "PW_LR_PHASE_","PW_LR_ADVERSE_","PW_LR_RB1_","PW_LR_PULLBACK_","PW_LR_RB2_","PW_LR_ADVERSE_BREAK_","PW_LR_M15_EXTREME_CLOSE_"};
          for(int k=0;k<ArraySize(keys);k++){string key=keys[k]+suffix;if(GlobalVariableCheck(key))GlobalVariableDel(key);}
       }else Print("POWERFULL CLOSE RESIDUAL POSITION symbol=",symbol," ticket=",ticket,
          " remaining_volume=",DoubleToString(remainingVolume,8)," action=keep_peak_and_rescue_state");
@@ -3555,6 +3556,17 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       string suffix=IntegerToString((long)ticket);
       string modeKey="PW_HMODE_"+suffix;
       if(!GlobalVariableCheck(modeKey)||(int)GlobalVariableGet(modeKey)!=POWERFULL_MODE_LOSS_RESCUE)continue;
+      // A live M15 extreme close is sticky: retry after a rejected broker close,
+      // and do not advance the rebound state machine while close is pending.
+      string m15EmergencyCloseKey="PW_LR_M15_EXTREME_CLOSE_"+suffix;
+      if(GlobalVariableCheck(m15EmergencyCloseKey)){
+         Print("POWERFULL LOSS_RESCUE M15 EXTREME CLOSE RETRY symbol=",symbol,
+            " ticket=",ticket," action=RETRY_MARKET_CLOSE");
+         if(powerClosePosition(ticket,"LOSS_RESCUE_M15_LIVE_EXTREME_3000_POINTS")){
+            closedAny=true;closedCount++;continue;
+         }
+         continue;
+      }
 
       bool isBuy=((ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY);
       int side=(isBuy?1:-1);
@@ -3640,7 +3652,7 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       // Before the $2 net-profit activation threshold, LOSS_RESCUE retains
       // ownership of the position even during a temporary positive recovery.
       // This prevents TREND_HOLD from bypassing the positive-value rescue stage.
-      if(rescuePeakNet>=2.0&&outsideRecoveryLossZone&&rescueNet>0.0&&
+      if(rescuePeakNet>2.0&&outsideRecoveryLossZone&&rescueNet>0.0&&
          recoveryM5==side&&recoveryM15==side){
          GlobalVariableSet(modeKey,(double)POWERFULL_MODE_TREND_HOLD);
          string rescueKeys[7]={"PW_LR_PHASE_","PW_LR_ADVERSE_","PW_LR_RB1_",
@@ -3871,6 +3883,38 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
       if(!GlobalVariableCheck(peakNetKey))GlobalVariableSet(peakNetKey,MathMax(0.0,currentNet));
       double peakNet=GlobalVariableGet(peakNetKey);
       if(currentNet>peakNet){peakNet=currentNet;GlobalVariableSet(peakNetKey,peakNet);}
+
+      // LIVE M15 EXTREME RISK CLOSE: use only the currently forming M15
+      // candle. BUY risk = Open-to-Low while live Bid is below Open; SELL
+      // risk = Open-to-High while live Bid is above Open. Threshold is broker
+      // points. No volume average/history, M5 confirmation, or H1/H4 veto.
+      string m15EmergencyCloseKey="PW_LR_M15_EXTREME_CLOSE_"+suffix;
+      double m15ExtremeDistancePoints=0.0;
+      bool m15LiveExtremeAgainst=false;
+      if(haveM15&&liveM15[0].open>0.0){
+         if(isBuy){
+            m15ExtremeDistancePoints=(liveM15[0].open-liveM15[0].low)/point;
+            m15LiveExtremeAgainst=(tick.bid<liveM15[0].open&&
+               m15ExtremeDistancePoints>=POWERFULL_M15_RESCUE_EXTREME_POINTS);
+         }else{
+            m15ExtremeDistancePoints=(liveM15[0].high-liveM15[0].open)/point;
+            m15LiveExtremeAgainst=(tick.bid>liveM15[0].open&&
+               m15ExtremeDistancePoints>=POWERFULL_M15_RESCUE_EXTREME_POINTS);
+         }
+      }
+      if(m15LiveExtremeAgainst){
+         GlobalVariableSet(modeKey,(double)POWERFULL_MODE_LOSS_RESCUE);
+         GlobalVariableSet(m15EmergencyCloseKey,1.0);
+         Print("POWERFULL LOSS_RESCUE M15 LIVE EXTREME TRIGGER symbol=",symbol,
+            " ticket=",ticket," side=",(isBuy?"BUY":"SELL"),
+            " m15_open=",DoubleToString(liveM15[0].open,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
+            " m15_extreme=",DoubleToString((isBuy?liveM15[0].low:liveM15[0].high),(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
+            " distance_points=",DoubleToString(m15ExtremeDistancePoints,1),
+            " threshold_points=",DoubleToString(POWERFULL_M15_RESCUE_EXTREME_POINTS,1),
+            " h1_h4_veto=DISABLED action=LOSS_RESCUE_THEN_IMMEDIATE_CLOSE");
+      }
+      if(GlobalVariableCheck(m15EmergencyCloseKey))continue;
+
       // Until peak net profit reaches $2, route this ticket through the
       // LOSS_RESCUE positive-value preservation state machine.
       if(peakNet<2.0&&mode!=POWERFULL_MODE_LOSS_RESCUE){
