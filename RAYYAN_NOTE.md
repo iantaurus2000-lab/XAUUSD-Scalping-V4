@@ -1,3 +1,19 @@
+# BUILD #183 — CUSTOM FIBONACCI + M15 MARKET STRUCTURE/BOS (EA COMPILE VERIFIED)
+- Branch: `RAYYAN` only.
+- EA source commit: `460a3b72a9db34a583fb7165343139e321694d0f`.
+- EA source blob SHA: `8b1691ce089341cfba5eb91eda9e1f2a9e0ebb1e`.
+- EA-only workflow run: `46605975282` (workflow run #300).
+- Workflow commit (APK job temporarily disabled): `94d3dc863761ae2171674c86dc51d8b8ca423666`.
+- MetaEditor result: Standalone BACKUP EA **0 errors, 0 warnings**; Gateway EA **0 errors, 0 warnings**.
+- APK job: **SKIPPED** per user instruction; APK work is deferred to the next conversation.
+- Artifact: `RAYYAN-127-BACKUP-EA`; artifact ID `15465403907`; SHA256 `05cfc5828152ac73396e291b5c366ee1ed4cedfb66c38af9614b3c95c25ad853`.
+- Protected original blob SHA verified unchanged: `eeb24edef340ba11563f5e429be1b348c5df51d0`.
+- Protected backup #182 blob SHA verified unchanged: `5feda7b5de3d3b78560d490b1f4cd659a1bd0c9c`.
+- Scope: only compile-blocking indicator-state declarations and ACK log syntax were repaired in the isolated Build #183 development copy. Custom F1-F8 and 10% tolerance retained; legacy Harmonic and standard Fibonacci modules remain removed.
+- Runtime/forward test is not implied by compile success; verify behavior on MT5 demo before live use.
+
+---
+
 # BUILD #183 — CUSTOM FIBONACCI + M15 MARKET STRUCTURE/BOS (SOURCE REVISION)
 - Branch: `RAYYAN` only.
 - Development file: `mt5/Experts/RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5`.
