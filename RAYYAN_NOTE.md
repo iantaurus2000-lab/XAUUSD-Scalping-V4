@@ -220,3 +220,36 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Seluruh filter entry POWERFULL, 1.000 broker points, market order, maksimal lima layer, entry ekstrem baru pada candle yang sama, TREND_HOLD, LOSS_RESCUE, dan Profit Lock tetap dipertahankan.
 - EA original tetap tidak berubah; SHA wajib `eeb24edef340ba11563f5e429be1b348c5df51d0`.
 - Build #175 dinyatakan superseded untuk instalasi; gunakan artifact Build #176 setelah compile sukses.
+
+
+## Revisi manajemen posisi — live M15 extreme close + strict TREND_HOLD threshold (source only)
+- Tanggal: 2026-12-01
+- Branch: `RAYYAN` (tidak membuat branch baru).
+- Baseline sebelumnya: Build #176, commit `4f6f5315d4c62fe50a15d061c25123dc4b27aa56`, backup blob SHA `f7e099bcc58785c5913a9a7a3309b3c481d76198`.
+- Source commit revisi: `5968d647758734b9782b5eababb556e1c0274d32`.
+- Backup source blob SHA baru: `11af8c5f6c533027aeecceb2a9d8126db9b3ea40`.
+- File yang diubah hanya: `mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5`.
+- EA original `mt5/Experts/RayyanD1Standalone.mq5` tidak diubah; SHA tetap `eeb24edef340ba11563f5e429be1b348c5df51d0`.
+
+### LOSS_RESCUE — emergency close dari candle M15 aktual
+- Memeriksa hanya candle M15 yang sedang terbentuk (shift 0), tanpa menunggu candle selesai.
+- BUY: candle M15 sedang bearish (live Bid di bawah Open M15) dan jarak Open M15 ke Low M15 mencapai minimal 3.000 broker points.
+- SELL: candle M15 sedang bullish (live Bid di atas Open M15) dan jarak Open M15 ke High M15 mencapai minimal 3.000 broker points.
+- Jarak dihitung langsung sebagai `(harga ekstrem - Open M15) / SYMBOL_POINT`; ambang 3.000 bersifat inklusif.
+- Saat terpenuhi, mode per posisi langsung diubah ke LOSS_RESCUE lalu EA segera meminta market close. H1/H4 dan konfirmasi M5 tidak dapat memveto atau menunda jalur darurat ini.
+- Jika broker menolak close, marker darurat per-ticket dipertahankan dan EA mencoba close kembali pada tick berikutnya; state rebound LOSS_RESCUE tidak boleh mengambil alih atau menunda retry.
+- Tidak memakai rata-rata 20 candle, referensi candle historis, volume minimum, atau penantian candle M15 selesai.
+- Harga close mengikuti harga pasar yang tersedia dari broker; harga tertinggi/terbaik tidak dapat dijamin karena spread, slippage, dan eksekusi.
+
+### TREND_HOLD — batas peak net harus strictly greater than $2
+- Jalur langsung TREND_HOLD tetap mensyaratkan `rescuePeakNet > 2.00` dan struktur M15, H1, H4 semuanya searah posisi.
+- Jalur recovery lama juga diselaraskan dari `>= 2.00` menjadi `> 2.00`, sehingga peak tepat `$2.00` tidak dapat mengaktifkan TREND_HOLD melalui jalur lama.
+- Peak Net dan Peak Price tidak di-reset saat mode berubah.
+- Profit Lock tidak diubah: peak $2–<$20 memakai floor 75% (trailing 25%); setelah itu tier Profit Lock yang telah dikunci tetap berlaku.
+- Entry POWERFULL, Tick Volume relief entry, batas layer, filter M5/H1, dan seluruh aturan entry lainnya tidak diubah.
+
+### Status revisi
+- **SOURCE UPDATED ONLY — belum build dan belum compile.**
+- Tidak ada artifact baru; Build #176 tetap build terakhir yang berhasil dikompilasi.
+- Sebelum build, lakukan review source final dan setelah ada perintah build jalankan kompilasi serta verifikasi kedua EA dan integritas original.
+- Compile sukses kelak bukan bukti runtime trading telah lulus forward test demo.
