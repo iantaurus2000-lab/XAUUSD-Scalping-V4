@@ -1026,11 +1026,11 @@ void powerDashboardOpenPositions(string symbol,color bull,color bear,color neutr
       string line=sideText+"  "+DoubleToString(volume,2)+"  @ "+DoubleToString(entry,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
                   "   "+(net>=0?"+":"")+DoubleToString(net,2);
       color lineColor=(net>0?bull:(net<0?bear:neutral));
-      powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(row),line,27,438+row*19,lineColor,9);
+      powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(row),line,27,420+row*16,lineColor,8);
       row++;
    }
    for(int j=row;j<5;j++)ObjectDelete(0,RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(j));
-   if(row==0)powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPEN0","NO OPEN POWERFULL POSITION",27,462,neutral,10);
+   if(row==0)powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPEN0","NO OPEN POWERFULL POSITION",27,438,neutral,9);
 }
 int powerDashboardCachedSwingStructure(string symbol,ENUM_TIMEFRAMES tf){
    int symbolIndex=-1;
@@ -1154,8 +1154,8 @@ void powerDashboardToggleButton(){
    ObjectSetInteger(0,name,OBJPROP_BGCOLOR,C'25,55,80');
    ObjectSetInteger(0,name,OBJPROP_BORDER_COLOR,C'90,150,190');
    ObjectSetInteger(0,name,OBJPROP_ZORDER,2147483647);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,true);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,false);
 }
 void powerDashboardHideBody(){
    for(int i=ObjectsTotal(0,0,-1)-1;i>=0;i--){
@@ -1188,7 +1188,7 @@ void powerDashboardRefresh(bool force=false){
    color statusColor=(algoOn?bull:C'245,170,85');
 
    // Solid foreground panel masks all chart candles and objects behind the dashboard.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,642,panel,C'83,101,125');
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,580,panel,C'83,101,125');
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483647);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN  /  POWERFULL",19,27,clrWhite,11);
@@ -1284,7 +1284,9 @@ void powerDashboardRefresh(bool force=false){
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSVAL",DoubleToString(totalLoss,2),173,380,bear,13);
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"REFRESH");
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPENHEAD","RUNNING ENTRY  /  OPEN POSITIONS  (MAX 5)",19,415,C'185,200,220',9);
+    ObjectDelete(0,RAYYAN_DASH_PREFIX+"TOGGLE");
+    powerFibDeleteObjects();
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPENHEAD","RUNNING ENTRY  /  OPEN POSITIONS  (MAX 5)",19,398,C'185,200,220',9);
    powerDashboardOpenPositions(symbol,bull,bear,neutral);
 
    // Live floating P/L and layer count are read directly from MT5 positions.
@@ -1316,17 +1318,17 @@ void powerDashboardRefresh(bool force=false){
    ObjectSetInteger(0,layerName,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,layerName,OBJPROP_HIDDEN,true);
 
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"FLOATBOX",18,548,138,62,
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"FLOATBOX",18,510,138,58,
       (floatingNet>=0?C'24,61,51':C'69,39,45'),(floatingNet>=0?C'52,125,94':C'143,69,78'));
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"PEAKBOX",164,548,136,62,
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"PEAKBOX",164,510,136,58,
       (peakFloatingNet>=0?C'24,61,51':C'69,39,45'),(peakFloatingNet>=0?C'52,125,94':C'143,69,78'));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATHEAD","LIVE FLOAT P/L MT5",26,555,C'220,225,235',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATHEAD","LIVE FLOAT P/L MT5",26,517,C'220,225,235',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATVALUE",
-      (floatingNet>=0?"+":"")+DoubleToString(floatingNet,2),26,578,
+      (floatingNet>=0?"+":"")+DoubleToString(floatingNet,2),26,540,
       (floatingNet>0?bull:(floatingNet<0?bear:neutral)),14);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKHEAD","SUM OF TICKET PEAKS",172,555,C'220,225,235',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKHEAD","SUM OF TICKET PEAKS",172,517,C'220,225,235',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKVALUE",
-      (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),172,578,
+      (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),172,540,
       (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),14);
 
    // The three live candle cards are displayed at the top of the dashboard.
@@ -1397,7 +1399,8 @@ int OnInit(){
    // Keep CHART_SHOW_TRADE_LEVELS unchanged so live positions and their SL/TP remain visible.
    if(!ChartSetInteger(0,CHART_SHOW_TRADE_HISTORY,false))
       Print("RAYYAN CHART WARNING: failed to hide historical trade markers, error=",GetLastError());
-   ChartSetInteger(0,CHART_AUTOSCROLL,true);
+   ChartSetInteger(0,CHART_EVENT_OBJECT_CLICK,true);
+    ChartSetInteger(0,CHART_AUTOSCROLL,true);
    ChartSetInteger(0,CHART_SHIFT,false);
    ChartSetInteger(0,CHART_SCALE,4);
    applyAll();
@@ -1465,6 +1468,8 @@ void OnTimer(){
       }
       // Refresh the dashboard independently and before expensive visual overlays.
       powerDashboardRefresh(powerDashboardNeedsRefresh);
+       powerFibChartRefresh(false);
+       powerEntryMarkersRefresh();
       // Legacy TP drawings are removed once only; no full chart-object scan on every tick.
       powerUpdateTrailingTPChart();
       return;
