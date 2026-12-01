@@ -195,3 +195,16 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Revisi hanya pada tata letak panel BACKUP. Tidak mengubah entry POWERFULL, TREND_HOLD, LOSS_RESCUE, Profit Lock, atau manajemen posisi.
 - EA original `mt5/Experts/RayyanD1Standalone.mq5` tetap tidak berubah; SHA: `eeb24edef340ba11563f5e429be1b348c5df51d0`.
 - Catatan: compile berhasil; periksa tampilan pada chart MT5 dan lakukan forward test demo sebelum penggunaan live.
+
+
+## Revisi POWERFULL — Tick Volume Extreme Impulse (source revision)
+- Branch: `RAYYAN`; perubahan hanya pada `mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5`.
+- Dasar source: Build #174, backup blob SHA `c5f26df79e8c05b439ec16833193e896e86c22d4`.
+- Menambahkan pengukur laju Tick Volume M5 candle berjalan berdasarkan perubahan tick volume antar-tick live dan selang waktunya.
+- Saat harga memberi respons berlawanan dari kandidat ekstrem dan laju aktivitas Tick Volume berubah, konfirmasi weakening adaptif dapat dipersingkat sampai 2 tick, tetap dibatasi minimum parameter lama.
+- Modul Tick Volume hanya boleh mempertahankan atau mempercepat konfirmasi; tidak pernah menambah jarak pullback, menambah syarat wajib, memblokir entry, atau menunggu candle selesai.
+- Tidak memakai rata-rata Tick Volume candle sebelumnya, volume minimum, atau referensi candle yang sudah selesai. Jika data Tick Volume live tidak tersedia, aturan weakening POWERFULL yang sudah ada berjalan tanpa perubahan.
+- Syarat 1.000 broker points, filter BUY M5 merah + H1 hijau / SELL M5 hijau + H1 merah, konfirmasi weakening adaptif, market order, maksimal lima layer, ekstrem baru dalam candle M5 yang sama, TREND_HOLD, LOSS_RESCUE, dan Profit Lock dipertahankan.
+- Tidak mengubah Gateway EA maupun EA original `mt5/Experts/RayyanD1Standalone.mq5`; SHA original tetap `eeb24edef340ba11563f5e429be1b348c5df51d0`.
+- Build metadata (nomor build, run, commit, dan hasil compile) ditambahkan oleh workflow ke bagian atas `RAYYAN_NOTE.md` di dalam paket artifact.
+- Status saat source commit: menunggu kompilasi workflow.

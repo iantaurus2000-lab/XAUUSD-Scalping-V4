@@ -125,6 +125,10 @@ double powerD1FallbackOpen[3],powerD1FallbackHigh[3],powerD1FallbackLow[3];
 double powerD1AskHigh[3],powerD1AskLow[3];
 // A12: live M5 candle distribution only. No completed-candle reference/history is used.
 long powerD1LastCountedTickMs[3];
+// Live M5 tick-volume impulse meter; current candle only, no prior-candle averages.
+datetime powerD1VolumeBar[3];
+long powerD1LastLiveVolume[3];
+double powerD1LastTickRate[3];
 // Successful-entry extremes persist within each M5 candle for subsequent layers.
 uint powerStatsCalcMs[3];
 int powerStatsWins[3];
@@ -3119,6 +3123,59 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    double weakeningPercent=MathMax(0.0,PowerfullWeakeningRangePercent);
    int adaptiveWeakeningTicks=(int)MathCeil((liveM5Range*(weakeningPercent/100.0))/ts);
    adaptiveWeakeningTicks=MathMax(minWeakeningTicks,MathMin(maxWeakeningTicks,adaptiveWeakeningTicks));
+
+   // TICK VOLUME EXTREME IMPULSE (live M5 only):
+   // Measure the current candle's tick-volume rate between successive live ticks.
+   // No completed-candle averages, minimum-volume gate, or candle wait is used.
+   long liveTickVolume=0;
+   bool liveTickVolumeAvailable=false;
+   MqlRates liveM5VolumeRates[];
+   ArraySetAsSeries(liveM5VolumeRates,true);
+   if(CopyRates(symbol,PERIOD_M5,0,1,liveM5VolumeRates)==1){
+      liveTickVolume=liveM5VolumeRates[0].tick_volume;
+      liveTickVolumeAvailable=true;
+   }
+   double liveTickRate=0.0;
+   double priorLiveTickRate=powerD1LastTickRate[index];
+   bool liveActivityChanged=false;
+   if(powerD1VolumeBar[index]!=barTime){
+      powerD1VolumeBar[index]=barTime;
+      powerD1LastLiveVolume[index]=liveTickVolume;
+      powerD1LastCountedTickMs[index]=tick.time_msc;
+      powerD1LastTickRate[index]=0.0;
+      priorLiveTickRate=0.0;
+   }else if(liveTickVolumeAvailable&&powerD1LastCountedTickMs[index]>0&&
+            tick.time_msc>powerD1LastCountedTickMs[index]){
+      long volumeDelta=liveTickVolume-powerD1LastLiveVolume[index];
+      long elapsedMs=tick.time_msc-powerD1LastCountedTickMs[index];
+      if(volumeDelta>0&&elapsedMs>0){
+         liveTickRate=1000.0*(double)volumeDelta/(double)elapsedMs;
+         liveActivityChanged=(priorLiveTickRate<=0.0||
+            MathAbs(liveTickRate-priorLiveTickRate)>=MathMax(0.01,priorLiveTickRate*0.10));
+         powerD1LastTickRate[index]=liveTickRate;
+      }
+      powerD1LastLiveVolume[index]=liveTickVolume;
+      powerD1LastCountedTickMs[index]=tick.time_msc;
+   }
+   string tickVolumeImpulseState=(liveTickRate>0.0?"LIVE_ACTIVITY":"NO_NEW_VOLUME_SAMPLE");
+   // A counter-price response accompanied by a changing live tick-activity rate
+   // shortens (never lengthens) the existing weakening trail by up to two ticks.
+   // Thus Tick Volume can accelerate a qualified POWERFULL entry but cannot add a blocker.
+   bool buyCounterVolumeResponse=(entryM5Direction<0&&entryDirection>0&&
+      powerEntryTrailBuyArmed[index]&&hasPreviousTick&&tick.bid>previousBid+ts*0.1&&
+      liveTickRate>0.0&&liveActivityChanged);
+   bool sellCounterVolumeResponse=(entryM5Direction>0&&entryDirection<0&&
+      powerEntryTrailSellArmed[index]&&hasPreviousTick&&tick.bid<previousBid-ts*0.1&&
+      liveTickRate>0.0&&liveActivityChanged);
+   if(buyCounterVolumeResponse){
+      adaptiveWeakeningTicks=MathMax(minWeakeningTicks,adaptiveWeakeningTicks-2);
+      tickVolumeImpulseState="BUY_COUNTER_RESPONSE";
+   }else if(sellCounterVolumeResponse){
+      adaptiveWeakeningTicks=MathMax(minWeakeningTicks,adaptiveWeakeningTicks-2);
+      tickVolumeImpulseState="SELL_COUNTER_RESPONSE";
+   }else if(liveTickRate>0.0){
+      tickVolumeImpulseState="LIVE_IMPULSE_TRACKING";
+   }
    double adaptiveWeakeningDistance=adaptiveWeakeningTicks*ts;
    bool buyWickWeakening=(powerEntryTrailBuyArmed[index]&&
       tick.bid>=powerEntryTrailBuyLow[index]+adaptiveWeakeningDistance);
@@ -3145,6 +3202,8 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
           "Waiting for a NEW live M5 extreme | BUY=M5 RED + H1 GREEN at Low | SELL=M5 GREEN + H1 RED at High"+
           " | next layer requires lower BUY Low / higher SELL High than last successful extreme"+
           " | 1000-point Open-to-extreme activation then adaptive "+IntegerToString(adaptiveWeakeningTicks)+"-tick weakening trail; same-candle layers allowed"+
+          " | live M5 Tick Volume="+(liveTickVolumeAvailable?(string)liveTickVolume:"N/A")+
+          " | TV impulse="+tickVolumeImpulseState+" rate="+DoubleToString(liveTickRate,2)+"/s"+
           " | layers="+IntegerToString(total)+"/"+IntegerToString(cap)+
          " | spread(info)="+DoubleToString((tick.ask-tick.bid)/ts,1)+" ticks",barTime);
       return;
@@ -3288,6 +3347,9 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
             " H1=",entryDirection>0?"GREEN":"RED",
             " SL_PIPS=",DoubleToString(PowerfullStopLossPips,2),
             " SL_price=",DoubleToString(sl,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
+            " TV_rate=",DoubleToString(liveTickRate,2),
+            " TV_impulse=",tickVolumeImpulseState,
+            " weakening_ticks=",adaptiveWeakeningTicks,
             " retcode=",rc);
       powerPublishState(index,"D1_OPEN_EXTREME_ENTRY_SENT",
          string(side>0?"BUY immediately at a new M5 Low below Open":"SELL immediately at a new M5 High above Open")+
