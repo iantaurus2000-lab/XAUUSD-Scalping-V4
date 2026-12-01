@@ -143,3 +143,18 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Tidak mengubah strategi entry POWERFULL, TREND_HOLD, LOSS_RESCUE, Profit Lock, atau manajemen posisi.
 - EA original `mt5/Experts/RayyanD1Standalone.mq5` tetap tidak diubah; SHA: `eeb24edef340ba11563f5e429be1b348c5df51d0`.
 - Build #169 sebelumnya berhasil; kompilasi revisi panel ini menunggu hasil workflow berikutnya.
+
+
+## Revisi panel: candle aktual M15/H1/H4 dipindahkan ke bagian atas
+- Branch: `RAYYAN`
+- Source BACKUP commit: `a698ce974c053350a55370255196d9d8de79ff0d`
+- Blob SHA BACKUP: `bcff5a602c5810f2e4f22858cd63239b9e890e2d`
+- Menghapus tampilan kartu teks LIVE CANDLE DIRECTION M15/H1/H4 dari bagian atas.
+- Tiga candle aktual M15/H1/H4 yang sebelumnya berada di bawah floating P/L dipindahkan ke area atas panel, menggantikan kartu arah lama.
+- Setiap kartu menampilkan candle berjalan (shift 0), wick, body, garis Open, tick volume, batang volume, serta label arah: `↑ BULLISH` hijau, `↓ BEARISH` merah, atau `— DOJI` netral.
+- Ukuran/posisi plot candle disesuaikan agar label arah, candle, dan volume muat di kartu. Judul candle ditempatkan di atas ketiga kartu.
+- Bagian bawah tidak lagi menggambar ulang kartu candle. Statistik, entry, profit/loss, daftar posisi, dan floating P/L disusun ulang; jarak lima baris posisi dirapatkan agar tidak menimpa kotak floating P/L.
+- Harga realtime M5 dan spread aktual tetap di bagian header. Spread tetap informasi saja.
+- Perubahan hanya visual pada BACKUP. Tidak mengubah entry POWERFULL, TREND_HOLD, LOSS_RESCUE, Profit Lock, atau manajemen posisi.
+- EA original `mt5/Experts/RayyanD1Standalone.mq5` tidak diubah; SHA tetap `eeb24edef340ba11563f5e429be1b348c5df51d0`.
+- Status: source diperbarui; menunggu hasil kompilasi workflow.
