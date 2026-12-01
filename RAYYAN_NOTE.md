@@ -208,3 +208,15 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Tidak mengubah Gateway EA maupun EA original `mt5/Experts/RayyanD1Standalone.mq5`; SHA original tetap `eeb24edef340ba11563f5e429be1b348c5df51d0`.
 - Build metadata (nomor build, run, commit, dan hasil compile) ditambahkan oleh workflow ke bagian atas `RAYYAN_NOTE.md` di dalam paket artifact.
 - Status saat source commit: menunggu kompilasi workflow.
+
+
+## Build #176 — Persist Tick Volume relief on the same extreme candidate
+- Branch: `RAYYAN`; source commit: pending workflow commit metadata.
+- Koreksi atas source Build #175: Tick Volume relief sekarang disimpan pada kandidat ekstrem BUY/SELL yang sedang aktif, sehingga tidak hilang pada tick berikutnya.
+- Saat aktivitas Tick Volume M5 berubah bersamaan dengan respons harga berlawanan dari ekstrem, relief sampai 2 tick tetap berlaku untuk kandidat tersebut.
+- Relief di-reset hanya ketika candle M5 baru dimulai, ekstrem baru menggantikan kandidat lama, atau order berhasil terisi. Relief tidak pernah menaikkan ambang weakening dan tidak menambahkan syarat wajib atau penghalang entry.
+- Jika data Tick Volume tidak tersedia, aturan weakening adaptif lama tetap bekerja normal.
+- Tidak ada data rata-rata candle sebelumnya, minimum volume, atau penantian candle selesai.
+- Seluruh filter entry POWERFULL, 1.000 broker points, market order, maksimal lima layer, entry ekstrem baru pada candle yang sama, TREND_HOLD, LOSS_RESCUE, dan Profit Lock tetap dipertahankan.
+- EA original tetap tidak berubah; SHA wajib `eeb24edef340ba11563f5e429be1b348c5df51d0`.
+- Build #175 dinyatakan superseded untuk instalasi; gunakan artifact Build #176 setelah compile sukses.

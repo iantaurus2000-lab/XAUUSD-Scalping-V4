@@ -119,6 +119,8 @@ double powerMomentumLastBuyLow[3];
 datetime powerEntryTrailBar[3];
 double powerEntryTrailBuyLow[3],powerEntryTrailSellHigh[3];
 bool powerEntryTrailBuyArmed[3],powerEntryTrailSellArmed[3];
+// Tick-volume relief is attached to its live extreme candidate until that candidate changes.
+int powerEntryTrailBuyTVRelief[3],powerEntryTrailSellTVRelief[3];
 // A6 tracks live Ask range separately because standard MT5 OHLC candles are Bid-based.
 datetime powerD1FallbackBar[3];
 double powerD1FallbackOpen[3],powerD1FallbackHigh[3],powerD1FallbackLow[3];
@@ -3094,6 +3096,8 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       powerEntryTrailSellHigh[index]=0.0;
       powerEntryTrailBuyArmed[index]=false;
       powerEntryTrailSellArmed[index]=false;
+      powerEntryTrailBuyTVRelief[index]=0;
+      powerEntryTrailSellTVRelief[index]=0;
    }
    bool buyNewExtreme=(powerMomentumLastBuyLow[index]<=0.0||
                        candleLow<powerMomentumLastBuyLow[index]-ts*0.5);
@@ -3108,6 +3112,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
          candleLow<powerEntryTrailBuyLow[index]-ts*0.5){
          powerEntryTrailBuyLow[index]=candleLow;
          powerEntryTrailBuyArmed[index]=true;
+         powerEntryTrailBuyTVRelief[index]=0;
       }
    }
    if(sellNewExtreme&&sellExtremeDistanceReached&&candleHigh>candleOpen){
@@ -3115,6 +3120,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
          candleHigh>powerEntryTrailSellHigh[index]+ts*0.5){
          powerEntryTrailSellHigh[index]=candleHigh;
          powerEntryTrailSellArmed[index]=true;
+         powerEntryTrailSellTVRelief[index]=0;
       }
    }
    int minWeakeningTicks=MathMax(1,PowerfullWeakeningMinTicks);
@@ -3168,14 +3174,27 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       powerEntryTrailSellArmed[index]&&hasPreviousTick&&tick.bid<previousBid-ts*0.1&&
       liveTickRate>0.0&&liveActivityChanged);
    if(buyCounterVolumeResponse){
-      adaptiveWeakeningTicks=MathMax(minWeakeningTicks,adaptiveWeakeningTicks-2);
+      powerEntryTrailBuyTVRelief[index]=MathMax(powerEntryTrailBuyTVRelief[index],2);
       tickVolumeImpulseState="BUY_COUNTER_RESPONSE";
    }else if(sellCounterVolumeResponse){
-      adaptiveWeakeningTicks=MathMax(minWeakeningTicks,adaptiveWeakeningTicks-2);
+      powerEntryTrailSellTVRelief[index]=MathMax(powerEntryTrailSellTVRelief[index],2);
       tickVolumeImpulseState="SELL_COUNTER_RESPONSE";
    }else if(liveTickRate>0.0){
       tickVolumeImpulseState="LIVE_IMPULSE_TRACKING";
    }
+   // Keep the relief attached to the current extreme until a newer extreme or
+   // the next M5 candle resets that candidate. It can only shorten the old trail.
+   int activeTickVolumeRelief=0;
+   if(entryM5Direction<0&&entryDirection>0&&powerEntryTrailBuyArmed[index]){
+      activeTickVolumeRelief=powerEntryTrailBuyTVRelief[index];
+      if(activeTickVolumeRelief>0&&tickVolumeImpulseState=="LIVE_IMPULSE_TRACKING")
+         tickVolumeImpulseState="BUY_TV_RELIEF_ACTIVE";
+   }else if(entryM5Direction>0&&entryDirection<0&&powerEntryTrailSellArmed[index]){
+      activeTickVolumeRelief=powerEntryTrailSellTVRelief[index];
+      if(activeTickVolumeRelief>0&&tickVolumeImpulseState=="LIVE_IMPULSE_TRACKING")
+         tickVolumeImpulseState="SELL_TV_RELIEF_ACTIVE";
+   }
+   adaptiveWeakeningTicks=MathMax(minWeakeningTicks,adaptiveWeakeningTicks-activeTickVolumeRelief);
    double adaptiveWeakeningDistance=adaptiveWeakeningTicks*ts;
    bool buyWickWeakening=(powerEntryTrailBuyArmed[index]&&
       tick.bid>=powerEntryTrailBuyLow[index]+adaptiveWeakeningDistance);
@@ -3332,10 +3351,12 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
           powerMomentumLastBuyLow[index]=powerEntryTrailBuyLow[index];
           powerEntryTrailBuyArmed[index]=false;
           powerEntryTrailBuyLow[index]=0.0;
+          powerEntryTrailBuyTVRelief[index]=0;
        }else{
           powerMomentumLastSellHigh[index]=powerEntryTrailSellHigh[index];
           powerEntryTrailSellArmed[index]=false;
           powerEntryTrailSellHigh[index]=0.0;
+          powerEntryTrailSellTVRelief[index]=0;
        }
       Print("D1 OPEN-EXTREME ENTRY OK ",symbol,
             " side=",(side>0?"BUY_AT_LIVE_M5_LOW":"SELL_AT_LIVE_M5_HIGH"),
@@ -3349,6 +3370,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
             " SL_price=",DoubleToString(sl,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " TV_rate=",DoubleToString(liveTickRate,2),
             " TV_impulse=",tickVolumeImpulseState,
+            " TV_relief_ticks=",activeTickVolumeRelief,
             " weakening_ticks=",adaptiveWeakeningTicks,
             " retcode=",rc);
       powerPublishState(index,"D1_OPEN_EXTREME_ENTRY_SENT",
