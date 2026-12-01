@@ -1399,7 +1399,6 @@ int OnInit(){
    // Keep CHART_SHOW_TRADE_LEVELS unchanged so live positions and their SL/TP remain visible.
    if(!ChartSetInteger(0,CHART_SHOW_TRADE_HISTORY,false))
       Print("RAYYAN CHART WARNING: failed to hide historical trade markers, error=",GetLastError());
-   ChartSetInteger(0,CHART_EVENT_OBJECT_CLICK,true);
     ChartSetInteger(0,CHART_AUTOSCROLL,true);
    ChartSetInteger(0,CHART_SHIFT,false);
    ChartSetInteger(0,CHART_SCALE,4);
