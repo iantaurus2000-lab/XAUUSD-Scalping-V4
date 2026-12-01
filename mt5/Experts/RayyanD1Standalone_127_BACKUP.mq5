@@ -689,31 +689,43 @@ void powerRecordTrendContext(ulong deal){
       string symbol=HistoryDealGetString(deal,DEAL_SYMBOL);
       ENUM_DEAL_TYPE dealType=(ENUM_DEAL_TYPE)HistoryDealGetInteger(deal,DEAL_TYPE);
       if(dealType!=DEAL_TYPE_BUY&&dealType!=DEAL_TYPE_SELL)return;
-      int side=(dealType==DEAL_TYPE_BUY?1:-1);
-      int h4=powerConfirmedSwingStructure(symbol,PERIOD_H4);
-      int h1=powerConfirmedSwingStructure(symbol,PERIOD_H1);
-      int m15=powerConfirmedSwingStructure(symbol,PERIOD_M15);
-      int m5=powerConfirmedSwingStructure(symbol,PERIOD_M5);
-      int contextCode=0;
-      if(h4!=0&&h1!=0){
-         if(h4!=h1)contextCode=2;
-         else if(h4==side)contextCode=1;
-         else contextCode=-1;
+      int side=(GlobalVariableCheck(sideKey)?(int)GlobalVariableGet(sideKey):(dealType==DEAL_TYPE_BUY?1:-1));
+      int h4=0,h1=0,m15=0,m5=0,h4Live=0,h1Live=0,m15Live=0,m5Live=0,contextCode=0;
+      if(GlobalVariableCheck(sideKey)){
+         h4=(GlobalVariableCheck("PW_TCTX_H4_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_H4_"+(string)positionId):0);
+         h1=(GlobalVariableCheck("PW_TCTX_H1_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_H1_"+(string)positionId):0);
+         m15=(GlobalVariableCheck("PW_TCTX_M15_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_M15_"+(string)positionId):0);
+         m5=(GlobalVariableCheck("PW_TCTX_M5_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_M5_"+(string)positionId):0);
+         h4Live=(GlobalVariableCheck("PW_TCTX_H4LIVE_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_H4LIVE_"+(string)positionId):0);
+         h1Live=(GlobalVariableCheck("PW_TCTX_H1LIVE_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_H1LIVE_"+(string)positionId):0);
+         m15Live=(GlobalVariableCheck("PW_TCTX_M15LIVE_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_M15LIVE_"+(string)positionId):0);
+         m5Live=(GlobalVariableCheck("PW_TCTX_M5LIVE_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_M5LIVE_"+(string)positionId):0);
+         contextCode=(GlobalVariableCheck("PW_TCTX_CODE_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_CODE_"+(string)positionId):0);
+      }else{
+         h4=powerConfirmedSwingStructure(symbol,PERIOD_H4);
+         h1=powerConfirmedSwingStructure(symbol,PERIOD_H1);
+         m15=powerConfirmedSwingStructure(symbol,PERIOD_M15);
+         m5=powerConfirmedSwingStructure(symbol,PERIOD_M5);
+         if(h4!=0&&h1!=0){
+            if(h4!=h1)contextCode=2;
+            else if(h4==side)contextCode=1;
+            else contextCode=-1;
+         }
+         h4Live=powerLiveCandleDirection(symbol,PERIOD_H4);
+         h1Live=powerLiveCandleDirection(symbol,PERIOD_H1);
+         m15Live=powerLiveCandleDirection(symbol,PERIOD_M15);
+         m5Live=powerLiveCandleDirection(symbol,PERIOD_M5);
+         GlobalVariableSet(sideKey,(double)side);
+         GlobalVariableSet("PW_TCTX_H4_"+(string)positionId,(double)h4);
+         GlobalVariableSet("PW_TCTX_H1_"+(string)positionId,(double)h1);
+         GlobalVariableSet("PW_TCTX_M15_"+(string)positionId,(double)m15);
+         GlobalVariableSet("PW_TCTX_M5_"+(string)positionId,(double)m5);
+         GlobalVariableSet("PW_TCTX_H4LIVE_"+(string)positionId,(double)h4Live);
+         GlobalVariableSet("PW_TCTX_H1LIVE_"+(string)positionId,(double)h1Live);
+         GlobalVariableSet("PW_TCTX_M15LIVE_"+(string)positionId,(double)m15Live);
+         GlobalVariableSet("PW_TCTX_M5LIVE_"+(string)positionId,(double)m5Live);
+         GlobalVariableSet("PW_TCTX_CODE_"+(string)positionId,(double)contextCode);
       }
-      int h4Live=powerLiveCandleDirection(symbol,PERIOD_H4);
-      int h1Live=powerLiveCandleDirection(symbol,PERIOD_H1);
-      int m15Live=powerLiveCandleDirection(symbol,PERIOD_M15);
-      int m5Live=powerLiveCandleDirection(symbol,PERIOD_M5);
-      GlobalVariableSet(sideKey,(double)side);
-      GlobalVariableSet("PW_TCTX_H4_"+(string)positionId,(double)h4);
-      GlobalVariableSet("PW_TCTX_H1_"+(string)positionId,(double)h1);
-      GlobalVariableSet("PW_TCTX_M15_"+(string)positionId,(double)m15);
-      GlobalVariableSet("PW_TCTX_M5_"+(string)positionId,(double)m5);
-      GlobalVariableSet("PW_TCTX_H4LIVE_"+(string)positionId,(double)h4Live);
-      GlobalVariableSet("PW_TCTX_H1LIVE_"+(string)positionId,(double)h1Live);
-      GlobalVariableSet("PW_TCTX_M15LIVE_"+(string)positionId,(double)m15Live);
-      GlobalVariableSet("PW_TCTX_M5LIVE_"+(string)positionId,(double)m5Live);
-      GlobalVariableSet("PW_TCTX_CODE_"+(string)positionId,(double)contextCode);
       string filePath=powerSessionPath(positionId,"TREND_CONTEXT_LOG.csv");
       if(filePath=="")return;
       int h=FileOpen(filePath,FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,';');
@@ -722,6 +734,7 @@ void powerRecordTrendContext(ulong deal){
          "h4_structure","h1_structure","m15_structure","m5_structure","h4_live_candle","h1_live_candle",
          "m15_live_candle","m5_live_candle","entry_context","outcome","realized_net","close_reason");
       FileSeek(h,0,SEEK_END);
+      ulong entryRowStartSize=FileSize(h);
       int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
       FileWrite(h,"ENTRY",TimeToString((datetime)HistoryDealGetInteger(deal,DEAL_TIME),TIME_DATE|TIME_SECONDS),
          (string)deal,(string)positionId,symbol,(side>0?"BUY":"SELL"),
@@ -732,7 +745,7 @@ void powerRecordTrendContext(ulong deal){
          powerTrendCandleName(m15Live),powerTrendCandleName(m5Live),
          powerTrendContextName(contextCode),"","","");
       FileFlush(h);
-      bool entryRowSaved=(FileSize(h)>0);
+      bool entryRowSaved=(FileSize(h)>entryRowStartSize);
       FileClose(h);
       if(entryRowSaved)GlobalVariableSet("PW_TCTX_LOGGED_"+(string)positionId,(double)TimeCurrent());
       else Print("RAYYAN TREND CONTEXT ENTRY WRITE FAILED position_id=",positionId);
@@ -780,6 +793,7 @@ void powerRecordTrendContext(ulong deal){
       "h4_structure","h1_structure","m15_structure","m5_structure","h4_live_candle","h1_live_candle",
       "m15_live_candle","m5_live_candle","entry_context","outcome","realized_net","close_reason");
    FileSeek(h,0,SEEK_END);
+   ulong closeRowStartSize=FileSize(h);
    int side=(GlobalVariableCheck(sideKey)?(int)GlobalVariableGet(sideKey):0);
    int h4=(GlobalVariableCheck("PW_TCTX_H4_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_H4_"+(string)positionId):0);
    int h1=(GlobalVariableCheck("PW_TCTX_H1_"+(string)positionId)?(int)GlobalVariableGet("PW_TCTX_H1_"+(string)positionId):0);
@@ -796,8 +810,11 @@ void powerRecordTrendContext(ulong deal){
       powerTrendCandleName(h4Live),powerTrendCandleName(h1Live),
       powerTrendCandleName(m15Live),powerTrendCandleName(m5Live),
       powerTrendContextName(contextCode),outcome,DoubleToString(realizedNet,2),closeReason);
-   FileFlush(h);FileClose(h);
-   GlobalVariableSet(doneKey,(double)TimeCurrent());
+   FileFlush(h);
+   bool closeRowSaved=(FileSize(h)>closeRowStartSize);
+   FileClose(h);
+   if(closeRowSaved)GlobalVariableSet(doneKey,(double)TimeCurrent());
+   else Print("RAYYAN TREND CONTEXT CLOSE WRITE FAILED position_id=",positionId);
    Print("RAYYAN TREND CONTEXT CLOSED position_id=",positionId," outcome=",outcome,
       " net=",DoubleToString(realizedNet,2)," entry_context=",powerTrendContextName(contextCode)," reason=",closeReason);
 }
