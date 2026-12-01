@@ -189,6 +189,7 @@ bool powerCancelDistantPendings(int index,const MqlTick &tick);
 bool powerHasPendingSide(string symbol,bool buySide);
 bool powerPlacePendingSide(int index,bool buySide,datetime barTime,const MqlTick &tick,double target);
 int powerConfirmedSwingStructure(string symbol,ENUM_TIMEFRAMES timeframe);
+bool powerLatestSwingLevels(string symbol,ENUM_TIMEFRAMES tf,double &support,double &resistance,double &lastClose);
 int powerLiveCandleDirection(string symbol,ENUM_TIMEFRAMES timeframe);
 void powerRecordTrendContext(ulong deal);
 void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double candleOpen,
