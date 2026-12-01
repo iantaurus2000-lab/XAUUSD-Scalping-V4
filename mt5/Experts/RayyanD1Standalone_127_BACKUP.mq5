@@ -729,7 +729,7 @@ void powerDashboardCandleCard(string symbol,ENUM_TIMEFRAMES timeframe,string tfN
                                int x,int y,long maxVolume,color bull,color bear,color neutral,
                                color card,color edge){
    string base=RAYYAN_DASH_PREFIX+"MTF_"+tfName+"_";
-   powerDashboardBox(base+"CARD",x,y,90,84,card,edge);
+   powerDashboardBox(base+"CARD",x,y,94,84,card,edge);
    MqlRates current[];
    ArraySetAsSeries(current,true);
    if(CopyRates(symbol,timeframe,0,1,current)!=1){
@@ -756,8 +756,8 @@ void powerDashboardCandleCard(string symbol,ENUM_TIMEFRAMES timeframe,string tfN
    double scaleRange=scaleHigh-scaleLow;
    if(scaleRange<=0.0)scaleRange=point*10.0;
 
-   int plotTop=y+28;
-   int plotBottom=y+52;
+   int plotTop=y+22;
+   int plotBottom=y+54;
    int plotHeight=plotBottom-plotTop;
    int yHigh=plotBottom-(int)MathRound((candleHigh-scaleLow)/scaleRange*plotHeight);
    int yLow=plotBottom-(int)MathRound((candleLow-scaleLow)/scaleRange*plotHeight);
@@ -770,9 +770,11 @@ void powerDashboardCandleCard(string symbol,ENUM_TIMEFRAMES timeframe,string tfN
 
    int direction=(candleClose>candleOpen?1:(candleClose<candleOpen?-1:0));
    color candleColor=(direction>0?bull:(direction<0?bear:neutral));
-   powerDashboardLabel(base+"TITLE",tfName,x+7,y+3,candleColor,8);
+   // Timeframe and live candle direction share one horizontal header row.
+   // This frees vertical room for a taller, easier-to-read candle plot.
+   powerDashboardLabel(base+"TITLE",tfName,x+6,y+6,candleColor,8);
    string directionText=(direction>0?"↑ BULLISH":(direction<0?"↓ BEARISH":"— DOJI"));
-   powerDashboardLabel(base+"DIR",directionText,x+7,y+14,candleColor,7);
+   powerDashboardLabel(base+"DIR",directionText,x+28,y+6,candleColor,7);
 
    // The horizontal OPEN guide is colored by the live candle direction.
    powerDashboardBox(base+"OPEN",x+17,yOpen,56,1,candleColor,candleColor);
@@ -929,9 +931,9 @@ void powerDashboardRefresh(bool force=false){
    long maxLiveVolume=volumeM15;
    if(volumeH1>maxLiveVolume)maxLiveVolume=volumeH1;
    if(volumeH4>maxLiveVolume)maxLiveVolume=volumeH4;
-   powerDashboardCandleCard(symbol,PERIOD_M15,"M15",18,94,maxLiveVolume,bull,bear,neutral,card,edge);
-   powerDashboardCandleCard(symbol,PERIOD_H1,"H1",114,94,maxLiveVolume,bull,bear,neutral,card,edge);
-   powerDashboardCandleCard(symbol,PERIOD_H4,"H4",210,94,maxLiveVolume,bull,bear,neutral,card,edge);
+   powerDashboardCandleCard(symbol,PERIOD_M15,"M15",15,94,maxLiveVolume,bull,bear,neutral,card,edge);
+   powerDashboardCandleCard(symbol,PERIOD_H1,"H1",110,94,maxLiveVolume,bull,bear,neutral,card,edge);
+   powerDashboardCandleCard(symbol,PERIOD_H4,"H4",205,94,maxLiveVolume,bull,bear,neutral,card,edge);
 
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STATHEAD","SESSION PERFORMANCE",19,190,C'185,200,220',8);
    powerDashboardBox(RAYYAN_DASH_PREFIX+"WINRATEBOX",18,205,138,51,card,edge);
