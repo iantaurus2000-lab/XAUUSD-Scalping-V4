@@ -299,6 +299,15 @@ void powerSessionStartNew(){
       FolderCreate(powerSessionFolder+"\\SCREENSHOTS");
    }
    powerSessionActive=true; GlobalVariableSet("PW_ACTIVE_SESSION_START",(double)powerSessionStart);
+   // Start a clean reporting window: attach positions already open at ALGO ON
+   // to this session so only monitoring/closing activity from this session is reported.
+   for(int p=PositionsTotal()-1;p>=0;p--){
+      ulong ticket=PositionGetTicket(p);
+      if(ticket==0||!PositionSelectByTicket(ticket)||
+         (long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
+      ulong positionId=(ulong)PositionGetInteger(POSITION_IDENTIFIER);
+      GlobalVariableSet("PW_SID_"+(string)positionId,(double)powerSessionStart);
+   }
    Print("RAYYAN SESSION START id=",powerSessionId," folder=",powerSessionFolder);
    powerSessionWriteOpenPositions(powerSessionFolder);
    powerSessionWriteSummary(powerSessionFolder,powerSessionStart,0);
@@ -330,8 +339,8 @@ void powerWriteLossRescueLog(ulong ticket,string symbol,bool isBuy,double net,do
                              int adverseTicks,string eventName){
    if(!EnableEAReports||ticket==0||!PositionSelectByTicket(ticket))return;
    ulong positionId=(ulong)PositionGetInteger(POSITION_IDENTIFIER);
+   // Never mix an unassigned/pre-session position into the active session report.
    string folder=powerSessionFolderForPosition(positionId);
-   if(folder=="")folder=(powerSessionActive?powerSessionFolder:POWERFULL_REPORT_DIR);
    if(folder=="")return;
    FolderCreate(folder);
    string filePath=folder+"\\LOSS_RESCUE_MONITOR_V2.csv";
@@ -539,9 +548,21 @@ void powerWriteAnalysisReport(string targetPath,datetime sessionStart){
 void powerRefreshAnalysisReports(){
    if(!EnableEAReports)return;
    FolderCreate(POWERFULL_REPORT_DIR);
-   powerWriteAnalysisReport(POWERFULL_ANALYSIS_FILE,0);
    string sessionFolder=(powerSessionActive?powerSessionFolder:powerLastSessionFolder);
    datetime sessionStart=(powerSessionActive?powerSessionStart:0);
+   // The root shortcut report mirrors the latest ALGO ON session, never a 90-day history dump.
+   if(!powerSessionActive&&sessionFolder!=""){
+      int rootCut=StringFind(sessionFolder,"SESSION_");
+      if(rootCut>=0){
+         string rootStamp=StringSubstr(sessionFolder,rootCut+8);
+         if(StringLen(rootStamp)>=15){
+            string rootDate=StringSubstr(rootStamp,0,4)+"."+StringSubstr(rootStamp,4,2)+"."+StringSubstr(rootStamp,6,2);
+            string rootTime=StringSubstr(rootStamp,9,2)+":"+StringSubstr(rootStamp,11,2)+":"+StringSubstr(rootStamp,13,2);
+            sessionStart=StringToTime(rootDate+" "+rootTime);
+         }
+      }
+   }
+   if(sessionFolder!="")powerWriteAnalysisReport(POWERFULL_ANALYSIS_FILE,sessionStart);
    if(!powerSessionActive&&sessionFolder!=""){
       int cut=StringFind(sessionFolder,"SESSION_");
       if(cut>=0){
