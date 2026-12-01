@@ -1,3 +1,20 @@
+# BUILD #183 — CUSTOM FIBONACCI + M15 MARKET STRUCTURE/BOS (SOURCE REVISION)
+- Branch: `RAYYAN` only.
+- Development file: `mt5/Experts/RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5`.
+- Development source commit: `a37c91b42f19dabc114c42b18ce204d76a8f5952`.
+- Development source blob SHA: `472f623a7ec36d01aa142130f1835e3c81a0bfba`.
+- Workflow pipeline commit: `b56f892f69860bf64e749f01e27a810226b0411c`.
+- Trigger: M5 actual live candle remains the entry trigger; M15 is the primary Market Structure/BOS timeframe; H1 live candle direction remains the existing direction filter; H4 remains context.
+- Custom Fibonacci: eight user-provided pattern coordinates are dynamically mapped to the latest confirmed M15 swing low/high. They are custom pattern coordinates, not standard Fibonacci ratios.
+- Tolerance: 10% of the nearest custom level's adjacent-level spacing.
+- New entry eligibility: confirmed M15 BOS, M15 swing structure aligned with the side, and M5 extreme within the custom Fibonacci tolerance zone. Existing M5 extreme weakening, 1,000-point threshold, M5/H1 candle-color rules, layer cap, market-order execution and existing position management are intended to remain intact.
+- Dashboard: adds nearest custom F-level/price/distance/zone, M15 BOS/structure, M5 trigger + M15 structure + 10% tolerance status.
+- Protection: EA #127 ORIGINAL remains untouched (required blob SHA `eeb24edef340ba11563f5e429be1b348c5df51d0`). Backup #182 remains untouched (required blob SHA `5feda7b5de3d3b78560d490b1f4cd659a1bd0c9c`). Only the isolated development copy is modified.
+- Status: source and pipeline updated; compile/artifact/forward-test result pending. Do not treat this note as proof of successful compilation.
+- Build #182 baseline source commit: `0c019b57b951d66453e0aa1a978b7e0adce7cd0e`.
+
+---
+
 # RAYYAN EA — BUILD NOTE
 
 Dokumen ini menjadi catatan tetap untuk setiap hasil build EA. Nomor build mengikuti nomor workflow GitHub Actions yang benar.
