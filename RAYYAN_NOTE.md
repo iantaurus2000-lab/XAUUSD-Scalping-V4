@@ -176,3 +176,22 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Tidak ada perubahan pada aturan entry POWERFULL, TREND_HOLD, LOSS_RESCUE, Profit Lock, atau manajemen posisi.
 - EA original `mt5/Experts/RayyanD1Standalone.mq5` tetap tidak berubah; SHA: `eeb24edef340ba11563f5e429be1b348c5df51d0`.
 - Catatan: compile berhasil; lakukan pemeriksaan visual di chart MT5 dan forward test demo sebelum penggunaan live.
+
+
+### Workflow build #174 — Align timeframe and direction inside each live candle card
+- Build number: **#174**
+- Workflow run ID: `46572211738`
+- Workflow: https://github.com/iantaurus2000-lab/XAUUSD-Scalping-V4/actions/runs/46572211738
+- Branch: `RAYYAN`
+- Source commit: `884a616b6b5fc54aa43d886c4f43ae8fa7462719`
+- Backup source blob SHA: `c5f26df79e8c05b439ec16833193e896e86c22d4`
+- Standalone BACKUP EA: **0 errors, 0 warnings**
+- Gateway EA: **0 errors, 0 warnings**
+- Artifact: `RAYYAN-127-BACKUP-EA`
+- Artifact ID: `15450967867`
+- ZIP SHA256: `c00c3455e17417ce9d63dfd38bf964d914f988a275c12722369d2bae972debd5`
+- Header di atas kartu sekarang hanya bertuliskan `LIVE ACTUAL CANDLES`; daftar M15/H1/H4 di judul atas dihilangkan.
+- Di dalam masing-masing kotak, label timeframe M15/H1/H4 sejajar satu baris dengan panah dan arah `BULLISH`, `BEARISH`, atau `DOJI`. Area plot candle tetap berada di bawah baris label tersebut.
+- Revisi hanya pada tata letak panel BACKUP. Tidak mengubah entry POWERFULL, TREND_HOLD, LOSS_RESCUE, Profit Lock, atau manajemen posisi.
+- EA original `mt5/Experts/RayyanD1Standalone.mq5` tetap tidak berubah; SHA: `eeb24edef340ba11563f5e429be1b348c5df51d0`.
+- Catatan: compile berhasil; periksa tampilan pada chart MT5 dan lakukan forward test demo sebelum penggunaan live.
