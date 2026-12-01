@@ -924,7 +924,7 @@ void powerDashboardRefresh(bool force=false){
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"TRENDHEAD");
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M15BOX"); ObjectDelete(0,RAYYAN_DASH_PREFIX+"H1BOX"); ObjectDelete(0,RAYYAN_DASH_PREFIX+"H4BOX");
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M15"); ObjectDelete(0,RAYYAN_DASH_PREFIX+"H1"); ObjectDelete(0,RAYYAN_DASH_PREFIX+"H4");
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"MTFHEAD","LIVE ACTUAL CANDLES  /  M15  H1  H4",19,80,C'185,200,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"MTFHEAD","LIVE ACTUAL CANDLES",19,80,C'185,200,220',8);
    long volumeM15=powerDashboardCurrentTickVolume(symbol,PERIOD_M15);
    long volumeH1=powerDashboardCurrentTickVolume(symbol,PERIOD_H1);
    long volumeH4=powerDashboardCurrentTickVolume(symbol,PERIOD_H4);
