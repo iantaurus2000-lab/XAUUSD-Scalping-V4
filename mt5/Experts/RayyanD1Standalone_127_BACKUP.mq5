@@ -665,6 +665,11 @@ string powerTrendStructureName(int direction){
    if(direction<0)return "BEARISH_LH_LL";
    return "UNCONFIRMED_MIXED";
 }
+string powerTrendCandleName(int direction){
+   if(direction>0)return "BULLISH_CANDLE";
+   if(direction<0)return "BEARISH_CANDLE";
+   return "DOJI_OR_UNAVAILABLE";
+}
 string powerTrendContextName(int contextCode){
    if(contextCode==1)return "WITH_TREND";
    if(contextCode==-1)return "COUNTER_TREND";
@@ -680,7 +685,7 @@ void powerRecordTrendContext(ulong deal){
    string sideKey="PW_TCTX_SIDE_"+(string)positionId;
    string doneKey="PW_TCTX_DONE_"+(string)positionId;
    if(entry==DEAL_ENTRY_IN||entry==DEAL_ENTRY_INOUT){
-      if((long)HistoryDealGetInteger(deal,DEAL_MAGIC)!=POWERFULL_MAGIC||GlobalVariableCheck(sideKey))return;
+      if((long)HistoryDealGetInteger(deal,DEAL_MAGIC)!=POWERFULL_MAGIC||GlobalVariableCheck("PW_TCTX_LOGGED_"+(string)positionId))return;
       string symbol=HistoryDealGetString(deal,DEAL_SYMBOL);
       ENUM_DEAL_TYPE dealType=(ENUM_DEAL_TYPE)HistoryDealGetInteger(deal,DEAL_TYPE);
       if(dealType!=DEAL_TYPE_BUY&&dealType!=DEAL_TYPE_SELL)return;
@@ -723,10 +728,14 @@ void powerRecordTrendContext(ulong deal){
          DoubleToString(HistoryDealGetDouble(deal,DEAL_PRICE),digits),
          DoubleToString(HistoryDealGetDouble(deal,DEAL_VOLUME),8),
          powerTrendStructureName(h4),powerTrendStructureName(h1),powerTrendStructureName(m15),powerTrendStructureName(m5),
-         powerTrendStructureName(h4Live),powerTrendStructureName(h1Live),
-         powerTrendStructureName(m15Live),powerTrendStructureName(m5Live),
+         powerTrendCandleName(h4Live),powerTrendCandleName(h1Live),
+         powerTrendCandleName(m15Live),powerTrendCandleName(m5Live),
          powerTrendContextName(contextCode),"","","");
-      FileFlush(h);FileClose(h);
+      FileFlush(h);
+      bool entryRowSaved=(FileSize(h)>0);
+      FileClose(h);
+      if(entryRowSaved)GlobalVariableSet("PW_TCTX_LOGGED_"+(string)positionId,(double)TimeCurrent());
+      else Print("RAYYAN TREND CONTEXT ENTRY WRITE FAILED position_id=",positionId);
       Print("RAYYAN TREND CONTEXT ENTRY RECORDED position_id=",positionId," side=",(side>0?"BUY":"SELL"),
          " H4=",powerTrendStructureName(h4)," H1=",powerTrendStructureName(h1),
          " M15=",powerTrendStructureName(m15)," M5=",powerTrendStructureName(m5),
@@ -784,8 +793,8 @@ void powerRecordTrendContext(ulong deal){
    FileWrite(h,"CLOSED",TimeToString(exitTime,TIME_DATE|TIME_SECONDS),(string)deal,(string)positionId,
       symbol,(side>0?"BUY":(side<0?"SELL":"UNKNOWN")),"","",
       powerTrendStructureName(h4),powerTrendStructureName(h1),powerTrendStructureName(m15),powerTrendStructureName(m5),
-      powerTrendStructureName(h4Live),powerTrendStructureName(h1Live),
-      powerTrendStructureName(m15Live),powerTrendStructureName(m5Live),
+      powerTrendCandleName(h4Live),powerTrendCandleName(h1Live),
+      powerTrendCandleName(m15Live),powerTrendCandleName(m5Live),
       powerTrendContextName(contextCode),outcome,DoubleToString(realizedNet,2),closeReason);
    FileFlush(h);FileClose(h);
    GlobalVariableSet(doneKey,(double)TimeCurrent());
@@ -818,6 +827,8 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 #define RAYYAN_DASH_PREFIX "RAYYAN_DASH_"
 uint powerDashboardLastMs=0;
 bool powerDashboardNeedsRefresh=true;
+datetime powerDashboardStructureBar[3][4];
+int powerDashboardStructureValue[3][4];
 uint powerLastSessionRefreshMs=0;
 uint powerLastHarmonicRefreshMs=0;
 uint powerLastFiboRefreshMs=0;
@@ -1011,6 +1022,20 @@ void powerDashboardOpenPositions(string symbol,color bull,color bear,color neutr
    for(int j=row;j<5;j++)ObjectDelete(0,RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(j));
    if(row==0)powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPEN0","No open POWERFULL positions",27,397,neutral,8);
 }
+int powerDashboardCachedSwingStructure(string symbol,ENUM_TIMEFRAMES tf){
+   int symbolIndex=-1;
+   for(int i=0;i<ArraySize(powerSymbols);i++)if(powerSymbols[i]==symbol){symbolIndex=i;break;}
+   if(symbolIndex<0)return powerConfirmedSwingStructure(symbol,tf);
+   int tfIndex=(tf==PERIOD_H4?0:(tf==PERIOD_H1?1:(tf==PERIOD_M15?2:(tf==PERIOD_M5?3:-1))));
+   if(tfIndex<0)return powerConfirmedSwingStructure(symbol,tf);
+   datetime currentBar=iTime(symbol,tf,0);
+   if(currentBar<=0)return 0;
+   if(powerDashboardStructureBar[symbolIndex][tfIndex]!=currentBar){
+      powerDashboardStructureValue[symbolIndex][tfIndex]=powerConfirmedSwingStructure(symbol,tf);
+      powerDashboardStructureBar[symbolIndex][tfIndex]=currentBar;
+   }
+   return powerDashboardStructureValue[symbolIndex][tfIndex];
+}
 void powerDashboardRefresh(bool force=false){
    if(!StandaloneD1Mode)return;
    uint now=GetTickCount();
@@ -1080,10 +1105,10 @@ void powerDashboardRefresh(bool force=false){
    powerDashboardCandleCard(symbol,PERIOD_H1,"H1",110,94,maxLiveVolume,bull,bear,neutral,card,edge);
    powerDashboardCandleCard(symbol,PERIOD_H4,"H4",205,94,maxLiveVolume,bull,bear,neutral,card,edge);
 
-   int h4Swing=powerConfirmedSwingStructure(symbol,PERIOD_H4);
-   int h1Swing=powerConfirmedSwingStructure(symbol,PERIOD_H1);
-   int m15Swing=powerConfirmedSwingStructure(symbol,PERIOD_M15);
-   int m5Swing=powerConfirmedSwingStructure(symbol,PERIOD_M5);
+   int h4Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H4);
+   int h1Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H1);
+   int m15Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_M15);
+   int m5Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_M5);
    string structureSummary="SWING H4 "+(h4Swing>0?"BULL":(h4Swing<0?"BEAR":"MIXED"))+
       " | H1 "+(h1Swing>0?"BULL":(h1Swing<0?"BEAR":"MIXED"))+
       " | M15 "+(m15Swing>0?"BULL":(m15Swing<0?"BEAR":"MIXED"))+
