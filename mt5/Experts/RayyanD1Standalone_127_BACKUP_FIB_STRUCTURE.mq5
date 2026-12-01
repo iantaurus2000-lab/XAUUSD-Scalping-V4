@@ -56,6 +56,7 @@ int hEma50=INVALID_HANDLE, hEma200=INVALID_HANDLE;
 // Fail closed: no strategy means no technical indicators on the MT5 chart.
 
 string indicatorStrategy="OFF";
+bool onEma50=false, onEma200=false, onSR=false;
 string lastIndicatorCommandId="";
 datetime lastIndicatorBar=0, lastIndicatorDiag=0;
 #define RAYYAN_EMA_DRAW_BARS 140
@@ -2211,7 +2212,7 @@ void processIndicatorQueue(){
             lastIndicatorCommandId=id;
             Print("RAYYAN4 indicators ACK id=",id,
                   " strategy=",indicatorStrategy,
-                  " EMA50=",onEma50," EMA200=",onEma200,
+                  " EMA50=",onEma50," EMA200=",onEma200," SR=",onSR);
          }else{
             Print("RAYYAN4 indicator ACK not confirmed id=",id,
                   " response=",ack);
