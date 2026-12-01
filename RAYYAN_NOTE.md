@@ -286,3 +286,5 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Runtime limitation: compile success will not prove live MT5 display or forward-test behavior; dashboard and CSV output require verification in MT5 demo.
 
 - Final analyzer source hardening commit: 607aa79db379a33de20bae5ed07371131af1d26c (preserves the original first-entry snapshot if a CSV write must be retried; verifies appended row size before marking the record complete; caches dashboard structure reads per timeframe candle to avoid repeated swing scans on every 100 ms refresh).
+
+- Build pipeline commit: 1b47407c66726044930f96cdfae45caee91bfef7. The workflow now includes BACKUP source and RAYYAN_NOTE in its push path filter, compiles Gateway + BACKUP (not the protected original), verifies the original blob SHA, and packages the 7 expected source/binary/log/note files as RAYYAN-127-BACKUP-EA.
