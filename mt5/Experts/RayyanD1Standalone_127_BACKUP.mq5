@@ -4045,20 +4045,139 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
 }
 
 void powerUpdateTrailingTPChart(){
-   // Legacy price-based TP drawings are obsolete. Scan chart objects only once,
-   // not on every tick/timer pass; this function never participates in trade logic.
-   static bool cleanupComplete=false;
-   if(cleanupComplete)return;
-   cleanupComplete=true;
-   string prefix="RAYYAN_TREND_TP25_";
-   bool removed=false;
-   for(int i=ObjectsTotal(0,0,-1)-1;i>=0;i--){
-      string objectName=ObjectName(0,i,0,-1);
-      if(StringFind(objectName,prefix)==0){
-         if(ObjectDelete(0,objectName))removed=true;
+   // VISUAL ONLY: draw the per-ticket net-profit floor as an executable-price guide.
+   // All close decisions and protected-floor calculations remain in the position manager.
+   string prefix="RAYYAN_PROFIT_LOCK_";
+   string keepNames[];
+   int keepCount=0;
+   bool changed=false;
+   string chartSymbol=_Symbol;
+   int digits=(int)SymbolInfoInteger(chartSymbol,SYMBOL_DIGITS);
+   double tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_TRADE_TICK_SIZE);
+   if(tickSize<=0.0)tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_POINT);
+
+   for(int i=PositionsTotal()-1;i>=0;i--){
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0)continue;
+      if(PositionGetString(POSITION_SYMBOL)!=chartSymbol ||
+         (long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
+
+      string suffix=IntegerToString((long)ticket);
+      string floorKey="PW_PROFIT_FLOOR_"+suffix;
+      if(!GlobalVariableCheck(floorKey))continue;
+      double protectedFloor=GlobalVariableGet(floorKey);
+      if(protectedFloor<=0.0)continue;
+
+      string lineName=prefix+"LINE_"+suffix;
+      string labelName=prefix+"LABEL_"+suffix;
+      // Retain an existing drawing if quote conversion is temporarily unavailable.
+      ArrayResize(keepNames,keepCount+2);
+      keepNames[keepCount++]=lineName;
+      keepNames[keepCount++]=labelName;
+
+      bool isBuy=((ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY);
+      double entry=PositionGetDouble(POSITION_PRICE_OPEN);
+      double volume=PositionGetDouble(POSITION_VOLUME);
+      MqlTick quote;
+      if(entry<=0.0||volume<=0.0||tickSize<=0.0||!SymbolInfoTick(chartSymbol,quote))continue;
+      double executable=(isBuy?quote.bid:quote.ask);
+      if(executable<=0.0)continue;
+
+      // Use the live net value already calculated by the unchanged position manager.
+      string liveNetKey="PW_NET_LIVE_"+suffix;
+      double currentNet=(GlobalVariableCheck(liveNetKey)?
+         GlobalVariableGet(liveNetKey):powerProjectedNet(ticket));
+      if(!PositionSelectByTicket(ticket))continue;
+
+      ENUM_ORDER_TYPE orderType=(isBuy?ORDER_TYPE_BUY:ORDER_TYPE_SELL);
+      double profitNow=0.0,profitProbe=0.0,slope=0.0;
+      bool calcNow=OrderCalcProfit(orderType,chartSymbol,volume,entry,executable,profitNow);
+      bool calcProbe=OrderCalcProfit(orderType,chartSymbol,volume,entry,executable+tickSize,profitProbe);
+      if(calcNow&&calcProbe)slope=(profitProbe-profitNow)/tickSize;
+
+      // Fallback preserves line rendering if OrderCalcProfit temporarily fails.
+      if(MathAbs(slope)<1.0e-10){
+         double tickValue=SymbolInfoDouble(chartSymbol,SYMBOL_TRADE_TICK_VALUE_PROFIT);
+         if(tickValue<=0.0)tickValue=SymbolInfoDouble(chartSymbol,SYMBOL_TRADE_TICK_VALUE);
+         if(tickValue>0.0)slope=(isBuy?1.0:-1.0)*tickValue*volume/tickSize;
+      }
+      if(MathAbs(slope)<1.0e-10){
+         Print("RAYYAN PROFIT LOCK CHART WAIT ticket=",ticket,
+               " reason=PRICE_PROFIT_SLOPE_UNAVAILABLE");
+         continue;
+      }
+
+      // Map the existing protected NET-currency floor to executable price.
+      double targetPrice=executable+(protectedFloor-currentNet)/slope;
+      if(targetPrice<=0.0)continue;
+      targetPrice=NormalizeDouble(MathRound(targetPrice/tickSize)*tickSize,digits);
+
+      if(ObjectFind(0,lineName)<0){
+         if(!ObjectCreate(0,lineName,OBJ_HLINE,0,0,targetPrice)){
+            Print("RAYYAN PROFIT LOCK CHART CREATE FAILED ticket=",ticket,
+                  " object=",lineName," error=",GetLastError());
+            continue;
+         }
+         changed=true;
+      }
+      ObjectSetDouble(0,lineName,OBJPROP_PRICE,targetPrice);
+      ObjectSetInteger(0,lineName,OBJPROP_COLOR,(isBuy?clrLimeGreen:clrTomato));
+      ObjectSetInteger(0,lineName,OBJPROP_STYLE,STYLE_DASHDOT);
+      ObjectSetInteger(0,lineName,OBJPROP_WIDTH,2);
+      ObjectSetInteger(0,lineName,OBJPROP_BACK,false);
+      ObjectSetInteger(0,lineName,OBJPROP_SELECTABLE,false);
+      ObjectSetInteger(0,lineName,OBJPROP_SELECTED,false);
+      ObjectSetInteger(0,lineName,OBJPROP_HIDDEN,false);
+      ObjectSetString(0,lineName,OBJPROP_TOOLTIP,
+         "RAYYAN PROFIT LOCK | "+(isBuy?"BUY":"SELL")+
+         " | Ticket "+suffix+" | Net floor $"+DoubleToString(protectedFloor,2)+
+         " | TP "+DoubleToString(targetPrice,digits));
+
+      datetime labelTime=iTime(chartSymbol,PERIOD_CURRENT,0);
+      if(labelTime<=0)labelTime=TimeCurrent();
+      if(ObjectFind(0,labelName)<0){
+         if(ObjectCreate(0,labelName,OBJ_TEXT,0,labelTime,targetPrice)){
+            ObjectSetInteger(0,labelName,OBJPROP_ANCHOR,ANCHOR_LEFT);
+            ObjectSetInteger(0,labelName,OBJPROP_FONTSIZE,8);
+            ObjectSetString(0,labelName,OBJPROP_FONT,"Arial");
+            ObjectSetInteger(0,labelName,OBJPROP_BACK,false);
+            ObjectSetInteger(0,labelName,OBJPROP_SELECTABLE,false);
+            ObjectSetInteger(0,labelName,OBJPROP_HIDDEN,false);
+            changed=true;
+         }else{
+            Print("RAYYAN PROFIT LOCK LABEL CREATE FAILED ticket=",ticket,
+                  " object=",labelName," error=",GetLastError());
+         }
+      }
+      if(ObjectFind(0,labelName)>=0){
+         ObjectMove(0,labelName,0,labelTime,targetPrice);
+         ObjectSetInteger(0,labelName,OBJPROP_COLOR,(isBuy?clrLimeGreen:clrTomato));
+         ObjectSetString(0,labelName,OBJPROP_TEXT,
+            " PROFIT LOCK "+(isBuy?"BUY":"SELL")+" #"+suffix+
+            " | floor $"+DoubleToString(protectedFloor,2)+
+            " | TP "+DoubleToString(targetPrice,digits));
+      }
+      Print("RAYYAN PROFIT LOCK CHART ticket=",ticket,
+            " side=",(isBuy?"BUY":"SELL"),
+            " protected_floor=",DoubleToString(protectedFloor,2),
+            " current_net=",DoubleToString(currentNet,2),
+            " tp_price=",DoubleToString(targetPrice,digits),
+            " calculation=",(calcNow&&calcProbe?"ORDERCALCPROFIT":"TICK_VALUE_FALLBACK"));
+   }
+
+   // Remove only our own drawings after their ticket/floor is no longer active.
+   for(int j=ObjectsTotal(0,0,-1)-1;j>=0;j--){
+      string objectName=ObjectName(0,j,0,-1);
+      if(StringFind(objectName,prefix)!=0)continue;
+      bool keep=false;
+      for(int k=0;k<keepCount;k++){
+         if(keepNames[k]==objectName){keep=true;break;}
+      }
+      if(!keep){
+         if(ObjectDelete(0,objectName))changed=true;
       }
    }
-   if(removed)ChartRedraw(0);
+   if(changed||keepCount>0)ChartRedraw(0);
 }
 
 void powerPublishState(int index,string status,string detail,datetime barTime){

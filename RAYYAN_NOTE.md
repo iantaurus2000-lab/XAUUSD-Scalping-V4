@@ -255,3 +255,16 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Tidak ada artifact baru; Build #176 tetap build terakhir yang berhasil dikompilasi.
 - Sebelum build, lakukan review source final dan setelah ada perintah build jalankan kompilasi serta verifikasi kedua EA dan integritas original.
 - Compile sukses kelak bukan bukti runtime trading telah lulus forward test demo.
+
+
+## Build #181 — Per-ticket visual Profit Lock TP line (authorized TREND_HOLD/Profit Lock repair)
+- Baseline: Build #180, branch RAYYAN, source commit 11a94b479a61179692e2afa39565d7efe54acacb; branch HEAD before this revision 2f02f7859983a761d5c653e8358796c0324ccab8.
+- Scope: visual chart rendering only in mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5.
+- Replaced the obsolete one-time cleanup routine that deleted legacy RAYYAN_TREND_TP25_ objects without drawing a live Profit Lock guide.
+- Each open POWERFULL position on the current chart symbol with an active persisted PW_PROFIT_FLOOR_<ticket> receives its own visible horizontal PROFIT LOCK line and text label, keyed by ticket.
+- TP price maps the existing protected net-currency floor to executable Bid (BUY) / Ask (SELL) using OrderCalcProfit slope and the live projected-net value. This includes position volume and broker symbol profit calculation; broker tick-value fallback is used if OrderCalcProfit temporarily fails.
+- BUY line is green; SELL line is red. The line is dash-dot, width 2, drawn in front of the chart; tooltip/label shows ticket, protected net floor, and calculated TP price.
+- The chart routine refreshes from the existing timer after position management, updates the line as existing floor/price changes, and removes only its own line/label when the ticket is no longer open on the chart symbol or its protected floor is absent. Existing drawings are retained during transient quote/calculation failures.
+- Visual routine does not write or modify Profit Lock floor values, tier percentages, peak tracking, close conditions, TREND_HOLD/LOSS_RESCUE state, or entry rules. Profit Lock remains the trading authority; chart line is an informational price projection, not a broker-side TP order.
+- EA original mt5/Experts/RayyanD1Standalone.mq5 remains untouched; required original blob SHA: eeb24edef340ba11563f5e429be1b348c5df51d0.
+- Compile and artifact status: pending workflow run. Build #180 remains the last verified artifact until this run completes successfully.
