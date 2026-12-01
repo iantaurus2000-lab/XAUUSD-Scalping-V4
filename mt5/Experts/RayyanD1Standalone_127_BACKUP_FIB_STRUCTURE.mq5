@@ -1046,12 +1046,132 @@ int powerDashboardCachedSwingStructure(string symbol,ENUM_TIMEFRAMES tf){
    }
    return powerDashboardStructureValue[symbolIndex][tfIndex];
 }
+
+// FIB STRUCTURE chart overlay: visualization only; does not participate in entry decisions.
+bool powerDashboardCollapsed=false;
+uint powerFibChartLastMs=0;
+string RAYYAN_FIB_PREFIX="RAYYAN_CUSTOM_FIB_";
+string RAYYAN_ENTRY_PREFIX="RAYYAN_ENTRY_MARK_";
+void powerFibDeleteObjects(){
+   for(int i=ObjectsTotal(0,0,-1)-1;i>=0;i--){
+      string n=ObjectName(0,i,0,-1);
+      if(StringFind(n,RAYYAN_FIB_PREFIX)==0)ObjectDelete(0,n);
+   }
+}
+void powerFibChartRefresh(bool force=false){
+   if(!StandaloneD1Mode)return;
+   uint now=GetTickCount();
+   if(!force&&powerFibChartLastMs>0&&(uint)(now-powerFibChartLastMs)<750)return;
+   powerFibChartLastMs=now;
+   string symbol=(StringLen(StandaloneSymbol)>0?StandaloneSymbol:_Symbol);
+   double support=0.0,resistance=0.0,lastClose=0.0;
+   if(!powerLatestSwingLevels(symbol,PERIOD_M15,support,resistance,lastClose)){
+      powerFibDeleteObjects(); return;
+   }
+   double low=MathMin(support,resistance),high=MathMax(support,resistance),span=high-low;
+   if(span<=0.0)return;
+   double ratios[8]={1.000000,0.716923,0.667848,0.579300,0.490509,0.364686,0.204091,0.000000};
+   color colors[8]={C'0,220,235',C'45,125,255',C'205,70,230',C'255,215,0',C'235,235,235',C'255,145,35',C'245,70,70',C'45,205,105'};
+   string labels[8]={"F1 100.0000%","F2 71.6923%","F3 66.7848%","F4 57.9300%","F5 49.0509%","F6 36.4686%","F7 20.4091%","F8 0.0000%"};
+   int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+   datetime labelTime=iTime(symbol,(ENUM_TIMEFRAMES)_Period,0);
+   if(labelTime<=0)labelTime=TimeCurrent();
+   labelTime+=(datetime)(PeriodSeconds((ENUM_TIMEFRAMES)_Period)*3);
+   for(int i=0;i<8;i++){
+      double price=low+ratios[i]*span;
+      string line=RAYYAN_FIB_PREFIX+"L"+IntegerToString(i+1);
+      if(ObjectFind(0,line)<0)ObjectCreate(0,line,OBJ_HLINE,0,0,price);
+      ObjectSetDouble(0,line,OBJPROP_PRICE,price);
+      ObjectSetInteger(0,line,OBJPROP_COLOR,colors[i]);
+      ObjectSetInteger(0,line,OBJPROP_STYLE,STYLE_DASH);
+      ObjectSetInteger(0,line,OBJPROP_WIDTH,1);
+      ObjectSetInteger(0,line,OBJPROP_BACK,true);
+      ObjectSetInteger(0,line,OBJPROP_SELECTABLE,false);
+      string tag=line+"_TEXT";
+      if(ObjectFind(0,tag)<0)ObjectCreate(0,tag,OBJ_TEXT,0,labelTime,price);
+      ObjectMove(0,tag,0,labelTime,price);
+      ObjectSetString(0,tag,OBJPROP_TEXT,labels[i]+"  "+DoubleToString(price,digits));
+      ObjectSetString(0,tag,OBJPROP_FONT,"Arial Bold");
+      ObjectSetInteger(0,tag,OBJPROP_FONTSIZE,8);
+      ObjectSetInteger(0,tag,OBJPROP_COLOR,colors[i]);
+      ObjectSetInteger(0,tag,OBJPROP_BACK,false);
+      ObjectSetInteger(0,tag,OBJPROP_SELECTABLE,false);
+   }
+   string hi=RAYYAN_FIB_PREFIX+"SWING_HIGH",lo=RAYYAN_FIB_PREFIX+"SWING_LOW";
+   if(ObjectFind(0,hi)<0)ObjectCreate(0,hi,OBJ_HLINE,0,0,high);
+   if(ObjectFind(0,lo)<0)ObjectCreate(0,lo,OBJ_HLINE,0,0,low);
+   ObjectSetDouble(0,hi,OBJPROP_PRICE,high); ObjectSetDouble(0,lo,OBJPROP_PRICE,low);
+   ObjectSetInteger(0,hi,OBJPROP_COLOR,C'0,220,235'); ObjectSetInteger(0,lo,OBJPROP_COLOR,C'45,205,105');
+   ObjectSetInteger(0,hi,OBJPROP_STYLE,STYLE_SOLID); ObjectSetInteger(0,lo,OBJPROP_STYLE,STYLE_SOLID);
+   ObjectSetInteger(0,hi,OBJPROP_WIDTH,2); ObjectSetInteger(0,lo,OBJPROP_WIDTH,2);
+   ObjectSetInteger(0,hi,OBJPROP_BACK,true); ObjectSetInteger(0,lo,OBJPROP_BACK,true);
+   ObjectSetInteger(0,hi,OBJPROP_SELECTABLE,false); ObjectSetInteger(0,lo,OBJPROP_SELECTABLE,false);
+}
+void powerEntryMarkersRefresh(){
+   if(!StandaloneD1Mode)return;
+   datetime from=TimeCurrent()-7*86400;
+   if(!HistorySelect(from,TimeCurrent()))return;
+   string symbol=(StringLen(StandaloneSymbol)>0?StandaloneSymbol:_Symbol);
+   int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+   for(int i=0;i<HistoryDealsTotal();i++){
+      ulong deal=HistoryDealGetTicket(i);
+      if(deal==0||HistoryDealGetString(deal,DEAL_SYMBOL)!=symbol)continue;
+      if((long)HistoryDealGetInteger(deal,DEAL_MAGIC)!=POWERFULL_MAGIC)continue;
+      if((ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal,DEAL_ENTRY)!=DEAL_ENTRY_IN)continue;
+      ENUM_DEAL_TYPE type=(ENUM_DEAL_TYPE)HistoryDealGetInteger(deal,DEAL_TYPE);
+      if(type!=DEAL_TYPE_BUY&&type!=DEAL_TYPE_SELL)continue;
+      datetime when=(datetime)HistoryDealGetInteger(deal,DEAL_TIME);
+      double price=HistoryDealGetDouble(deal,DEAL_PRICE);
+      ulong ticket=(ulong)HistoryDealGetInteger(deal,DEAL_TICKET);
+      string name=RAYYAN_ENTRY_PREFIX+(string)ticket;
+      if(ObjectFind(0,name)>=0)continue;
+      if(!ObjectCreate(0,name,OBJ_ARROW,0,when,price))continue;
+      ObjectSetInteger(0,name,OBJPROP_ARROWCODE,(type==DEAL_TYPE_BUY?233:234));
+      ObjectSetInteger(0,name,OBJPROP_COLOR,(type==DEAL_TYPE_BUY?C'35,220,115':C'245,75,75'));
+      ObjectSetInteger(0,name,OBJPROP_WIDTH,2);
+      ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+      string label=name+"_TXT";
+      ObjectCreate(0,label,OBJ_TEXT,0,when,price);
+      ObjectSetString(0,label,OBJPROP_TEXT,(type==DEAL_TYPE_BUY?"BUY":"SELL")+" ENTRY "+DoubleToString(price,digits));
+      ObjectSetString(0,label,OBJPROP_FONT,"Arial Bold");
+      ObjectSetInteger(0,label,OBJPROP_FONTSIZE,8);
+      ObjectSetInteger(0,label,OBJPROP_COLOR,(type==DEAL_TYPE_BUY?C'35,220,115':C'245,75,75'));
+      ObjectSetInteger(0,label,OBJPROP_SELECTABLE,false);
+   }
+}
+void powerDashboardToggleButton(){
+   string name=RAYYAN_DASH_PREFIX+"TOGGLE";
+   if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_BUTTON,0,0,0);
+   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,(powerDashboardCollapsed?8:258));
+   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,(powerDashboardCollapsed?18:22));
+   ObjectSetInteger(0,name,OBJPROP_XSIZE,(powerDashboardCollapsed?118:48));
+   ObjectSetInteger(0,name,OBJPROP_YSIZE,22);
+   ObjectSetString(0,name,OBJPROP_TEXT,(powerDashboardCollapsed?"RAYYAN  +  OPEN":"−"));
+   ObjectSetString(0,name,OBJPROP_FONT,"Arial Bold");
+   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,9);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,clrWhite);
+   ObjectSetInteger(0,name,OBJPROP_BGCOLOR,C'25,55,80');
+   ObjectSetInteger(0,name,OBJPROP_BORDER_COLOR,C'90,150,190');
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,2147483647);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
+}
+void powerDashboardHideBody(){
+   for(int i=ObjectsTotal(0,0,-1)-1;i>=0;i--){
+      string n=ObjectName(0,i,0,-1);
+      if(StringFind(n,RAYYAN_DASH_PREFIX)==0&&n!=RAYYAN_DASH_PREFIX+"TOGGLE")ObjectDelete(0,n);
+   }
+}
+
 void powerDashboardRefresh(bool force=false){
    if(!StandaloneD1Mode)return;
    uint now=GetTickCount();
    // Dashboard is presentation-only. Refresh at 100 ms, never on the trade tick path.
    if(!force&&powerDashboardLastMs>0&&(uint)(now-powerDashboardLastMs)<100)return;
    powerDashboardLastMs=now;
+   powerDashboardToggleButton();
+   if(powerDashboardCollapsed){powerDashboardHideBody();ChartRedraw(0);return;}
    string symbol=(StringLen(StandaloneSymbol)>0?StandaloneSymbol:_Symbol);
    bool algoOn=powerAlgoTradingEnabled();
    int entries=0,wins=0,losses=0;
@@ -1315,6 +1435,15 @@ void OnDeinit(const int r){
          IndicatorRelease(powerAtrHandles[i]);
          powerAtrHandles[i]=INVALID_HANDLE;
       }
+   }
+}
+void OnChartEvent(const int id,const long &lparam,const double &dparam,const string &sparam){
+   if(id==CHARTEVENT_OBJECT_CLICK&&sparam==RAYYAN_DASH_PREFIX+"TOGGLE"){
+      powerDashboardCollapsed=!powerDashboardCollapsed;
+      ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"TOGGLE",OBJPROP_STATE,false);
+      powerDashboardNeedsRefresh=true;
+      powerDashboardRefresh(true);
+      ChartRedraw(0);
    }
 }
 void OnTick(){
