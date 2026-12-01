@@ -3592,9 +3592,10 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       string peakPriceKey="PW_PEAK_"+suffix;
       double peakPrice=(GlobalVariableCheck(peakPriceKey)?GlobalVariableGet(peakPriceKey):entry);
       double recoveryTolerance=tickSize*0.1;
+      // Include the exact Open Entry boundary in the peak-to-entry rescue zone.
       bool recoveryLossZone=(isBuy?
-         (executable<peakPrice-recoveryTolerance&&executable>entry+recoveryTolerance):
-         (executable>peakPrice+recoveryTolerance&&executable<entry-recoveryTolerance));
+         (executable<peakPrice-recoveryTolerance&&executable>=entry):
+         (executable>peakPrice+recoveryTolerance&&executable<=entry));
       bool outsideRecoveryLossZone=!recoveryLossZone;
       double rescueNet=powerProjectedNet(ticket);
       int recoveryM5=powerConfirmedSwingStructure(symbol,PERIOD_M5);
@@ -3998,9 +3999,10 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
       // the position entry/open price. SL and synthetic hard-loss boundaries
       // are not used to define this zone.
       double lossZoneTolerance=ts*0.1;
+      // Include the exact Open Entry boundary in the peak-to-entry rescue zone.
       bool lossZone=(isBuy?
-         (executable<peakPrice-lossZoneTolerance&&executable>entry+lossZoneTolerance):
-         (executable>peakPrice+lossZoneTolerance&&executable<entry-lossZoneTolerance));
+         (executable<peakPrice-lossZoneTolerance&&executable>=entry):
+         (executable>peakPrice+lossZoneTolerance&&executable<=entry));
       // Activation requires all three locked confirmations:
       // 1) price is inside the peak-to-entry loss zone;
       // 2) M15 structure or confirmed M15 break conflicts with the position;
