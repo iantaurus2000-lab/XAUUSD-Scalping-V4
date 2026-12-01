@@ -17,9 +17,9 @@ input bool EnableEAReports=true; // ON/OFF: HTML, CSV and entry-candle screensho
 input int StandaloneMaxLayers=5; // configurable 1..5; A6 default allows five layers
 input bool EnablePowerfullExtremeOpenEntry=true; // ON/OFF for the replacement live M5 Open-to-extreme market-entry module.
 input int PowerfullMinExtremeDistancePoints=1000; // Activate live extreme weakening trail only after M5 Open-to-extreme distance reaches this many broker points.
-input int PowerfullWeakeningMinTicks=2; // Minimum adaptive pullback confirmation in tradable ticks.
-input int PowerfullWeakeningMaxTicks=8; // Maximum adaptive pullback confirmation in tradable ticks.
-input double PowerfullWeakeningRangePercent=1.0; // Adaptive pullback = this percent of the live M5 range, clamped to min/max ticks.
+input int PowerfullWeakeningMinTicks=1; // Minimum adaptive pullback confirmation: one tradable tick.
+input int PowerfullWeakeningMaxTicks=4; // Adaptive weakening is capped at four tradable ticks.
+input double PowerfullWeakeningRangePercent=0.25; // Adaptive pullback uses one quarter of the former 1.0% live-M5-range setting.
 // POWERFULL final: no time-based entry warm-up.
 input int PollSeconds=1;
 // After TP1 is reached, close on a confirmed M1 reversal before TP2.
@@ -3121,18 +3121,22 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       tick.bid>=powerEntryTrailBuyLow[index]+adaptiveWeakeningDistance);
    bool sellWickWeakening=(powerEntryTrailSellArmed[index]&&
       tick.bid<=powerEntryTrailSellHigh[index]-adaptiveWeakeningDistance);
-   // Execution-distance gate is checked against the actual executable quote:
-   // BUY Ask must remain >= threshold below Open; SELL Bid >= threshold above Open.
-   bool buyExecutionDistanceReached=(candleOpen-tick.ask>=minExtremeDistance);
-   bool sellExecutionDistanceReached=(tick.bid-candleOpen>=minExtremeDistance);
+   // The 1,000-point minimum qualifies the stored extreme candidate only.
+   // Do not recheck distance from the executable quote after pullback: that would
+   // invalidate the very weakening confirmation required for entry.
    // LOCKED USER RULE: BUY = actual M5 RED + actual H1 GREEN;
    // SELL = actual M5 GREEN + actual H1 RED.
-   bool buyReady=(entryM5Direction<0&&entryDirection>0&&buyNewExtreme&&
+   // Candidate must already have been armed by a distinct qualifying extreme.
+   // Entry follows weakening from that stored high/low; a fresh extreme is NOT
+   // required again on the execution tick.
+   bool buyReady=(entryM5Direction<0&&entryDirection>0&&
                   powerEntryTrailBuyArmed[index]&&buyWickWeakening&&
-                  buyExecutionDistanceReached&&candleLow<candleOpen&&buyN<cap);
-   bool sellReady=(entryM5Direction>0&&entryDirection<0&&sellNewExtreme&&
+                  (candleOpen-powerEntryTrailBuyLow[index]>=minExtremeDistance)&&
+                  candleLow<candleOpen&&buyN<cap);
+   bool sellReady=(entryM5Direction>0&&entryDirection<0&&
                    powerEntryTrailSellArmed[index]&&sellWickWeakening&&
-                   sellExecutionDistanceReached&&candleHigh>candleOpen&&sellN<cap);
+                   (powerEntryTrailSellHigh[index]-candleOpen>=minExtremeDistance)&&
+                   candleHigh>candleOpen&&sellN<cap);
 
    // Keep a single basket direction; never add an opposite-side hedge.
    if(buyN>0)sellReady=false;
@@ -3159,7 +3163,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       return;
    }
 
-   // Market execution after the candidate's weakening trail and executable Open-distance gate.
+   // Market execution after weakening from the stored candidate extreme; the stored extreme itself must be >=1,000 points from M5 Open.
    double px=(side>0?tick.ask:tick.bid);
    double sl=0.0,slDist=0.0;string slDetail="";
    if(!powerBuildPipStopLoss(symbol,side,px,tick,PowerfullStopLossPips,StandalonePipSize,
