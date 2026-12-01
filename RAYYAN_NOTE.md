@@ -226,8 +226,8 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Tanggal: 2026-12-01
 - Branch: `RAYYAN` (tidak membuat branch baru).
 - Baseline sebelumnya: Build #176, commit `4f6f5315d4c62fe50a15d061c25123dc4b27aa56`, backup blob SHA `f7e099bcc58785c5913a9a7a3309b3c481d76198`.
-- Source commit revisi final: `d861fb06752680dbb1661f6c29c83dc73117e211`.
-- Backup source blob SHA final: `408df6dbae4e534b7c83d2ec2f6996fd7f423b7f`.
+- Source commit revisi final: `11a94b479a61179692e2afa39565d7efe54acacb`.
+- Backup source blob SHA final: `534347431b33ee58110508352357da3fc4f5c9b7`.
 - File yang diubah hanya: `mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5`.
 - EA original `mt5/Experts/RayyanD1Standalone.mq5` tidak diubah; SHA tetap `eeb24edef340ba11563f5e429be1b348c5df51d0`.
 
@@ -236,6 +236,7 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - BUY: candle M15 sedang bearish (live Bid di bawah Open M15) dan jarak Open M15 ke Low M15 mencapai minimal 3.000 broker points.
 - SELL: candle M15 sedang bullish (live Bid di atas Open M15) dan jarak Open M15 ke High M15 mencapai minimal 3.000 broker points.
 - Jarak dihitung langsung sebagai `(harga ekstrem - Open M15) / SYMBOL_POINT`; ambang 3.000 bersifat inklusif.
+- Zona LOSS_RESCUE peak-to-entry memakai batas Open Entry secara inklusif: BUY tetap di zona sampai harga menyentuh Open Entry; SELL juga sampai menyentuh Open Entry. Aturan ini diterapkan pada pemeriksaan aktivasi dan pemeriksaan outside-recovery-zone.
 - Saat terpenuhi, mode per posisi langsung diubah ke LOSS_RESCUE lalu EA segera meminta market close. H1/H4 dan konfirmasi M5 tidak dapat memveto atau menunda jalur darurat ini.
 - Jika broker menolak close, marker darurat per-ticket dipertahankan dan EA mencoba close kembali pada tick berikutnya; state rebound LOSS_RESCUE tidak boleh mengambil alih atau menunda retry.
 - Tidak memakai rata-rata 20 candle, referensi candle historis, volume minimum, atau penantian candle M15 selesai.
