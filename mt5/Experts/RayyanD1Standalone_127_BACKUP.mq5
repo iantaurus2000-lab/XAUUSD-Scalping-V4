@@ -485,6 +485,8 @@ void powerWriteAnalysisReport(string targetPath,datetime sessionStart){
       long dealMagic=(long)HistoryDealGetInteger(deal,DEAL_MAGIC);
       if(dealMagic!=POWERFULL_MAGIC&&!trackedPosition)continue;
       if(sessionStart>0&&(!trackedPosition||(datetime)GlobalVariableGet(sessionKey)!=sessionStart))continue;
+      datetime dealTime=(datetime)HistoryDealGetInteger(deal,DEAL_TIME);
+      if(sessionStart>0&&dealTime<sessionStart)continue; // Exclude transactions from before this ALGO ON session.
       string symbol=HistoryDealGetString(deal,DEAL_SYMBOL);
       ENUM_DEAL_ENTRY en=(ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal,DEAL_ENTRY);
       ENUM_DEAL_TYPE side=(ENUM_DEAL_TYPE)HistoryDealGetInteger(deal,DEAL_TYPE);
