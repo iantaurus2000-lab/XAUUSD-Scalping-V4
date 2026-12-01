@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   android-apk:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    if: false # Temporarily paused per user request; EA-only build
     name: Build Android APK
     runs-on: ubuntu-24.04
     steps:
