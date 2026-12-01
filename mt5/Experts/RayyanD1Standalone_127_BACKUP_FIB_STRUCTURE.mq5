@@ -1075,7 +1075,7 @@ void powerDashboardRefresh(bool force=false){
    color statusColor=(algoOn?bull:C'245,170,85');
 
    // Solid foreground panel masks all chart candles and objects behind the dashboard.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,590,panel,C'83,101,125');
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,642,panel,C'83,101,125');
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483647);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN  /  POWERFULL",19,27,clrWhite,11);
@@ -1133,34 +1133,50 @@ void powerDashboardRefresh(bool force=false){
    color structureColor=(h4Swing!=0&&h4Swing==h1Swing?(h4Swing>0?bull:bear):neutral);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURE",structureSummary,19,180,structureColor,7);
 
+   int dashFib=0,dashBos=0;double dashFibPrice=0.0,dashFibDist=0.0,dashFibTol=0.0,dashFibLow=0.0,dashFibHigh=0.0;
+   double dashProbe=(haveDashTick?dashTick.bid:0.0);
+   bool dashFibReady=powerCustomFibZone(symbol,dashProbe,dashFib,dashFibPrice,dashFibDist,dashFibTol,dashFibLow,dashFibHigh);
+   double dashBosLevel=0.0,dashBosClose=0.0;
+   bool dashBosReady=powerM15BreakOfStructure(symbol,dashBos,dashBosLevel,dashBosClose);
+   string fibLine=(dashFibReady?"CUSTOM F"+IntegerToString(dashFib)+" "+DoubleToString(dashFibPrice,quoteDigits)+
+      " | DIST "+DoubleToString(dashFibDist,quoteDigits)+" / ZONE "+DoubleToString(dashFibTol,quoteDigits):
+      "CUSTOM FIB: WAITING FOR M15 SWING");
+   string bosLine="M15 BOS "+(dashBosReady?(dashBos>0?"BULLISH":(dashBos<0?"BEARISH":"NONE")):"WAITING")+
+      " | STRUCTURE "+(m15Swing>0?"BULLISH":(m15Swing<0?"BEARISH":"MIXED"));
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"CUSTOMFIB",fibLine,19,190,
+      (dashFibReady&&dashFibDist<=dashFibTol?bull:neutral),7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"M15BOS",bosLine,19,201,
+      (dashBos>0?bull:(dashBos<0?bear:neutral)),7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYTF","ENTRY TRIGGER M5 | STRUCTURE M15 | FIB TOL 10%",19,212,C'185,200,220',7);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STATHEAD","SESSION PERFORMANCE",19,190,C'185,200,220',8);
+
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STATHEAD","SESSION PERFORMANCE",19,190,C'185,242,220',8);
    powerDashboardBox(RAYYAN_DASH_PREFIX+"WINRATEBOX",18,205,138,51,card,edge);
    powerDashboardBox(RAYYAN_DASH_PREFIX+"WINBOX",164,205,65,51,card,edge);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"LOSSBOX",237,205,63,51,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATE","WINRATE",27,213,C'185,200,220',8);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"LOSSBOX",279,205,63,51,card,edge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATE","WINRATE",27,213,C'185,242,220',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEVAL",DoubleToString(winrate,2)+"%",27,228,(closed>0?bull:neutral),14);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINS","WIN",174,213,C'185,200,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINS","WIN",174,213,C'185,242,220',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINSVAL",IntegerToString(wins),174,229,bull,13);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSES","LOSS",246,213,C'185,200,220',8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSESVAL",IntegerToString(losses),246,229,bear,13);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSES","LOSS",288,213,C'185,242,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSESVAL",IntegerToString(losses),288,229,bear,13);
 
    powerDashboardBox(RAYYAN_DASH_PREFIX+"ENTRYBOX",18,265,138,43,card,edge);
    powerDashboardBox(RAYYAN_DASH_PREFIX+"CLOSEDBOX",164,265,136,43,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRIES","TOTAL ENTRY",27,272,C'185,200,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRIES","TOTAL ENTRY",27,272,C'185,242,220',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRIESVAL",IntegerToString(entries),27,286,clrWhite,12);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"CLOSED","CLOSED TRADES",173,272,C'185,200,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"CLOSED","CLOSED TRADES",173,272,C'185,242,220',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"CLOSEDVAL",IntegerToString(closed),173,286,clrWhite,12);
 
    powerDashboardBox(RAYYAN_DASH_PREFIX+"PROFITBOX",18,317,138,43,C'24,61,51',C'52,125,94');
    powerDashboardBox(RAYYAN_DASH_PREFIX+"LOSSVALBOX",164,317,136,43,C'69,39,45',C'143,69,78');
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFIT","TOTAL PROFIT",27,324,C'185,220,200',9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFIT","TOTAL PROFIT",27,324,C'185,262,200',9);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITVAL",DoubleToString(totalProfit,2),27,338,bull,13);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSS","TOTAL LOSS",173,324,C'230,190,195',9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSS","TOTAL LOSS",173,324,C'230,232,195',9);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSVAL",DoubleToString(totalLoss,2),173,338,bear,13);
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"REFRESH");
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPENHEAD","RUNNING ENTRY  /  OPEN POSITIONS",19,373,C'185,200,220',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPENHEAD","RUNNING ENTRY  /  OPEN POSITIONS",19,373,C'185,242,220',8);
    powerDashboardOpenPositions(symbol,bull,bear,neutral);
 
    // Live floating P/L and layer count are read directly from MT5 positions.
@@ -1192,13 +1208,13 @@ void powerDashboardRefresh(bool force=false){
    ObjectSetInteger(0,layerName,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,layerName,OBJPROP_HIDDEN,true);
 
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"FLOATBOX",18,478,282,42,
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"FLOATBOX",18,478,324,42,
       (floatingNet>=0?C'24,61,51':C'69,39,45'),(floatingNet>=0?C'52,125,94':C'143,69,78'));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATHEAD","LIVE FLOAT P/L (MT5)",27,481,C'220,225,235',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATHEAD","LIVE FLOAT P/L (MT5)",27,481,C'220,267,235',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATVALUE",
       (floatingNet>=0?"+":"")+DoubleToString(floatingNet,2),27,493,
       (floatingNet>0?bull:(floatingNet<0?bear:neutral)),17);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKHEAD","SUM OF TICKET PEAKS",182,481,C'220,225,235',8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKHEAD","SUM OF TICKET PEAKS",182,481,C'220,267,235',8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKVALUE",
       (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),182,495,
       (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),13);
@@ -3234,6 +3250,26 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       return;
    }
 
+   // M5 remains the actual live trigger; M15 structure, BOS and custom Fib are mandatory eligibility filters.
+   int m15Structure=powerConfirmedSwingStructure(symbol,PERIOD_M15);
+   int m15Bos=0;double bosLevel=0.0,bosClose=0.0;
+   if(!powerM15BreakOfStructure(symbol,m15Bos,bosLevel,bosClose)||m15Bos==0){
+      powerPublishState(index,"D1_WAIT_M15_BOS","Entry BLOCKED: waiting for confirmed M15 BOS",barTime);
+      return;
+   }
+   int fibLevel=0;double fibPrice=0.0,fibDistance=0.0,fibTolerance=0.0,fibLow=0.0,fibHigh=0.0;
+   double fibProbe=(entryM5Direction<0?candleLow:candleHigh);
+   if(!powerCustomFibZone(symbol,fibProbe,fibLevel,fibPrice,fibDistance,fibTolerance,fibLow,fibHigh)||
+      fibDistance>fibTolerance){
+      powerPublishState(index,"D1_WAIT_CUSTOM_FIB","Entry BLOCKED: M5 extreme outside custom Fibonacci 10% zone",barTime);
+      return;
+   }
+   if((entryM5Direction<0&&(m15Structure<=0||m15Bos<0))||
+      (entryM5Direction>0&&(m15Structure>=0||m15Bos>0))){
+      powerPublishState(index,"D1_WAIT_M15_STRUCTURE","Entry BLOCKED: M15 structure/BOS direction conflict",barTime);
+      return;
+   }
+
    if(!MathIsValidNumber(PowerfullStopLossPips)||PowerfullStopLossPips<=0.0||
       !MathIsValidNumber(StandalonePipSize)||StandalonePipSize<=0.0){
       powerPublishState(index,"BLOCKED_SL_PIPS",
@@ -3964,6 +4000,40 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
 
 // Confirmed market structure: two closed candles on each side of a swing pivot.
 // Returns +1 for HH+HL, -1 for LH+LL, 0 when structure is mixed/not confirmed.
+// CUSTOM FIBONACCI PATTERN: user-supplied coordinates normalized to the latest confirmed M15 swing range.
+// These are NOT standard Fibonacci ratios.
+#define RAYYAN_CUSTOM_FIB_TOLERANCE 0.10
+bool powerCustomFibZone(string symbol,double price,int &nearestLevel,double &nearestPrice,
+                        double &distance,double &tolerance,double &swingLow,double &swingHigh){
+   nearestLevel=0;nearestPrice=0.0;distance=0.0;tolerance=0.0;swingLow=0.0;swingHigh=0.0;
+   double support=0.0,resistance=0.0,lastClose=0.0;
+   if(!powerLatestSwingLevels(symbol,PERIOD_M15,support,resistance,lastClose))return false;
+   swingLow=MathMin(support,resistance);swingHigh=MathMax(support,resistance);
+   double span=swingHigh-swingLow;
+   if(span<=0.0||price<=0.0)return false;
+   double pattern[8]={1.000000,0.716923,0.667848,0.579300,0.490509,0.364686,0.204091,0.000000};
+   double levels[8];
+   for(int i=0;i<8;i++)levels[i]=swingLow+pattern[i]*span;
+   double best=DBL_MAX;int bestIndex=-1;
+   for(int i=0;i<8;i++){double d=MathAbs(price-levels[i]);if(d<best){best=d;bestIndex=i;}}
+   if(bestIndex<0)return false;
+   double localGap=DBL_MAX;
+   if(bestIndex>0)localGap=MathMin(localGap,MathAbs(levels[bestIndex]-levels[bestIndex-1]));
+   if(bestIndex<7)localGap=MathMin(localGap,MathAbs(levels[bestIndex]-levels[bestIndex+1]));
+   if(localGap==DBL_MAX||localGap<=0.0)return false;
+   nearestLevel=bestIndex+1;nearestPrice=levels[bestIndex];distance=best;
+   tolerance=localGap*RAYYAN_CUSTOM_FIB_TOLERANCE;
+   return true;
+}
+bool powerM15BreakOfStructure(string symbol,int &bosDirection,double &brokenLevel,double &closedPrice){
+   bosDirection=0;brokenLevel=0.0;closedPrice=0.0;
+   double support=0.0,resistance=0.0,lastClose=0.0;
+   if(!powerLatestSwingLevels(symbol,PERIOD_M15,support,resistance,lastClose))return false;
+   closedPrice=lastClose;
+   if(lastClose>resistance){bosDirection=1;brokenLevel=resistance;}
+   else if(lastClose<support){bosDirection=-1;brokenLevel=support;}
+   return true;
+}
 int powerConfirmedSwingStructure(string symbol,ENUM_TIMEFRAMES tf){
    MqlRates rates[]; ArraySetAsSeries(rates,true);
    int copied=CopyRates(symbol,tf,1,180,rates);
