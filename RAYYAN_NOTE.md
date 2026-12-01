@@ -226,8 +226,8 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Tanggal: 2026-12-01
 - Branch: `RAYYAN` (tidak membuat branch baru).
 - Baseline sebelumnya: Build #176, commit `4f6f5315d4c62fe50a15d061c25123dc4b27aa56`, backup blob SHA `f7e099bcc58785c5913a9a7a3309b3c481d76198`.
-- Source commit revisi: `5968d647758734b9782b5eababb556e1c0274d32`.
-- Backup source blob SHA baru: `11af8c5f6c533027aeecceb2a9d8126db9b3ea40`.
+- Source commit revisi final: `7bffaebfdb8863983a6e3cf3d7dbe362b8ea0f0d`.
+- Backup source blob SHA final: `ee12e05b550e1df5f50cc65f092ad1b08d9d558c`.
 - File yang diubah hanya: `mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5`.
 - EA original `mt5/Experts/RayyanD1Standalone.mq5` tidak diubah; SHA tetap `eeb24edef340ba11563f5e429be1b348c5df51d0`.
 
@@ -244,6 +244,7 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 ### TREND_HOLD — batas peak net harus strictly greater than $2
 - Jalur langsung TREND_HOLD tetap mensyaratkan `rescuePeakNet > 2.00` dan struktur M15, H1, H4 semuanya searah posisi.
 - Jalur recovery lama juga diselaraskan dari `>= 2.00` menjadi `> 2.00`, sehingga peak tepat `$2.00` tidak dapat mengaktifkan TREND_HOLD melalui jalur lama.
+- Tepat `rescuePeakNet == 2.00` tetap LOSS_RESCUE; guard mode awal juga memakai `peakNet <= 2.00`, sehingga tidak ada jalur inisialisasi yang dapat mengaktifkan TREND_HOLD tepat pada $2.
 - Peak Net dan Peak Price tidak di-reset saat mode berubah.
 - Profit Lock tidak diubah: peak $2–<$20 memakai floor 75% (trailing 25%); setelah itu tier Profit Lock yang telah dikunci tetap berlaku.
 - Entry POWERFULL, Tick Volume relief entry, batas layer, filter M5/H1, dan seluruh aturan entry lainnya tidak diubah.
