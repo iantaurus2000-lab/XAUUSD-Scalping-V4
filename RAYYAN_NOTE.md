@@ -393,3 +393,16 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - For layer 2+, the 1,000-point distance from the new candle's Open is no longer required; price improvement against the previous same-side fill is the continuation threshold. The original 1,000-point rule remains unchanged for layer 1.
 - Preserved: five-layer cap, no mixed-direction basket, market orders, duplicate-price guard, H4/H1 structure filter, M15 candle-colour filter, and M5 position-management path. No M5 source file, FIB STRUCTURE EA, or protected original #127 was modified.
 - Source-only status: awaiting user review and explicit build authorization. Compilation and runtime behavior are not verified.
+
+
+## SOURCE REVISION EA #194 — MT5 dashboard aligned to M15
+- Branch: `RAYYAN` only.
+- Source commit: `ce727de4c6b866f87fdb051ea12c20b3b18962e3`.
+- M15 source blob SHA: `26eb35c217705bc6c272915468587cfae27dbbdf`.
+- Target: `mt5/Experts/RayyanM15_entry.mq5` only.
+- Header price now displays the newest live MT5 Bid tick directly; it no longer uses the M5 candle close or a cached candle close. The price color follows the live M15 candle direction.
+- The visible chart candle countdown now follows the current M15 candle (15-minute cycle), not M5.
+- Dashboard confirmed-swing summary now shows H4, H1 and M15 only; the M5 swing item has been removed from the M15 dashboard.
+- The existing live candle cards M15/H1/H4, spread display, positions, statistics and all other dashboard fields remain intact.
+- Strict scope: presentation/timeframe display only. M15 entry logic from #193, H4/H1 entry filters, layers, market execution, M5 position-management path, TREND_HOLD, LOSS_RESCUE and Profit Lock are unchanged. No M5 BACKUP file, FIB STRUCTURE EA, or protected original #127 was edited.
+- Workflow may run automatically because the M15 source path is included in the repository's push trigger. Compile/runtime status must be checked from the resulting Actions run; source update alone is not proof of compilation or live display behavior.
