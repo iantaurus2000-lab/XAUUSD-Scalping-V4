@@ -2300,8 +2300,7 @@ void processIndicatorQueue(){
             lastIndicatorCommandId=id;
             Print("RAYYAN4 indicators ACK id=",id,
                   " strategy=",indicatorStrategy,
-                  " EMA50=",onEma50," EMA200=",onEma200,
-
+                  " EMA50=",onEma50," EMA200=",onEma200);
          }else{
             Print("RAYYAN4 indicator ACK not confirmed id=",id,
                   " response=",ack);
