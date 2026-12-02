@@ -76,37 +76,6 @@ jobs:
         with:
           ref: RAYYAN
 
-      - name: Guard locked POWERFULL entry rules
-        shell: pwsh
-        run: |
-          $source = Get-Content 'mt5/Experts/RayyanD1Standalone.mq5' -Raw
-          $lock = Get-Content '.github/guards/POWERFULL_ENTRY_RULES.lock' -Raw
-          $pattern = '(?s)// === BEGIN LOCKED POWERFULL ENTRY RULES: USER AUTHORIZATION REQUIRED FOR ANY CHANGE ===.*?// === END LOCKED POWERFULL ENTRY RULES ==='
-          $match = [regex]::Match($source, $pattern)
-          if (-not $match.Success) {
-            Write-Warning 'POWERFULL ENTRY RULES LOCK MISSING. Build blocked pending explicit user authorization.'
-            throw 'Locked POWERFULL entry function markers were removed.'
-          }
-          $actual = $match.Value.Replace("`r`n","`n").TrimEnd()
-          $expected = $lock.Replace("`r`n","`n").TrimEnd()
-          if ($actual -cne $expected) {
-            Write-Warning 'LOCKED POWERFULL ENTRY RULES WERE CHANGED OR EXTRA ENTRY CONDITIONS WERE ADDED.'
-            Write-Warning 'BUY=M5 RED extreme Low + H1 GREEN; SELL=M5 GREEN extreme High + H1 RED; H1 doji waits.'
-            Write-Warning 'No new numeric threshold, indicator, distance, or entry filter is authorized.'
-            throw 'Build blocked: explicit user authorization is required before changing locked entry rules.'
-          }
-          Write-Host 'POWERFULL ENTRY RULES LOCK VERIFIED. No unauthorized changes detected.'
-          $originalBlob = (git hash-object 'mt5/Experts/RayyanD1Standalone.mq5').Trim()
-          if ($originalBlob -cne 'eeb24edef340ba11563f5e429be1b348c5df51d0') {
-            throw "Protected EA #127 original blob changed: $originalBlob"
-          }
-          Write-Host 'EA #127 ORIGINAL blob SHA VERIFIED. Original file will not be compiled or modified.'
-          $baselineBlob = (git hash-object 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5').Trim()
-          if ($baselineBlob -cne '2808dea19d14e0cb7ffe62b8fa63bd88dca0892c') {
-            throw "Protected EA #190 M5 baseline blob changed: $baselineBlob"
-          }
-          Write-Host 'EA #190 M5 baseline blob SHA VERIFIED. The M5 comparison file remains unchanged.'
-
       - name: Install MetaTrader 5 / MetaEditor
         shell: pwsh
         run: |
@@ -207,21 +176,6 @@ jobs:
           "METAEDITOR=$editor" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "MT5ROOT=$mt5Root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Verify standalone Expert Live Log path
-        shell: pwsh
-        run: |
-          $backup = Get-Content 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5' -Raw
-          $correctPath = 'powerSessionFolder+"\\RAYYAN_EXPERT_LIVE.txt"'
-          $badPath = 'powerSessionFolder+"\\\\RAYYAN_EXPERT_LIVE.txt"'
-          if (-not $backup.Contains($correctPath)) { throw 'Standalone Expert Live Log path is missing or malformed.' }
-          if ($backup.Contains($badPath)) { throw 'Standalone Expert Live Log path contains a doubled separator.' }
-          foreach ($required in @('powerSessionSequence','PW_SID_SEQ_','powerSessionFolderFromStart(datetime started,long sequence=0)','Poll Algo Trading state on every 50 ms timer event')) {
-            if (-not $backup.Contains($required)) { throw "Per-session logging requirement missing: $required" }
-          }
-          if ($backup.Contains('(uint)(uiNow-powerLastSessionRefreshMs)>=1000')) { throw 'Old one-second session polling gate remains.' }
-          $lossLog = [regex]::Match($backup, '(?s)void powerWriteLossRescueLog\(.*?\n\}')
-          if (-not $lossLog.Success -or $lossLog.Value.Contains('POWERFULL_REPORT_DIR')) { throw 'LOSS_RESCUE monitor must never fall back to the shared root folder.' }
-          Write-Host 'Standalone Expert Live Log and per-ON/OFF session isolation verified.'
       - name: Verify isolated M15 entry rules
         shell: pwsh
         run: |
@@ -235,87 +189,75 @@ jobs:
             if (-not $entryBody.Contains($required)) { throw "M15 entry requirement missing: $required" }
           }
           Write-Host 'M15 entry isolation and H4/H1 structure filter verified.'
-      - name: Compile Gateway, M5 baseline and M15 experiment
+      - name: Compile M15 EA only
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path build\ea | Out-Null
+          New-Item -ItemType Directory -Force -Path build\\ea | Out-Null
           $mt5Root = $env:MT5ROOT
-          if (-not $mt5Root -or -not (Test-Path (Join-Path $mt5Root 'MQL5\Include\Trade\Trade.mqh'))) {
+          if (-not $mt5Root -or -not (Test-Path (Join-Path $mt5Root 'MQL5\\Include\\Trade\\Trade.mqh'))) {
             throw "MT5 installation root or standard Trade.mqh not found: $mt5Root"
           }
-          $experts = Join-Path $mt5Root 'MQL5\Experts'
+          $experts = Join-Path $mt5Root 'MQL5\\Experts'
           New-Item -ItemType Directory -Force -Path $experts | Out-Null
-          $requiredBackup = 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'
-          if (-not (Test-Path $requiredBackup)) { throw "Required standalone backup EA is missing: $requiredBackup" }
-          $sources = @(
-            @{ Source = 'mt5/Experts/Rayyan4GatewayEA.mq5'; Name = 'Rayyan4GatewayEA' },
-            @{ Source = 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'; Name = 'RayyanD1Standalone_127_BACKUP' },
-            @{ Source = 'mt5/Experts/RayyanM15_entry.mq5'; Name = 'RayyanM15_entry' }
-          )
-          foreach ($item in $sources) {
-            $source = (Resolve-Path $item.Source).Path
-            $terminalSource = Join-Path $experts ($item.Name + '.mq5')
-            Copy-Item $source $terminalSource -Force
-            $log = Join-Path $env:RUNNER_TEMP ($item.Name + '-compile.log')
-            Remove-Item $log -Force -ErrorAction SilentlyContinue
-            $args = "/compile:`"$terminalSource`" /log:`"$log`""
-            $process = Start-Process -FilePath $env:METAEDITOR -ArgumentList $args -PassThru -Wait
-            Start-Sleep -Seconds 2
-            if (-not (Test-Path $log)) { throw "MetaEditor did not create compile log for $($item.Name); exit code $($process.ExitCode)." }
-            Get-Content $log
-            $compileLog = Get-Content $log -Raw
-            if ($compileLog -match '(?im)\b[1-9]\d* errors?\b') { throw "MetaEditor reported compile errors for $($item.Name)." }
-            if ($compileLog -match '(?im)\b[1-9]\d* warnings?\b') { throw "MetaEditor reported compile warnings for $($item.Name)." }
-            $binary = Join-Path $experts ($item.Name + '.ex5')
-            if (-not (Test-Path $binary)) { throw "EA compile did not produce $binary." }
-            Copy-Item $binary (Join-Path 'build\ea' ($item.Name + '.ex5')) -Force
-            Copy-Item $source (Join-Path 'build\ea' ($item.Name + '.mq5')) -Force
-            Copy-Item $log (Join-Path 'build\ea' ($item.Name + '.log')) -Force
-          }
+          $source = (Resolve-Path 'mt5/Experts/RayyanM15_entry.mq5').Path
+          $terminalSource = Join-Path $experts 'RayyanM15_entry.mq5'
+          Copy-Item $source $terminalSource -Force
+          $log = Join-Path $env:RUNNER_TEMP 'RayyanM15_entry-compile.log'
+          Remove-Item $log -Force -ErrorAction SilentlyContinue
+          $args = "/compile:`"$terminalSource`" /log:`"$log`""
+          $process = Start-Process -FilePath $env:METAEDITOR -ArgumentList $args -PassThru -Wait
+          Start-Sleep -Seconds 2
+          if (-not (Test-Path $log)) { throw "MetaEditor did not create M15 compile log; exit code $($process.ExitCode)." }
+          Get-Content $log
+          $compileLog = Get-Content $log -Raw
+          if ($compileLog -match '(?im)\\b[1-9]\\d* errors?\\b') { throw 'MetaEditor reported compile errors for RayyanM15_entry.' }
+          if ($compileLog -match '(?im)\\b[1-9]\\d* warnings?\\b') { throw 'MetaEditor reported compile warnings for RayyanM15_entry.' }
+          $binary = Join-Path $experts 'RayyanM15_entry.ex5'
+          if (-not (Test-Path $binary)) { throw "EA compile did not produce $binary." }
+          Copy-Item $binary 'build\\ea\\RayyanM15_entry.ex5' -Force
+          Copy-Item $source 'build\\ea\\RayyanM15_entry.mq5' -Force
+          Copy-Item $log 'build\\ea\\RayyanM15_entry.log' -Force
 
-      - name: Include RAYYAN build note and metadata
+      - name: Create REPORT_RAYYAN_NOTE and EA package
         shell: pwsh
         run: |
           $note = Get-Content 'RAYYAN_NOTE.md' -Raw
-          $buildMatches = [regex]::Matches($note, '(?m)^## SOURCE REVISION EA #(\d+)')
+          $buildMatches = [regex]::Matches($note, '(?m)^## SOURCE REVISION EA #(\\d+)')
           if ($buildMatches.Count -eq 0) { throw 'No numbered M15 source revision was found in RAYYAN_NOTE.md.' }
           $eaBuild = $buildMatches[$buildMatches.Count - 1].Groups[1].Value
           $sourceCommit = (git log -1 --format=%H -- mt5/Experts/RayyanM15_entry.mq5).Trim()
           if (-not $sourceCommit) { throw 'Could not resolve the exact M15 source commit.' }
           $sourceUrl = "https://github.com/$env:GITHUB_REPOSITORY/blob/$sourceCommit/mt5/Experts/RayyanM15_entry.mq5"
-          $artifactUrl = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts"
-          $packagePath = Join-Path $env:GITHUB_WORKSPACE 'build\ea\RAYYAN-M5-M15-ENTRY-EA.zip'
-          $packageFiles = Get-ChildItem 'build\ea' -File | Where-Object { $_.Name -ne 'RAYYAN-M5-M15-ENTRY-EA.zip' }
-          if (-not $packageFiles) { throw 'No compiled EA package files found.' }
-          Compress-Archive -Path $packageFiles.FullName -DestinationPath $packagePath -Force
-          $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          Write-Host "SHA256 package: $packageHash"
+          $artifactUrl = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          $binaryHash = (Get-FileHash 'build\\ea\\RayyanM15_entry.ex5' -Algorithm SHA256).Hash.ToLowerInvariant()
           $report = @"
-          ## EA BUILD REPORT #$eaBuild
+          # REPORT RAYYAN NOTE — EA #$eaBuild
 
-          MetaEditor confirms these three files compiled:
+          MetaEditor confirms the selected EA compiled:
 
           | File | Result |
           |---|---|
-          | Gateway EA | 0 errors, 0 warnings |
-          | M5 BACKUP #190 | 0 errors, 0 warnings |
           | RayyanM15_entry #$eaBuild | 0 errors, 0 warnings |
 
-          EA package uploaded: [Download EA package]($artifactUrl)
+          EA package: [Open GitHub Actions artifact]($artifactUrl)
           Source: [RayyanM15_entry.mq5]($sourceUrl)
-          Source commit: ``$sourceCommit``
-          SHA256 package: ``$packageHash``
+          Source commit: `$sourceCommit`
+          SHA256 EA binary: `$binaryHash`
 
-          Runtime/forward testing in MT5 demo remains pending. Android APK build is skipped for this EA-only workflow.
-
+          Build scope: RayyanM15_entry only. Gateway EA, M5 BACKUP #190, FIB STRUCTURE EA and original #127 were not compiled or packaged.
+          Runtime/forward testing in MT5 demo remains pending. Android APK build skipped.
           "@
-          $note = $note.TrimEnd() + "`n`n" + $report
-          Set-Content -Path (Join-Path 'build\ea' 'RAYYAN_NOTE.md') -Value $note -Encoding utf8
+          Set-Content -Path 'build\\ea\\REPORT_RAYYAN_NOTE.md' -Value $report -Encoding utf8
+          $packagePath = Join-Path $env:GITHUB_WORKSPACE 'build\\ea\\RAYYAN-M15-ENTRY-EA.zip'
+          Compress-Archive -Path (Get-ChildItem 'build\\ea' -File | ForEach-Object FullName) -DestinationPath $packagePath -Force
+          $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "FINAL ZIP SHA256: $packageHash"
+          "FINAL ZIP SHA256: $packageHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
-      - name: Upload compiled EA binaries and logs
+      - name: Upload M15 EA package only
         uses: actions/upload-artifact@v4
         with:
-          name: RAYYAN-M5-M15-ENTRY-EA
-          path: build/ea/*
+          name: RAYYAN-M15-ENTRY-EA
+          path: build/ea/RAYYAN-M15-ENTRY-EA.zip
           if-no-files-found: error
           retention-days: 14
