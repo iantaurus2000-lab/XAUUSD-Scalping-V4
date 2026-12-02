@@ -75,6 +75,7 @@ input int PowerfullFridayCloseMinute=30;
 #define POWERFULL_MODE_LOSS_RESCUE 2
 #define POWERFULL_HISTORY_LIMIT 105120
 #define POWERFULL_M15_RESCUE_EXTREME_POINTS 7000.0
+#define POWERFULL_TP2_TRAIL_PRICE_DISTANCE 1.50
 #define POWERFULL_CONFIG_TIMEOUT_MS 300
 #define POWERFULL_STATUS_TIMEOUT_MS 100
 #define POWERFULL_GATEWAY_MIN_GAP_MS 500
@@ -1380,6 +1381,10 @@ void OnDeinit(const int r){
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"REFRESH");
    ObjectDelete(0,"RAYYAN8_SR_RESISTANCE");
    ObjectDelete(0,"RAYYAN8_SR_SUPPORT");
+   for(int srObj=ObjectsTotal(0,0,-1)-1;srObj>=0;srObj--){
+      string srObjName=ObjectName(0,srObj,0,-1);
+      if(StringFind(srObjName,"RAYYAN_DYNAMIC_SR_")==0)ObjectDelete(0,srObjName);
+   }
    ObjectDelete(0,"RAYYAN8_FIBO");
    deleteEmaSegments("RAYYAN_EMA50_SEG_");
    deleteEmaSegments("RAYYAN_EMA200_SEG_");
@@ -3977,7 +3982,7 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
          GlobalVariableSet("PW_TP1_PEAK_PRICE_"+suffix,executable);
          GlobalVariableSet("PW_TP_ACTIVATION_PRICE_"+suffix,activationPrice);
          GlobalVariableSet("PW_TP2_PRICE_"+suffix,
-            executable+(isBuy?1.0:-1.0)*1.5*powerCfg[index].pipSize);
+            executable+(isBuy?1.0:-1.0)*POWERFULL_TP2_TRAIL_PRICE_DISTANCE);
          GlobalVariableSet(modeKey,(double)POWERFULL_MODE_TREND_HOLD);
          string activationKeys[7]={"PW_LR_PHASE_","PW_LR_ADVERSE_","PW_LR_RB1_",
             "PW_LR_PULLBACK_","PW_LR_RB2_","PW_LR_ADVERSE_BREAK_","PW_LR_WAS_NEG_"};
@@ -4237,7 +4242,7 @@ bool powerManageDynamicTP(int index,ulong ticket,const MqlTick &tick,bool isBuy,
    string tp2PriceKey="PW_TP2_PRICE_"+suffix;
    bool tp2Frozen=(GlobalVariableCheck(frozenFlagKey)&&GlobalVariableGet(frozenFlagKey)>=0.5);
    double tp2Price=(tp2Frozen&&GlobalVariableCheck(frozenPriceKey)?
-      GlobalVariableGet(frozenPriceKey):executable+(isBuy?1.0:-1.0)*1.5*pipSize);
+      GlobalVariableGet(frozenPriceKey):executable+(isBuy?1.0:-1.0)*POWERFULL_TP2_TRAIL_PRICE_DISTANCE);
    if(!tp2Frozen){
       GlobalVariableSet(tp2PriceKey,tp2Price);
    }else{
@@ -4384,11 +4389,43 @@ void powerUpdateTrailingTPChart(){
    string chartSymbol=_Symbol;
    int digits=(int)SymbolInfoInteger(chartSymbol,SYMBOL_DIGITS);
    double tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_TRADE_TICK_SIZE);
-   int symbolIndex=-1;
-   for(int z=0;z<ArraySize(powerSymbols);z++)if(powerSymbols[z]==chartSymbol){symbolIndex=z;break;}
-   double pipSize=(symbolIndex>=0&&powerCfg[symbolIndex].pipSize>0.0?
-                   powerCfg[symbolIndex].pipSize:StandalonePipSize);
    if(tickSize<=0.0)tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_POINT);
+
+   // Visible dynamic support/resistance from latest confirmed swing pivots.
+   // Closed-bar levels are TP2 confirmation references, never entry filters.
+   ENUM_TIMEFRAMES srTfs[3]={PERIOD_M15,PERIOD_H1,PERIOD_H4};
+   string srTfNames[3]={"M15","H1","H4"};
+   string srKinds[2]={"SUPPORT","RESISTANCE"};
+   color srColors[2]={clrDodgerBlue,clrOrangeRed};
+   for(int st=0;st<3;st++){
+      double srSupport=0.0,srResistance=0.0,srClose=0.0;
+      bool srReady=powerLatestSwingLevels(chartSymbol,srTfs[st],srSupport,srResistance,srClose);
+      double srPrices[2]={srSupport,srResistance};
+      for(int sk=0;sk<2;sk++){
+         string srName="RAYYAN_DYNAMIC_SR_"+srTfNames[st]+"_"+srKinds[sk];
+         string srLabel=srName+"_LABEL";
+         if(!srReady||srPrices[sk]<=0.0){ObjectDelete(0,srName);ObjectDelete(0,srLabel);continue;}
+         if(ObjectFind(0,srName)<0)ObjectCreate(0,srName,OBJ_HLINE,0,0,srPrices[sk]);
+         ObjectSetDouble(0,srName,OBJPROP_PRICE,srPrices[sk]);
+         ObjectSetInteger(0,srName,OBJPROP_COLOR,srColors[sk]);
+         ObjectSetInteger(0,srName,OBJPROP_STYLE,(st==0?STYLE_DOT:STYLE_DASH));
+         ObjectSetInteger(0,srName,OBJPROP_WIDTH,(st==2?2:1));
+         ObjectSetInteger(0,srName,OBJPROP_BACK,true);
+         ObjectSetInteger(0,srName,OBJPROP_SELECTABLE,false);
+         ObjectSetInteger(0,srName,OBJPROP_HIDDEN,false);
+         datetime srTime=iTime(chartSymbol,PERIOD_CURRENT,0);
+         if(srTime<=0)srTime=TimeCurrent();
+         if(ObjectFind(0,srLabel)<0)ObjectCreate(0,srLabel,OBJ_TEXT,0,srTime,srPrices[sk]);
+         ObjectMove(0,srLabel,0,srTime,srPrices[sk]);
+         ObjectSetInteger(0,srLabel,OBJPROP_COLOR,srColors[sk]);
+         ObjectSetInteger(0,srLabel,OBJPROP_FONTSIZE,8);
+         ObjectSetInteger(0,srLabel,OBJPROP_ANCHOR,ANCHOR_LEFT);
+         ObjectSetInteger(0,srLabel,OBJPROP_BACK,true);
+         ObjectSetInteger(0,srLabel,OBJPROP_SELECTABLE,false);
+         ObjectSetInteger(0,srLabel,OBJPROP_HIDDEN,false);
+         ObjectSetString(0,srLabel,OBJPROP_TEXT," "+srTfNames[st]+" "+srKinds[sk]+" "+DoubleToString(srPrices[sk],digits));
+      }
+   }
 
    for(int i=PositionsTotal()-1;i>=0;i--){
       ulong ticket=PositionGetTicket(i);
@@ -4413,7 +4450,7 @@ void powerUpdateTrailingTPChart(){
       string frozenPriceKey="PW_TP2_FROZEN_"+suffix;
       bool frozen=(GlobalVariableCheck(frozenFlagKey)&&GlobalVariableGet(frozenFlagKey)>=0.5);
       double tp2Price=(frozen&&GlobalVariableCheck(frozenPriceKey)?
-         GlobalVariableGet(frozenPriceKey):executable+(isBuy?1.0:-1.0)*1.5*pipSize);
+         GlobalVariableGet(frozenPriceKey):executable+(isBuy?1.0:-1.0)*POWERFULL_TP2_TRAIL_PRICE_DISTANCE);
       if(!frozen)GlobalVariableSet("PW_TP2_PRICE_"+suffix,tp2Price);
 
       string tp1Line=prefix+"1_LINE_"+suffix;
@@ -4426,7 +4463,7 @@ void powerUpdateTrailingTPChart(){
       string lineNames[2]={tp1Line,tp2Line};
       string labelNames[2]={tp1Label,tp2Label};
       color lineColors[2]={(isBuy?clrLimeGreen:clrTomato),(isBuy?clrDeepSkyBlue:clrOrange)};
-      string labels[2]={"TP1 35% RETRACEMENT","TP2 1.5 PIP TRAIL"};
+      string labels[2]={"TP1 35% RETRACEMENT","TP2 $1.50 PRICE TRAIL"};
       for(int q=0;q<2;q++){
          if(ObjectFind(0,lineNames[q])<0){
             if(!ObjectCreate(0,lineNames[q],OBJ_HLINE,0,0,levels[q])){
