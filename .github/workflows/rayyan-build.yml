@@ -231,7 +231,7 @@ jobs:
           if ($entryStart -lt 0 -or $entryEnd -le $entryStart) { throw 'RayyanM15_entry function boundaries are missing.' }
           $entryBody = $m15Source.Substring($entryStart, $entryEnd - $entryStart)
           if ($entryBody -match 'PERIOD_M5|\bM5\b|\bm5\b') { throw 'M5 reference remains inside the M15 entry function.' }
-          foreach ($required in @('powerCachedConsensusStructure(index,symbol)', 'PERIOD_M15', 'powerM15EntryLastTickMs[index]')) {
+          foreach ($required in @('powerCachedConsensusStructure(index,symbol)', 'PERIOD_M15', 'powerM15EntryLastTickMs[index]', 'buyLayerExtremeNow', 'sellLayerExtremeNow', 'D1_LAYER_PRICE_DUPLICATE')) {
             if (-not $entryBody.Contains($required)) { throw "M15 entry requirement missing: $required" }
           }
           Write-Host 'M15 entry isolation and H4/H1 structure filter verified.'
@@ -277,13 +277,13 @@ jobs:
         shell: pwsh
         run: |
           $note = Get-Content 'RAYYAN_NOTE.md' -Raw
-          $pending = 'Compilation and artifact status: pending EA #191 workflow run. Do not treat this source commit as a compiled or runtime-verified EA.'
-          if (-not $note.Contains($pending)) { throw 'EA #191 pending-status note marker was not found.' }
-          $verified = "Compilation and artifact status: SUCCESS. EA #191 Gateway, M5 baseline #190 and RayyanM15_entry all compiled with 0 errors and 0 warnings in GitHub Actions run #$env:GITHUB_RUN_NUMBER (run ID $env:GITHUB_RUN_ID). Runtime/forward testing in MT5 demo remains pending."
+          $pending = 'Compilation and artifact status: pending EA #192 workflow run. Do not treat this source commit as a compiled or runtime-verified EA.'
+          if (-not $note.Contains($pending)) { throw 'EA #192 pending-status note marker was not found.' }
+          $verified = "Compilation and artifact status: SUCCESS. EA #192 Gateway, M5 baseline #190 and RayyanM15_entry all compiled with 0 errors and 0 warnings in GitHub Actions run #$env:GITHUB_RUN_NUMBER (run ID $env:GITHUB_RUN_ID). Runtime/forward testing in MT5 demo remains pending."
           $note = $note.Replace($pending, $verified)
           $header = @"
           ## Package build metadata
-          - EA build number: #191 (RayyanM15_entry experiment; M5 baseline remains EA #190)
+          - EA build number: #192 (RayyanM15_entry layer 2+ wick-extreme repair; M5 baseline remains EA #190)
           - GitHub Actions run number: #$env:GITHUB_RUN_NUMBER (bukan nomor build EA)
           - Workflow run ID: $env:GITHUB_RUN_ID
           - Branch: $env:GITHUB_REF_NAME

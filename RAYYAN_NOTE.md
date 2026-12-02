@@ -366,3 +366,16 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - M5 is removed from the M15 entry function and trigger path. M5 remains in the unchanged position-management path so TREND_HOLD, LOSS_RESCUE and related existing management behavior are preserved.
 - M5 baseline file remains separate and unchanged; protected original `RayyanD1Standalone.mq5` SHA remains `eeb24edef340ba11563f5e429be1b348c5df51d0`.
 - Compilation and artifact status: SUCCESS. Gateway, M5 baseline #190 and RayyanM15_entry compiled with 0 errors and 0 warnings in GitHub Actions workflow run #319 (run ID 46838595305). Artifact: RAYYAN-M5-M15-ENTRY-EA; artifact ID 15583811102; ZIP SHA256 6d3d10715d251b362788ac0817920583077df57dd2f4f2ae861a8745a5b4d30c; size 1,103,206 bytes. Workflow commit: c999c3450cefef9baa3f8f6d9d27aaa5a65845a0. Runtime/forward testing in MT5 demo remains pending.
+
+
+## BUILD EA #192 — M15 layer 2+ live wick-extreme entry and duplicate-price guard
+- Baseline: EA #191, branch `RAYYAN`; M15 source blob SHA `ff1c7c3a4e3bb135656450539005c1bde2945711`.
+- Target file: `mt5/Experts/RayyanM15_entry.mq5` only; the M5 BACKUP #190 source, FIB STRUCTURE EA and protected original #127 are not modified.
+- Layer 1 keeps the existing adaptive weakening confirmation from the qualified M15 extreme.
+- Layer 2–5: after the existing 1,000 broker-point Open-to-extreme qualification and unchanged H4/H1 confirmed-swing + live M15 candle-color filters, entry is triggered on the live tick that prints a strictly newer same-side M15 wick extreme. BUY reacts to a new live Bid Low and sends a market BUY at Ask; SELL reacts to a new live Bid High and sends a market SELL at Bid. It no longer waits for a pullback/weakening trail on layers 2+.
+- A same-side layer is rejected when the proposed executable quote is within half a tradable tick of any existing same-side POWERFULL position's open price. The next qualifying distinct extreme/price is required; no duplicate same-price layer is intentionally sent.
+- Market orders remain in use. Exact fill at the historical wick price cannot be guaranteed because BUY executes at Ask and broker spread/slippage apply.
+- Preserved: H4/H1 swing consensus, M15 candle-color direction, 1,000-point qualification, five-layer cap, multiple new extremes in one M15 candle, and unchanged M5 position-management path (TREND_HOLD/LOSS_RESCUE).
+- EA #191 remains the prior compiled baseline until this revision compiles successfully. Original #127 SHA remains `eeb24edef340ba11563f5e429be1b348c5df51d0`; M5 BACKUP #190 SHA remains `2808dea19d14e0cb7ffe62b8fa63bd88dca0892c`.
+- Compilation and artifact status: pending EA #192 workflow run. Do not treat this source commit as a compiled or runtime-verified EA.
+- Runtime/forward testing in MT5 demo remains pending after compilation.
