@@ -192,12 +192,12 @@ jobs:
       - name: Compile M15 EA only
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path build\\ea | Out-Null
+          New-Item -ItemType Directory -Force -Path build\ea | Out-Null
           $mt5Root = $env:MT5ROOT
-          if (-not $mt5Root -or -not (Test-Path (Join-Path $mt5Root 'MQL5\\Include\\Trade\\Trade.mqh'))) {
+          if (-not $mt5Root -or -not (Test-Path (Join-Path $mt5Root 'MQL5\Include\Trade\Trade.mqh'))) {
             throw "MT5 installation root or standard Trade.mqh not found: $mt5Root"
           }
-          $experts = Join-Path $mt5Root 'MQL5\\Experts'
+          $experts = Join-Path $mt5Root 'MQL5\Experts'
           New-Item -ItemType Directory -Force -Path $experts | Out-Null
           $source = (Resolve-Path 'mt5/Experts/RayyanM15_entry.mq5').Path
           $terminalSource = Join-Path $experts 'RayyanM15_entry.mq5'
@@ -210,26 +210,26 @@ jobs:
           if (-not (Test-Path $log)) { throw "MetaEditor did not create M15 compile log; exit code $($process.ExitCode)." }
           Get-Content $log
           $compileLog = Get-Content $log -Raw
-          if ($compileLog -match '(?im)\\b[1-9]\\d* errors?\\b') { throw 'MetaEditor reported compile errors for RayyanM15_entry.' }
-          if ($compileLog -match '(?im)\\b[1-9]\\d* warnings?\\b') { throw 'MetaEditor reported compile warnings for RayyanM15_entry.' }
+          if ($compileLog -match '(?im)\b[1-9]\d* errors?\b') { throw 'MetaEditor reported compile errors for RayyanM15_entry.' }
+          if ($compileLog -match '(?im)\b[1-9]\d* warnings?\b') { throw 'MetaEditor reported compile warnings for RayyanM15_entry.' }
           $binary = Join-Path $experts 'RayyanM15_entry.ex5'
           if (-not (Test-Path $binary)) { throw "EA compile did not produce $binary." }
-          Copy-Item $binary 'build\\ea\\RayyanM15_entry.ex5' -Force
-          Copy-Item $source 'build\\ea\\RayyanM15_entry.mq5' -Force
-          Copy-Item $log 'build\\ea\\RayyanM15_entry.log' -Force
+          Copy-Item $binary 'build\ea\RayyanM15_entry.ex5' -Force
+          Copy-Item $source 'build\ea\RayyanM15_entry.mq5' -Force
+          Copy-Item $log 'build\ea\RayyanM15_entry.log' -Force
 
       - name: Create REPORT_RAYYAN_NOTE and EA package
         shell: pwsh
         run: |
           $note = Get-Content 'RAYYAN_NOTE.md' -Raw
-          $buildMatches = [regex]::Matches($note, '(?m)^## SOURCE REVISION EA #(\\d+)')
+          $buildMatches = [regex]::Matches($note, '(?m)^## SOURCE REVISION EA #(\d+)')
           if ($buildMatches.Count -eq 0) { throw 'No numbered M15 source revision was found in RAYYAN_NOTE.md.' }
           $eaBuild = $buildMatches[$buildMatches.Count - 1].Groups[1].Value
           $sourceCommit = (git log -1 --format=%H -- mt5/Experts/RayyanM15_entry.mq5).Trim()
           if (-not $sourceCommit) { throw 'Could not resolve the exact M15 source commit.' }
           $sourceUrl = "https://github.com/$env:GITHUB_REPOSITORY/blob/$sourceCommit/mt5/Experts/RayyanM15_entry.mq5"
           $artifactUrl = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
-          $binaryHash = (Get-FileHash 'build\\ea\\RayyanM15_entry.ex5' -Algorithm SHA256).Hash.ToLowerInvariant()
+          $binaryHash = (Get-FileHash 'build\ea\RayyanM15_entry.ex5' -Algorithm SHA256).Hash.ToLowerInvariant()
           $report = @"
           # REPORT RAYYAN NOTE — EA #$eaBuild
 
@@ -241,15 +241,15 @@ jobs:
 
           EA package: [Open GitHub Actions artifact]($artifactUrl)
           Source: [RayyanM15_entry.mq5]($sourceUrl)
-          Source commit: `$sourceCommit`
-          SHA256 EA binary: `$binaryHash`
+          Source commit: $sourceCommit
+          SHA256 EA binary: $binaryHash
 
           Build scope: RayyanM15_entry only. Gateway EA, M5 BACKUP #190, FIB STRUCTURE EA and original #127 were not compiled or packaged.
           Runtime/forward testing in MT5 demo remains pending. Android APK build skipped.
           "@
-          Set-Content -Path 'build\\ea\\REPORT_RAYYAN_NOTE.md' -Value $report -Encoding utf8
-          $packagePath = Join-Path $env:GITHUB_WORKSPACE 'build\\ea\\RAYYAN-M15-ENTRY-EA.zip'
-          Compress-Archive -Path (Get-ChildItem 'build\\ea' -File | ForEach-Object FullName) -DestinationPath $packagePath -Force
+          Set-Content -Path 'build\ea\REPORT_RAYYAN_NOTE.md' -Value $report -Encoding utf8
+          $packagePath = Join-Path $env:GITHUB_WORKSPACE 'build\ea\RAYYAN-M15-ENTRY-EA.zip'
+          Compress-Archive -Path (Get-ChildItem 'build\ea' -File | ForEach-Object FullName) -DestinationPath $packagePath -Force
           $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
           Write-Host "FINAL ZIP SHA256: $packageHash"
           "FINAL ZIP SHA256: $packageHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
