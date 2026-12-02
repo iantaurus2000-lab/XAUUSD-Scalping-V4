@@ -277,9 +277,9 @@ jobs:
         shell: pwsh
         run: |
           $note = Get-Content 'RAYYAN_NOTE.md' -Raw
-          $buildMatch = [regex]::Match($note, '(?m)^## SOURCE REVISION EA #(\d+)')
-          if (-not $buildMatch.Success) { throw 'No numbered M15 source revision was found in RAYYAN_NOTE.md.' }
-          $eaBuild = $buildMatch.Groups[1].Value
+          $buildMatches = [regex]::Matches($note, '(?m)^## SOURCE REVISION EA #(\d+)')
+          if ($buildMatches.Count -eq 0) { throw 'No numbered M15 source revision was found in RAYYAN_NOTE.md.' }
+          $eaBuild = $buildMatches[$buildMatches.Count - 1].Groups[1].Value
           $sourceCommit = (git log -1 --format=%H -- mt5/Experts/RayyanM15_entry.mq5).Trim()
           if (-not $sourceCommit) { throw 'Could not resolve the exact M15 source commit.' }
           $sourceUrl = "https://github.com/$env:GITHUB_REPOSITORY/blob/$sourceCommit/mt5/Experts/RayyanM15_entry.mq5"
