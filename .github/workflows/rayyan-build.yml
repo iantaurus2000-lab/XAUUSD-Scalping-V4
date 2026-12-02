@@ -1,4 +1,5 @@
 name: Rayyan POWERFULL build
+run-name: ${{ format('EA M15 #{0} — compile and package', inputs.ea_build_number || '197') }}
 
 on:
   push:
@@ -16,6 +17,12 @@ on:
       - '.github/workflows/rayyan-build.yml'
       - 'app/rayyan4-debug.keystore.b64'
   workflow_dispatch:
+    inputs:
+      ea_build_number:
+        description: 'Nomor revisi EA (bukan nomor run GitHub Actions)'
+        required: true
+        default: '197'
+        type: string
 
 permissions:
   contents: read
@@ -30,7 +37,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: RAYYAN
-          fetch-depth: 0
           fetch-depth: 0
 
       - name: Set up Java 17
@@ -77,6 +83,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: RAYYAN
+          fetch-depth: 0
 
       - name: Install MetaTrader 5 / MetaEditor
         shell: pwsh
@@ -222,44 +229,69 @@ jobs:
 
       - name: Create REPORT_RAYYAN_NOTE and EA package
         shell: pwsh
+        env:
+          EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '197' }}
         run: |
-          $note = Get-Content 'RAYYAN_NOTE.md' -Raw
-          $buildMatches = [regex]::Matches($note, '(?m)^## SOURCE REVISION EA #(\d+)')
-          if ($buildMatches.Count -eq 0) { throw 'No numbered M15 source revision was found in RAYYAN_NOTE.md.' }
-          $eaBuild = $buildMatches[$buildMatches.Count - 1].Groups[1].Value
+          $eaBuild = "$env:EA_BUILD_NUMBER".Trim()
+          if ($eaBuild -notmatch '^\d+
+) { throw "Invalid EA build number: $eaBuild" }
           $sourceCommit = (git log -1 --format=%H -- mt5/Experts/RayyanM15_entry.mq5).Trim()
           if (-not $sourceCommit) { throw 'Could not resolve the exact M15 source commit.' }
+          $sourceBlob = (git rev-parse ($sourceCommit + ':mt5/Experts/RayyanM15_entry.mq5')).Trim()
           $sourceUrl = "https://github.com/$env:GITHUB_REPOSITORY/blob/$sourceCommit/mt5/Experts/RayyanM15_entry.mq5"
-          $artifactUrl = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          $workflowUrl = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
           $binaryHash = (Get-FileHash 'build\ea\RayyanM15_entry.ex5' -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sourceHash = (Get-FileHash 'build\ea\RayyanM15_entry.mq5' -Algorithm SHA256).Hash.ToLowerInvariant()
           $report = @"
-          # REPORT RAYYAN NOTE — EA #$eaBuild
+          # REPORT RAYYAN NOTE — EA BUILD #$eaBuild
 
-          MetaEditor confirms the selected EA compiled:
+          ## Identitas build
+          - Nomor revisi EA: **#$eaBuild**
+          - Workflow run ID GitHub Actions: $env:GITHUB_RUN_ID (ID eksekusi, bukan nomor build EA)
+          - Branch: RAYYAN
+          - Source commit: $sourceCommit
+          - Source blob SHA: $sourceBlob
 
-          | File | Result |
+          ## Hasil MetaEditor
+          | File | Hasil |
           |---|---|
-          | RayyanM15_entry #$eaBuild | 0 errors, 0 warnings |
+          | RayyanM15_entry.mq5 — EA #$eaBuild | **0 errors, 0 warnings** |
 
-          EA package: [Open GitHub Actions artifact]($artifactUrl)
-          Source: [RayyanM15_entry.mq5]($sourceUrl)
-          Source commit: $sourceCommit
-          SHA256 EA binary: $binaryHash
+          ## Isi ZIP
+          - RayyanM15_entry.mq5
+          - RayyanM15_entry.ex5
+          - RayyanM15_entry.log
+          - REPORT_RAYYAN_NOTE.md
 
-          Build scope: RayyanM15_entry only. Gateway EA, M5 BACKUP #190, FIB STRUCTURE EA and original #127 were not compiled or packaged.
-          Runtime/forward testing in MT5 demo remains pending. Android APK build skipped.
+          ## Tautan dan checksum
+          - GitHub Actions run: $workflowUrl
+          - Source: $sourceUrl
+          - SHA256 source MQ5: $sourceHash
+          - SHA256 binary EX5: $binaryHash
+
+          ## Batas build dan perlindungan
+          Hanya RayyanM15_entry.mq5 yang dikompilasi dan dimasukkan ke paket ini.
+          Gateway EA, RayyanD1Standalone_127_BACKUP.mq5, RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5, dan EA original RayyanD1Standalone.mq5 tidak diubah, tidak dikompilasi, dan tidak dimasukkan ke ZIP.
+          APK tidak dibangun. Hasil compile bukan bukti forward-test; uji demo MT5 tetap diperlukan.
           "@
           Set-Content -Path 'build\ea\REPORT_RAYYAN_NOTE.md' -Value $report -Encoding utf8
-          $packagePath = Join-Path $env:GITHUB_WORKSPACE 'build\ea\RAYYAN-M15-ENTRY-EA.zip'
-          Compress-Archive -Path (Get-ChildItem 'build\ea' -File | ForEach-Object FullName) -DestinationPath $packagePath -Force
+          $zipName = "RAYYAN-M15-ENTRY-EA-BUILD-$eaBuild.zip"
+          $packagePath = Join-Path $env:GITHUB_WORKSPACE "build\ea\$zipName"
+          $filesToPackage = Get-ChildItem 'build\ea' -File | Where-Object { $_.Name -ne $zipName }
+          if (-not ($filesToPackage.Name -contains 'REPORT_RAYYAN_NOTE.md')) { throw 'REPORT_RAYYAN_NOTE.md is missing from package inputs.' }
+          if (-not ($filesToPackage.Name -contains 'RayyanM15_entry.ex5')) { throw 'Compiled EX5 is missing from package inputs.' }
+          Compress-Archive -Path ($filesToPackage | ForEach-Object FullName) -DestinationPath $packagePath -Force
           $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "EA BUILD NUMBER: #$eaBuild"
+          Write-Host "FINAL ZIP: $zipName"
           Write-Host "FINAL ZIP SHA256: $packageHash"
+          "EA BUILD NUMBER: #$eaBuild" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           "FINAL ZIP SHA256: $packageHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Upload M15 EA package only
         uses: actions/upload-artifact@v4
         with:
-          name: RAYYAN-M15-ENTRY-EA
-          path: build/ea/RAYYAN-M15-ENTRY-EA.zip
+          name: RAYYAN-M15-ENTRY-EA-BUILD-197
+          path: build/ea/RAYYAN-M15-ENTRY-EA-BUILD-197.zip
           if-no-files-found: error
           retention-days: 14
