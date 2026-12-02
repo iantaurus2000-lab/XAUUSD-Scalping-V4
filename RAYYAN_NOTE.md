@@ -356,3 +356,13 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Artifact: `RAYYAN-127-BACKUP-EA`; artifact ID `15580780019`; ZIP SHA256 `6519728b86a4b811613dc70eda389977d30d863663b581f4d3099fa38fa5d7d2`.
 - Workflow commit (validation regex correction): `b3108a0da12dc98bebdd17012f2be22fbbe52a64`.
 - Compile success confirms syntax/build only; session separation still requires runtime verification in MT5 demo by toggling Algo Trading OFF then ON and checking that a new `SESSION_<timestamp>_<sequence>` folder is created each time.
+
+
+## BUILD EA #191 — RayyanM15_entry (M15 entry experiment)
+- Baseline entry source: EA #190 standalone BACKUP, branch `RAYYAN`; M5 baseline backup blob SHA remains `2808dea19d14e0cb7ffe62b8fa63bd88dca0892c`.
+- New experimental source: `mt5/Experts/RayyanM15_entry.mq5`; source implementation commit: `824b19c5a0049ac962de9b5ac9b76a3e7c3ec0d9`; latest source blob SHA: `ff1c7c3a4e3bb135656450539005c1bde2945711`.
+- H4 is the primary direction filter; H1 must confirm the same direction. Both use the exact EA #190 confirmed swing method: two closed candles on each side of a swing pivot; compare the latest two swing highs and lows. HH+HL = bullish; LH+LL = bearish; mixed/unconfirmed = no new entry.
+- M15 is the entry timeframe: BUY requires a live red M15 candle and uses its current Low extreme; SELL requires a live green M15 candle and uses its current High extreme. Entry trail, same-candle layer tracking, 1,000-point Open-to-extreme activation, adaptive weakening, and live tick-volume impulse are migrated to M15.
+- M5 is removed from the M15 entry function and trigger path. M5 remains in the unchanged position-management path so TREND_HOLD, LOSS_RESCUE and related existing management behavior are preserved.
+- M5 baseline file remains separate and unchanged; protected original `RayyanD1Standalone.mq5` SHA remains `eeb24edef340ba11563f5e429be1b348c5df51d0`.
+- Compilation and artifact status: pending EA #191 workflow run. Do not treat this source commit as a compiled or runtime-verified EA.
