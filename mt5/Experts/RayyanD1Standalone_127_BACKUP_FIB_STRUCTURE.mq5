@@ -1058,10 +1058,16 @@ void powerFibDeleteObjects(){
       if(StringFind(n,RAYYAN_FIB_PREFIX)==0)ObjectDelete(0,n);
    }
 }
+int powerFibInfoPanelX(){
+   long chartWidth=ChartGetInteger(0,CHART_WIDTH_IN_PIXELS,0);
+   // Keep the information panel well inside the chart instead of attaching it
+   // to the right edge/price scale. On narrow charts, use the left margin.
+   return (int)MathMax(8,MathMin(320,chartWidth-246));
+}
 void powerFibInfoLabel(string name,string value,int x,int y,color textColor,int fontSize=9){
    if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_LABEL,0,0,0);
-   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
-   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
+   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,powerFibInfoPanelX()+x);
    ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
    ObjectSetString(0,name,OBJPROP_TEXT,value);
    ObjectSetString(0,name,OBJPROP_FONT,"Arial Bold");
@@ -1076,8 +1082,8 @@ void powerFibInfoPanel(string symbol,bool ready,double swingLow,double swingHigh
                        double nearestPrice,double nearestDistance,int nearestLevel){
    string bg=RAYYAN_FIB_PREFIX+"INFO_BG";
    if(ObjectFind(0,bg)<0)ObjectCreate(0,bg,OBJ_RECTANGLE_LABEL,0,0,0);
-   ObjectSetInteger(0,bg,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
-   ObjectSetInteger(0,bg,OBJPROP_XDISTANCE,8);
+   ObjectSetInteger(0,bg,OBJPROP_CORNER,CORNER_LEFT_UPPER);
+   ObjectSetInteger(0,bg,OBJPROP_XDISTANCE,powerFibInfoPanelX());
    ObjectSetInteger(0,bg,OBJPROP_YDISTANCE,28);
    ObjectSetInteger(0,bg,OBJPROP_XSIZE,238);
    ObjectSetInteger(0,bg,OBJPROP_YSIZE,224);
