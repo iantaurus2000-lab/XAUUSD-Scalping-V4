@@ -432,3 +432,29 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - TP1, +$3 per-layer activation via OrderCalcProfit, H4/H1/M15 activation alignment, entry rules, five-layer cap, LOSS_RESCUE before activation, and all other agreed TP conditions are otherwise preserved.
 - M5 BACKUP #190, FIB STRUCTURE EA and protected original #127 remain untouched.
 - Source compile and artifact verification: pending.
+
+
+## SOURCE REVISION EA #197 — TP2 $1.50 + TP chart guides + remove Harmonic/Fibonacci
+- Branch: `RAYYAN` only; source: `mt5/Experts/RayyanM15_entry.mq5`.
+- Baseline: EA #196 source revision; this revision corrects its compile errors (duplicate dynamic S/R declarations and obsolete TP chart pipSize reference).
+- TP2 uses a fixed **$1.50 XAUUSD price distance**, not 1.5 pip-size units. It trails while momentum and confirmed structure support the trade; when both momentum weakening and structure deterioration are confirmed, the guide freezes and requests market close immediately.
+- Dynamic support/resistance swing levels for M15/H1/H4 remain visible on the chart and are used for TP2 confirmation, not as entry filters.
+- TP1/TP2 chart guides are now thick, colored, foreground lines with bold price labels. BUY: TP1 green, TP2 blue. SELL: TP1 red, TP2 orange. Each active position/layer has its own lines and labels.
+- Removed Harmonic Pattern detection/drawing, Fibonacci object/zone drawing, inputs, refresh timers, and update calls from this EA. On initialization, the EA also deletes leftover chart objects created by its older Harmonic/Fibonacci overlays. No new Harmonic/Fibonacci drawings are created.
+- TP1 35% retracement, per-layer +$3 activation via OrderCalcProfit, H4/H1/M15 alignment, M15 entry rules, five-layer cap, and LOSS_RESCUE before activation are preserved.
+- Protected original #127, M5 BACKUP #190 and FIB STRUCTURE EA remain untouched.
+- Compile and package verification: pending.
+
+### Required build report format for every future EA build
+MetaEditor confirms these three files compiled:
+
+| File | Result |
+|---|---|
+| Gateway EA | 0 errors, 0 warnings |
+| M5 BACKUP #190 | 0 errors, 0 warnings |
+| RayyanM15_entry #EA_NUMBER | 0 errors, 0 warnings |
+
+EA package uploaded: [Download EA package](ARTIFACT_URL)
+Source: [RayyanM15_entry.mq5](SOURCE_URL)
+Source commit: `SOURCE_COMMIT`
+SHA256 package: `PACKAGE_SHA256`
