@@ -206,6 +206,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
 void powerClosedDealStats(string symbol,int &wins,int &losses,int &closed);
 double powerAtrPrice(int index);
 double powerProjectedNet(ulong ticket);
+bool powerPriceForNetTarget(ulong ticket,double targetNet,double &targetPrice);
 bool powerClosePosition(ulong ticket,string reason);
 string powerShortSymbol(string symbol);
 datetime powerOrderBarFromComment(string comment);
