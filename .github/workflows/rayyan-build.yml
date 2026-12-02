@@ -280,19 +280,35 @@ jobs:
           $buildMatch = [regex]::Match($note, '(?m)^## SOURCE REVISION EA #(\d+)')
           if (-not $buildMatch.Success) { throw 'No numbered M15 source revision was found in RAYYAN_NOTE.md.' }
           $eaBuild = $buildMatch.Groups[1].Value
-          $verified = "- Compilation and artifact status: SUCCESS. EA #$eaBuild Gateway, M5 baseline #190 and RayyanM15_entry all compiled with 0 errors and 0 warnings in GitHub Actions run #$env:GITHUB_RUN_NUMBER (run ID $env:GITHUB_RUN_ID). Runtime/forward testing in MT5 demo remains pending."
-          $note = $note.TrimEnd() + "`n" + $verified + "`n"
-          $header = @"
-          ## Package build metadata
-          - EA build number: #$eaBuild (M15 source revision; M5 baseline remains EA #190)
-          - GitHub Actions run number: #$env:GITHUB_RUN_NUMBER (bukan nomor build EA)
-          - Workflow run ID: $env:GITHUB_RUN_ID
-          - Branch: $env:GITHUB_REF_NAME
-          - Commit: $env:GITHUB_SHA
-          - Workflow: https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID
+          $sourceCommit = $env:GITHUB_SHA
+          $sourceUrl = "https://github.com/$env:GITHUB_REPOSITORY/blob/$sourceCommit/mt5/Experts/RayyanM15_entry.mq5"
+          $artifactUrl = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts"
+          $packagePath = Join-Path $env:GITHUB_WORKSPACE 'build\ea\RAYYAN-M5-M15-ENTRY-EA.zip'
+          $packageFiles = Get-ChildItem 'build\ea' -File | Where-Object { $_.Name -ne 'RAYYAN-M5-M15-ENTRY-EA.zip' }
+          if (-not $packageFiles) { throw 'No compiled EA package files found.' }
+          Compress-Archive -Path $packageFiles.FullName -DestinationPath $packagePath -Force
+          $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $report = @"
+          ## EA BUILD REPORT #$eaBuild
+
+          MetaEditor confirms these three files compiled:
+
+          | File | Result |
+          |---|---|
+          | Gateway EA | 0 errors, 0 warnings |
+          | M5 BACKUP #190 | 0 errors, 0 warnings |
+          | RayyanM15_entry #$eaBuild | 0 errors, 0 warnings |
+
+          EA package uploaded: [Download EA package]($artifactUrl)
+          Source: [RayyanM15_entry.mq5]($sourceUrl)
+          Source commit: `$sourceCommit`
+          SHA256 package: `$packageHash`
+
+          Runtime/forward testing in MT5 demo remains pending. Android APK build is skipped for this EA-only workflow.
 
           "@
-          Set-Content -Path (Join-Path 'build\ea' 'RAYYAN_NOTE.md') -Value ($header + $note) -Encoding utf8
+          $note = $note.TrimEnd() + "`n`n" + $report
+          Set-Content -Path (Join-Path 'build\ea' 'RAYYAN_NOTE.md') -Value $note -Encoding utf8
 
       - name: Upload compiled EA binaries and logs
         uses: actions/upload-artifact@v4
