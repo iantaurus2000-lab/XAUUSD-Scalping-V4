@@ -415,4 +415,9 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - After activation, TP1 follows the best favorable executable price and closes on a 35% retracement of the entry-to-peak price movement. TP2 trails 1.5 configured pip-size units ahead of live executable price; it freezes at its last displayed level and requests a market close when live M15 momentum weakens together with H4/H1/M15 structure or dynamic swing support/resistance failure.
 - TP1 and TP2 have separate visible chart lines and labels for every active layer. The lines are virtual EA guides, not broker-side pending/TP orders.
 - Preserve the M15 entry strategy, H4/H1 entry filters, five-layer limit, market execution, and existing LOSS_RESCUE handling before TP activation. Preserve M5 BACKUP #190, FIB STRUCTURE EA, and protected original #127 unchanged.
+- Source commit: `fd23d9470c961696795e0abcaf8e2881f22525da`.
+- M15 source blob SHA: `2602fdf7f02171d2b26e5be9f17c5f73a576a2d1`.
+- Compilation: Gateway, M5 BACKUP #190, and M15 EA #195 each compiled with 0 errors and 0 warnings.
+- EA artifact: `RAYYAN-M5-M15-ENTRY-EA`, artifact ID `15616578191`, ZIP SHA256 `29ad2a914bd79bcaf35ac5a6325c341b997055479f2d7d04195828bb0a3584ad`, size 1,109,169 bytes.
+- Build package verified from GitHub Actions; Android APK job was skipped (EA-only build).
 - Runtime/forward testing in MT5 demo remains pending after compilation.
