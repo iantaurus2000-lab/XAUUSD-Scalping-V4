@@ -223,6 +223,7 @@ string powerSessionId="",powerSessionFolder="",powerLastSessionFolder="";
 datetime powerSessionStart=0,powerSessionEnd=0;
 bool powerSessionActive=false;
 string powerExpertLogPath="";
+long powerSessionSequence=0;
 void powerExpertLog(string eventName,string details){
    if(!EnableEAReports||!powerSessionActive||powerSessionFolder=="")return;
    string path=powerSessionFolder+"\\RAYYAN_EXPERT_LIVE.txt";
@@ -235,6 +236,7 @@ void powerExpertLog(string eventName,string details){
    }
    FileSeek(h,0,SEEK_END);
    FileWriteString(h,TimeToString(TimeCurrent(),TIME_DATE|TIME_SECONDS)+" | "+eventName+" | "+details+"\r\n");
+   FileFlush(h);
    FileClose(h);
 }
 string powerSessionStamp(datetime value){
@@ -242,11 +244,17 @@ string powerSessionStamp(datetime value){
    StringReplace(stamp,".",""); StringReplace(stamp,":",""); StringReplace(stamp," ","_");
    return stamp;
 }
-string powerSessionFolderFromStart(datetime started){return POWERFULL_REPORT_DIR+"\\SESSION_"+powerSessionStamp(started);}
+string powerSessionFolderFromStart(datetime started,long sequence=0){
+   string folder=POWERFULL_REPORT_DIR+"\\SESSION_"+powerSessionStamp(started);
+   if(sequence>0)folder+="_"+(string)sequence;
+   return folder;
+}
 string powerSessionFolderForPosition(ulong positionId){
    string key="PW_SID_"+(string)positionId;
-   if(GlobalVariableCheck(key))return powerSessionFolderFromStart((datetime)GlobalVariableGet(key));
-   return ""; // Do not mix pre-session positions into a new ON session.
+   if(!GlobalVariableCheck(key))return "";
+   string sequenceKey="PW_SID_SEQ_"+(string)positionId;
+   long sequence=(GlobalVariableCheck(sequenceKey)?(long)GlobalVariableGet(sequenceKey):0);
+   return powerSessionFolderFromStart((datetime)GlobalVariableGet(key),sequence);
 }
 string powerSessionPath(ulong positionId,string leaf){
    if(!EnableEAReports)return "";
@@ -271,7 +279,9 @@ void powerSessionWriteOpenPositions(string folder){
       if(ticket==0||!PositionSelectByTicket(ticket)||(long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
       ulong pid=(ulong)PositionGetInteger(POSITION_IDENTIFIER);
       string key="PW_SID_"+(string)pid;
-      if(!GlobalVariableCheck(key)||powerSessionFolderFromStart((datetime)GlobalVariableGet(key))!=folder)continue;
+      string sequenceKey="PW_SID_SEQ_"+(string)pid;
+      long sequence=(GlobalVariableCheck(sequenceKey)?(long)GlobalVariableGet(sequenceKey):0);
+      if(!GlobalVariableCheck(key)||powerSessionFolderFromStart((datetime)GlobalVariableGet(key),sequence)!=folder)continue;
       string symbol=PositionGetString(POSITION_SYMBOL);
       ENUM_POSITION_TYPE side=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
       int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
@@ -289,12 +299,12 @@ void powerSessionWriteOpenPositions(string folder){
    }
    FileClose(h);
 }
-void powerSessionWriteSummary(string folder,datetime started,datetime ended){
+void powerSessionWriteSummary(string folder,datetime started,datetime ended,long sequence=0){
    if(!EnableEAReports||folder=="")return;
    int h=FileOpen(folder+"\\SESSION_SUMMARY.html",FILE_WRITE|FILE_TXT|FILE_ANSI);
    if(h==INVALID_HANDLE)return;
    string html="<!doctype html><html><head><meta charset='utf-8'><title>RAYYAN Session</title></head><body>"+
-      "<h1>RAYYAN POWERFULL Test Session</h1><p>Session ID: "+powerSessionStamp(started)+
+      "<h1>RAYYAN POWERFULL Test Session</h1><p>Session ID: "+powerSessionStamp(started)+"_"+(string)sequence+
       "</p><p>Start: "+TimeToString(started,TIME_DATE|TIME_SECONDS)+
       "</p><p>Algo Trading OFF: "+(ended>0?TimeToString(ended,TIME_DATE|TIME_SECONDS):"ACTIVE")+
       "</p><p>See LOSS_ANALYSIS.html, LOSS_RECORDER.csv, ENTRY_CANDLE_LOG.csv, TREND_CONTEXT_LOG.csv, OPEN_POSITIONS.csv and LOSS_RESCUE_MONITOR_V2.csv.</p>"+
@@ -305,9 +315,19 @@ void powerSessionWriteSummary(string folder,datetime started,datetime ended){
 }
 void powerSessionStartNew(){
    powerSessionStart=TimeCurrent(); powerSessionEnd=0;
+   powerSessionSequence=(GlobalVariableCheck("PW_SESSION_SEQUENCE")?(long)GlobalVariableGet("PW_SESSION_SEQUENCE")+1:1);
+   GlobalVariableSet("PW_SESSION_SEQUENCE",(double)powerSessionSequence);
    GlobalVariableSet("PW_LAST_SESSION_START",(double)powerSessionStart);
-   powerSessionId=powerSessionStamp(powerSessionStart);
-   powerSessionFolder=powerSessionFolderFromStart(powerSessionStart);
+   powerSessionId=powerSessionStamp(powerSessionStart)+"_"+(string)powerSessionSequence;
+   powerSessionFolder=powerSessionFolderFromStart(powerSessionStart,powerSessionSequence);
+   // Guard against a stale/reset terminal Global Variable sequence reusing an old folder.
+   while(FileIsExist(powerSessionFolder+"\\RAYYAN_EXPERT_LIVE.txt") ||
+         FileIsExist(powerSessionFolder+"\\SESSION_SUMMARY.html")){
+      powerSessionSequence++;
+      GlobalVariableSet("PW_SESSION_SEQUENCE",(double)powerSessionSequence);
+      powerSessionId=powerSessionStamp(powerSessionStart)+"_"+(string)powerSessionSequence;
+      powerSessionFolder=powerSessionFolderFromStart(powerSessionStart,powerSessionSequence);
+   }
    powerLastSessionFolder=powerSessionFolder;
    if(EnableEAReports){
       FolderCreate(POWERFULL_REPORT_DIR); FolderCreate(powerSessionFolder);
@@ -333,10 +353,11 @@ void powerSessionStartNew(){
          (long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
       ulong positionId=(ulong)PositionGetInteger(POSITION_IDENTIFIER);
       GlobalVariableSet("PW_SID_"+(string)positionId,(double)powerSessionStart);
+      GlobalVariableSet("PW_SID_SEQ_"+(string)positionId,(double)powerSessionSequence);
    }
    Print("RAYYAN SESSION START id=",powerSessionId," folder=",powerSessionFolder);
    powerSessionWriteOpenPositions(powerSessionFolder);
-   powerSessionWriteSummary(powerSessionFolder,powerSessionStart,0);
+   powerSessionWriteSummary(powerSessionFolder,powerSessionStart,0,powerSessionSequence);
    powerRefreshAnalysisReports();
 }
 void powerSessionFinish(){
@@ -347,7 +368,7 @@ void powerSessionFinish(){
    powerLastSessionFolder=powerSessionFolder;
    GlobalVariableDel("PW_ACTIVE_SESSION_START");
    powerSessionWriteOpenPositions(powerSessionFolder);
-   powerSessionWriteSummary(powerSessionFolder,powerSessionStart,powerSessionEnd);
+   powerSessionWriteSummary(powerSessionFolder,powerSessionStart,powerSessionEnd,powerSessionSequence);
    powerRefreshAnalysisReports();
    Print("RAYYAN SESSION END id=",powerSessionId," time=",TimeToString(powerSessionEnd,TIME_DATE|TIME_SECONDS),
          " open POWERFULL positions are retained in OPEN_POSITIONS.csv");
@@ -424,6 +445,7 @@ void powerAppendDealRecord(ulong deal){
       if(dealSessionFolder==""){
          if(dealMagic!=POWERFULL_MAGIC||!powerSessionActive)return;
          GlobalVariableSet("PW_SID_"+(string)positionId,(double)powerSessionStart);
+      GlobalVariableSet("PW_SID_SEQ_"+(string)positionId,(double)powerSessionSequence);
          dealSessionFolder=powerSessionFolder;
       }
       // Preserve an existing position's original ON/OFF session mapping.
@@ -1374,6 +1396,7 @@ void OnDeinit(const int r){
    }
 }
 void OnTick(){
+   if(StandaloneD1Mode)powerSessionRefresh(); // Additional state poll between timer events.
    // PRIORITY: process the live MT5 quote and POWERFULL entry/position path first.
    // Dashboard, chart-object cleanup and visual-analysis work are timer-only.
    if(!StandaloneD1Mode) manageTP2RetraceProtection(); // Standalone mode manages D1 positions only.
@@ -1385,11 +1408,8 @@ void OnTimer(){
       // Trading management always runs first; presentation never gates entry/exit checks.
       managePowerfullAllMarkets(false);
       uint uiNow=GetTickCount();
-      // Session bookkeeping is not a 50 ms task.
-      if(powerLastSessionRefreshMs==0 || (uint)(uiNow-powerLastSessionRefreshMs)>=1000){
-         powerLastSessionRefreshMs=uiNow;
-         powerSessionRefresh();
-      }
+      // Poll Algo Trading state on every 50 ms timer event; do not miss quick OFF/ON transitions.
+      powerSessionRefresh();
       // Refresh the dashboard independently and before expensive visual overlays.
       powerDashboardRefresh(powerDashboardNeedsRefresh);
       // Legacy TP drawings are removed once only; no full chart-object scan on every tick.
