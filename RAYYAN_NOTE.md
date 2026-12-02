@@ -351,4 +351,8 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Session state is polled on every 50 ms timer event and on every standalone market tick; the previous one-second polling gate is removed. ON/OFF transitions write SESSION_START/SESSION_END to the matching `RAYYAN_EXPERT_LIVE.txt`.
 - Open POWERFULL positions are remapped to the new session when Algo Trading turns ON. Their Expert Live, LOSS_RESCUE monitor, LOSS_RECORDER, ENTRY_CANDLE_LOG, TREND_CONTEXT_LOG and OPEN_POSITIONS output is written under that session folder. LOSS_RESCUE logging does not fall back to a shared root CSV.
 - Workflow: `rayyan-build.yml`; compiles Gateway and standalone BACKUP only. Protected original SHA remains `eeb24edef340ba11563f5e429be1b348c5df51d0`.
-- Compile/artifact status: pending the GitHub Actions run triggered by this revision; do not treat source commit as compile proof.
+- GitHub Actions workflow run: **#316**; run ID `46830865846`; status **success**.
+- MetaEditor: Standalone BACKUP EA **0 errors, 0 warnings**; Gateway EA **0 errors, 0 warnings**.
+- Artifact: `RAYYAN-127-BACKUP-EA`; artifact ID `15580780019`; ZIP SHA256 `6519728b86a4b811613dc70eda389977d30d863663b581f4d3099fa38fa5d7d2`.
+- Workflow commit (validation regex correction): `b3108a0da12dc98bebdd17012f2be22fbbe52a64`.
+- Compile success confirms syntax/build only; session separation still requires runtime verification in MT5 demo by toggling Algo Trading OFF then ON and checking that a new `SESSION_<timestamp>_<sequence>` folder is created each time.
