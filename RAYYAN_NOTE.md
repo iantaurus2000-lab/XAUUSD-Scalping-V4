@@ -339,3 +339,16 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Scope strategi: tidak ada perubahan aturan entry POWERFULL, TREND_HOLD, LOSS_RESCUE, Profit Lock, atau manajemen posisi.
 - APK: skipped; bukan bagian build EA ini.
 - Catatan: compile sukses bukan bukti forward test/runtime trading. Verifikasi file log saat Algo ON di MT5 demo.
+
+
+## BUILD EA #190 — Per-session ON/OFF log isolation (log-only)
+- Baseline: EA #189; branch `RAYYAN`; baseline branch commit `8ee4ab0a4bebb8de1c7f3c1f520f0ba4f2f45036`.
+- Source commit: `c00cbac696aa4e5a98021c40edde156d0d2f550b`.
+- Backup file: `mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5`.
+- Backup source blob SHA: `2808dea19d14e0cb7ffe62b8fa63bd88dca0892c`.
+- Scope: reporting/session management only. POWERFULL entry, candle filters, layer rules, SL, TREND_HOLD, LOSS_RESCUE decisions, Profit Lock and position management are unchanged.
+- Every Algo Trading ON session receives a persistent sequence suffix in its session ID/folder, preventing same-second ON/OFF cycles or a reset terminal sequence from reusing an earlier session folder.
+- Session state is polled on every 50 ms timer event and on every standalone market tick; the previous one-second polling gate is removed. ON/OFF transitions write SESSION_START/SESSION_END to the matching `RAYYAN_EXPERT_LIVE.txt`.
+- Open POWERFULL positions are remapped to the new session when Algo Trading turns ON. Their Expert Live, LOSS_RESCUE monitor, LOSS_RECORDER, ENTRY_CANDLE_LOG, TREND_CONTEXT_LOG and OPEN_POSITIONS output is written under that session folder. LOSS_RESCUE logging does not fall back to a shared root CSV.
+- Workflow: `rayyan-build.yml`; compiles Gateway and standalone BACKUP only. Protected original SHA remains `eeb24edef340ba11563f5e429be1b348c5df51d0`.
+- Compile/artifact status: pending the GitHub Actions run triggered by this revision; do not treat source commit as compile proof.

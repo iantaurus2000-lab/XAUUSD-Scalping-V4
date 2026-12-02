@@ -13,7 +13,6 @@ on:
       - 'mt5/Experts/RayyanD1Standalone.mq5'
       - 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'
       - '.github/workflows/rayyan-build.yml'
-      - 'RAYYAN_NOTE.md'
       - 'app/rayyan4-debug.keystore.b64'
   workflow_dispatch:
 
@@ -210,7 +209,13 @@ jobs:
           $badPath = 'powerSessionFolder+"\\\\RAYYAN_EXPERT_LIVE.txt"'
           if (-not $backup.Contains($correctPath)) { throw 'Standalone Expert Live Log path is missing or malformed.' }
           if ($backup.Contains($badPath)) { throw 'Standalone Expert Live Log path contains a doubled separator.' }
-          Write-Host 'Standalone Expert Live Log path verified.'
+          foreach ($required in @('powerSessionSequence','PW_SID_SEQ_','powerSessionFolderFromStart(datetime started,long sequence=0)','Poll Algo Trading state on every 50 ms timer event')) {
+            if (-not $backup.Contains($required)) { throw "Per-session logging requirement missing: $required" }
+          }
+          if ($backup.Contains('(uint)(uiNow-powerLastSessionRefreshMs)>=1000')) { throw 'Old one-second session polling gate remains.' }
+          $lossLog = [regex]::Match($backup, '(?s)void powerWriteLossRescueLog\\(.*?\\n\\}')
+          if (-not $lossLog.Success -or $lossLog.Value.Contains('POWERFULL_REPORT_DIR')) { throw 'LOSS_RESCUE monitor must never fall back to the shared root folder.' }
+          Write-Host 'Standalone Expert Live Log and per-ON/OFF session isolation verified.'
       - name: Compile both EAs
         shell: pwsh
         run: |
@@ -253,7 +258,7 @@ jobs:
           $note = Get-Content 'RAYYAN_NOTE.md' -Raw
           $header = @"
           ## Package build metadata
-          - EA build number: #189
+          - EA build number: #190
           - GitHub Actions run number: #$env:GITHUB_RUN_NUMBER (bukan nomor build EA)
           - Workflow run ID: $env:GITHUB_RUN_ID
           - Branch: $env:GITHUB_REF_NAME
