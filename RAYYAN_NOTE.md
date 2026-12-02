@@ -392,7 +392,7 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Each later layer must improve on the most recently filled same-side position: executable BUY Ask must be at least half a tradable tick below the latest BUY open; executable SELL Bid must be at least half a tradable tick above the latest SELL open. This ensures progressive better pricing and prevents same-price or worse-price layers.
 - For layer 2+, the 1,000-point distance from the new candle's Open is no longer required; price improvement against the previous same-side fill is the continuation threshold. The original 1,000-point rule remains unchanged for layer 1.
 - Preserved: five-layer cap, no mixed-direction basket, market orders, duplicate-price guard, H4/H1 structure filter, M15 candle-colour filter, and M5 position-management path. No M5 source file, FIB STRUCTURE EA, or protected original #127 was modified.
-- Source-only status: awaiting user review and explicit build authorization. Compilation and runtime behavior are not verified.
+- This M15 entry revision was carried forward into EA #194. The combined EA #194 build compiles the current RayyanM15_entry source; see the EA #194 compile metadata below.
 
 
 ## SOURCE REVISION EA #194 — MT5 dashboard aligned to M15
