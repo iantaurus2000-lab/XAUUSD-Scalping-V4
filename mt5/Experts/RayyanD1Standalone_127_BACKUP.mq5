@@ -225,7 +225,7 @@ bool powerSessionActive=false;
 string powerExpertLogPath="";
 void powerExpertLog(string eventName,string details){
    if(!EnableEAReports||!powerSessionActive||powerSessionFolder=="")return;
-   string path=powerSessionFolder+"\\\\RAYYAN_EXPERT_LIVE.txt";
+   string path=powerSessionFolder+"\\RAYYAN_EXPERT_LIVE.txt";
    int h=FileOpen(path,FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE);
    if(h==INVALID_HANDLE&&!FileIsExist(path))
       h=FileOpen(path,FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE);
@@ -315,7 +315,7 @@ void powerSessionStartNew(){
    }
    powerSessionActive=true; GlobalVariableSet("PW_ACTIVE_SESSION_START",(double)powerSessionStart);
    if(EnableEAReports){
-      string livePath=powerSessionFolder+"\\\\RAYYAN_EXPERT_LIVE.txt";
+      string livePath=powerSessionFolder+"\\RAYYAN_EXPERT_LIVE.txt";
       int live=FileOpen(livePath,FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE);
       if(live!=INVALID_HANDLE){
          FileWriteString(live,"RAYYAN EXPERT LIVE LOG | SESSION "+powerSessionId+" | Algo Trading ON | "+TimeToString(powerSessionStart,TIME_DATE|TIME_SECONDS)+"\r\n");
