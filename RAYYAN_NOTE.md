@@ -377,5 +377,8 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Market orders remain in use. Exact fill at the historical wick price cannot be guaranteed because BUY executes at Ask and broker spread/slippage apply.
 - Preserved: H4/H1 swing consensus, M15 candle-color direction, 1,000-point qualification, five-layer cap, multiple new extremes in one M15 candle, and unchanged M5 position-management path (TREND_HOLD/LOSS_RESCUE).
 - EA #191 remains the prior compiled baseline until this revision compiles successfully. Original #127 SHA remains `eeb24edef340ba11563f5e429be1b348c5df51d0`; M5 BACKUP #190 SHA remains `2808dea19d14e0cb7ffe62b8fa63bd88dca0892c`.
-- Compilation and artifact status: pending EA #192 workflow run. Do not treat this source commit as a compiled or runtime-verified EA.
-- Runtime/forward testing in MT5 demo remains pending after compilation.
+- Compilation and artifact status: SUCCESS. Gateway EA, M5 baseline #190 and RayyanM15_entry #192 all compiled with 0 errors and 0 warnings in GitHub Actions workflow run #320 (run ID 46882884383).
+- Source commit: `16281d95aa9d8c39ca62c45791cd854619e62a24`; M15 source blob SHA: `978c0331df01804930b97301c700dccf37316539`.
+- GitHub Actions workflow: https://github.com/iantaurus2000-lab/XAUUSD-Scalping-V4/actions/runs/46882884383
+- Artifact: `RAYYAN-M5-M15-ENTRY-EA`; artifact ID `15603653456`; ZIP SHA256 `539db4341a770c7b19a0a822356e9189864e9409ace8a49b36fec61f5992c452`; size 1,104,234 bytes.
+- Runtime/forward testing in MT5 demo remains pending.
