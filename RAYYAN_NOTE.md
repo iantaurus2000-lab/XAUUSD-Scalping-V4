@@ -443,7 +443,7 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Removed Harmonic Pattern detection/drawing, Fibonacci object/zone drawing, inputs, refresh timers, and update calls from this EA. On initialization, the EA also deletes leftover chart objects created by its older Harmonic/Fibonacci overlays. No new Harmonic/Fibonacci drawings are created.
 - TP1 35% retracement, per-layer +$3 activation via OrderCalcProfit, H4/H1/M15 alignment, M15 entry rules, five-layer cap, and LOSS_RESCUE before activation are preserved.
 - Protected original #127, M5 BACKUP #190 and FIB STRUCTURE EA remain untouched.
-- Compile and package verification: pending.
+- Compile and package verification: SUCCESS. Gateway, M5 BACKUP #190 and RayyanM15_entry EA #197 each compiled with 0 errors and 0 warnings.
 
 ### Required build report format for every future EA build
 MetaEditor confirms these three files compiled:
@@ -458,3 +458,22 @@ EA package uploaded: [Download EA package](ARTIFACT_URL)
 Source: [RayyanM15_entry.mq5](SOURCE_URL)
 Source commit: `SOURCE_COMMIT`
 SHA256 package: `PACKAGE_SHA256`
+
+
+## EA BUILD REPORT #197 — SUCCESS
+
+MetaEditor confirms these three files compiled:
+
+| File | Result |
+|---|---|
+| Gateway EA | 0 errors, 0 warnings |
+| M5 BACKUP #190 | 0 errors, 0 warnings |
+| RayyanM15_entry #197 | 0 errors, 0 warnings |
+
+EA package uploaded: [Download EA package](https://github.com/iantaurus2000-lab/XAUUSD-Scalping-V4/actions/runs/46913690576/artifacts/15623717298)
+Source: [RayyanM15_entry.mq5](https://github.com/iantaurus2000-lab/XAUUSD-Scalping-V4/blob/fe6c35608a4f718a277fd2602453228e2be86d8a/mt5/Experts/RayyanM15_entry.mq5)
+Source commit: `fe6c35608a4f718a277fd2602453228e2be86d8a`
+SHA256 package: `af73437f99850deb1e48102abeb54635e5bbf4edb4d2eb85253e77491cb3115f`
+
+GitHub uploaded-artifact ZIP digest: `2bbe365e8bc90668ed2042e90e359e90014cdc11afe0c202bb09711ecd51d194`
+Runtime/forward testing in MT5 demo remains pending. Android APK build skipped (EA-only build).
