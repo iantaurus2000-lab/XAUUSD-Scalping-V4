@@ -222,6 +222,21 @@ bool powerHasPendingOnBar(string symbol,datetime barTime);
 string powerSessionId="",powerSessionFolder="",powerLastSessionFolder="";
 datetime powerSessionStart=0,powerSessionEnd=0;
 bool powerSessionActive=false;
+string powerExpertLogPath="";
+void powerExpertLog(string eventName,string details){
+   if(!EnableEAReports||!powerSessionActive||powerSessionFolder=="")return;
+   string path=powerSessionFolder+"\\\\RAYYAN_EXPERT_LIVE.txt";
+   int h=FileOpen(path,FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE);
+   if(h==INVALID_HANDLE&&!FileIsExist(path))
+      h=FileOpen(path,FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE);
+   if(h==INVALID_HANDLE){
+      Print("RAYYAN EXPERT LOG WRITE FAILED path=",path," error=",GetLastError());
+      return;
+   }
+   FileSeek(h,0,SEEK_END);
+   FileWriteString(h,TimeToString(TimeCurrent(),TIME_DATE|TIME_SECONDS)+" | "+eventName+" | "+details+"\r\n");
+   FileClose(h);
+}
 string powerSessionStamp(datetime value){
    string stamp=TimeToString(value,TIME_DATE|TIME_MINUTES|TIME_SECONDS);
    StringReplace(stamp,".",""); StringReplace(stamp,":",""); StringReplace(stamp," ","_");
@@ -299,6 +314,17 @@ void powerSessionStartNew(){
       FolderCreate(powerSessionFolder+"\\SCREENSHOTS");
    }
    powerSessionActive=true; GlobalVariableSet("PW_ACTIVE_SESSION_START",(double)powerSessionStart);
+   if(EnableEAReports){
+      string livePath=powerSessionFolder+"\\\\RAYYAN_EXPERT_LIVE.txt";
+      int live=FileOpen(livePath,FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE);
+      if(live!=INVALID_HANDLE){
+         FileWriteString(live,"RAYYAN EXPERT LIVE LOG | SESSION "+powerSessionId+" | Algo Trading ON | "+TimeToString(powerSessionStart,TIME_DATE|TIME_SECONDS)+"\r\n");
+         FileWriteString(live,"Format: server_time | event | details\r\n");
+         FileClose(live);
+         powerExpertLogPath=livePath;
+      }else Print("RAYYAN EXPERT LOG CREATE FAILED path=",livePath," error=",GetLastError());
+   }
+   powerExpertLog("SESSION_START","Algo Trading ON; new-session log created; old logs are not imported.");
    // Start a clean reporting window: attach positions already open at ALGO ON
    // to this session so only monitoring/closing activity from this session is reported.
    for(int p=PositionsTotal()-1;p>=0;p--){
@@ -315,6 +341,7 @@ void powerSessionStartNew(){
 }
 void powerSessionFinish(){
    if(!powerSessionActive)return;
+   powerExpertLog("SESSION_END","Algo Trading OFF; session log closed.");
    powerSessionEnd=TimeCurrent(); powerSessionActive=false;
    GlobalVariableSet("PW_LAST_SESSION_START",(double)powerSessionStart);
    powerLastSessionFolder=powerSessionFolder;
@@ -369,6 +396,13 @@ void powerWriteLossRescueLog(ulong ticket,string symbol,bool isBuy,double net,do
       DoubleToString(peakNet-net,2),DoubleToString(pullbackTicks,1),(string)adverseTicks,
       (mode==POWERFULL_MODE_LOSS_RESCUE?"LOSS_RESCUE":"TREND_HOLD"),eventName);
    FileClose(h);
+   powerExpertLog("LOSS_RESCUE_MONITOR","ticket="+(string)ticket+" symbol="+symbol+
+      " side="+(isBuy?"BUY":"SELL")+" event="+eventName+
+      " net="+DoubleToString(net,2)+" peak_net="+DoubleToString(peakNet,2)+
+      " giveback="+DoubleToString(peakNet-net,2)+
+      " price="+DoubleToString(executable,digits)+
+      " pullback_ticks="+DoubleToString(pullbackTicks,1)+
+      " adverse_ticks="+(string)adverseTicks);
 }
 
 string powerReportSide(ENUM_DEAL_TYPE type){
@@ -857,6 +891,16 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
    for(int dashboardIndex=0;dashboardIndex<ArraySize(powerSymbols);dashboardIndex++)
       if(powerSymbols[dashboardIndex]==trans.symbol)powerDashboardStatsCalcMs[dashboardIndex]=0;
    powerSessionRefresh();
+   long dealEntry=(long)HistoryDealGetInteger(trans.deal,DEAL_ENTRY);
+   long dealType=(long)HistoryDealGetInteger(trans.deal,DEAL_TYPE);
+   powerExpertLog("TRADE_DEAL","deal="+(string)trans.deal+" position_id="+(string)positionId+
+      " symbol="+trans.symbol+" entry_type="+EnumToString((ENUM_DEAL_ENTRY)dealEntry)+
+      " deal_type="+EnumToString((ENUM_DEAL_TYPE)dealType)+
+      " price="+DoubleToString(HistoryDealGetDouble(trans.deal,DEAL_PRICE),(int)SymbolInfoInteger(trans.symbol,SYMBOL_DIGITS))+
+      " volume="+DoubleToString(HistoryDealGetDouble(trans.deal,DEAL_VOLUME),2)+
+      " profit="+DoubleToString(HistoryDealGetDouble(trans.deal,DEAL_PROFIT),2)+
+      " reason="+EnumToString((ENUM_DEAL_REASON)HistoryDealGetInteger(trans.deal,DEAL_REASON))+
+      " comment="+HistoryDealGetString(trans.deal,DEAL_COMMENT));
    powerAppendDealRecord(trans.deal);
    if(dealMagic==POWERFULL_MAGIC)
       powerCaptureEntryCandle(trans.deal); // Entry diagnostics only; never gates or delays an order.
@@ -3699,6 +3743,16 @@ double powerProjectedNet(ulong ticket){
 bool powerClosePosition(ulong ticket,string reason){
    if(ticket==0||!PositionSelectByTicket(ticket))return false;
    string symbol=PositionGetString(POSITION_SYMBOL);
+   ENUM_POSITION_TYPE closeSide=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+   double closeVolume=PositionGetDouble(POSITION_VOLUME);
+   double closeEntry=PositionGetDouble(POSITION_PRICE_OPEN);
+   double closeSL=PositionGetDouble(POSITION_SL);
+   double closeNet=powerProjectedNet(ticket);
+   powerExpertLog("CLOSE_REQUEST","ticket="+(string)ticket+" symbol="+symbol+
+      " side="+(closeSide==POSITION_TYPE_BUY?"BUY":"SELL")+" reason="+reason+
+      " volume="+DoubleToString(closeVolume,2)+" entry="+DoubleToString(closeEntry,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
+      " SL="+DoubleToString(closeSL,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
+      " projected_net="+DoubleToString(closeNet,2));
    powerTrade.SetExpertMagicNumber(POWERFULL_MAGIC);powerTrade.SetTypeFillingBySymbol(symbol);
    ResetLastError();bool ok=powerTrade.PositionClose(ticket);uint rc=powerTrade.ResultRetcode();
    if(ok&&(rc==TRADE_RETCODE_DONE||rc==TRADE_RETCODE_DONE_PARTIAL)){
@@ -3719,6 +3773,8 @@ bool powerClosePosition(ulong ticket,string reason){
          " remaining_volume=",DoubleToString(remainingVolume,8)," action=keep_peak_and_rescue_state");
       return true;
    }
+   powerExpertLog("CLOSE_FAILED","ticket="+(string)ticket+" symbol="+symbol+" reason="+reason+
+      " retcode="+(string)rc+" description="+powerTrade.ResultRetcodeDescription()+" error="+(string)GetLastError());
    Print("POWERFULL CLOSE FAILED symbol=",symbol," ticket=",ticket," reason=",reason,
       " retcode=",rc," desc=",powerTrade.ResultRetcodeDescription()," err=",GetLastError());
    return false;
