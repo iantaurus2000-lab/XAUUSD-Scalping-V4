@@ -289,6 +289,7 @@ jobs:
           if (-not $packageFiles) { throw 'No compiled EA package files found.' }
           Compress-Archive -Path $packageFiles.FullName -DestinationPath $packagePath -Force
           $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "SHA256 package: $packageHash"
           $report = @"
           ## EA BUILD REPORT #$eaBuild
 
@@ -302,8 +303,8 @@ jobs:
 
           EA package uploaded: [Download EA package]($artifactUrl)
           Source: [RayyanM15_entry.mq5]($sourceUrl)
-          Source commit: `$sourceCommit`
-          SHA256 package: `$packageHash`
+          Source commit: ``$sourceCommit``
+          SHA256 package: ``$packageHash``
 
           Runtime/forward testing in MT5 demo remains pending. Android APK build is skipped for this EA-only workflow.
 
