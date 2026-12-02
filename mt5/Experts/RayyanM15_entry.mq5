@@ -4189,8 +4189,8 @@ void powerUpdateTrailingTPChart(){
          }
          ObjectSetDouble(0,lineNames[q],OBJPROP_PRICE,levels[q]);
          ObjectSetInteger(0,lineNames[q],OBJPROP_COLOR,lineColors[q]);
-         ObjectSetInteger(0,lineNames[q],OBJPROP_STYLE,(q==0?STYLE_DASH:STYLE_DASHDOT));
-         ObjectSetInteger(0,lineNames[q],OBJPROP_WIDTH,(q==0?2:1));
+         ObjectSetInteger(0,lineNames[q],OBJPROP_STYLE,(q==0?STYLE_SOLID:STYLE_DASH));
+         ObjectSetInteger(0,lineNames[q],OBJPROP_WIDTH,3);
          ObjectSetInteger(0,lineNames[q],OBJPROP_BACK,false);
          ObjectSetInteger(0,lineNames[q],OBJPROP_SELECTABLE,false);
          ObjectSetInteger(0,lineNames[q],OBJPROP_SELECTED,false);
@@ -4200,8 +4200,8 @@ void powerUpdateTrailingTPChart(){
          if(ObjectFind(0,labelNames[q])<0){
             if(ObjectCreate(0,labelNames[q],OBJ_TEXT,0,labelTime,levels[q])){
                ObjectSetInteger(0,labelNames[q],OBJPROP_ANCHOR,ANCHOR_LEFT);
-               ObjectSetInteger(0,labelNames[q],OBJPROP_FONTSIZE,8);
-               ObjectSetString(0,labelNames[q],OBJPROP_FONT,"Arial");
+               ObjectSetInteger(0,labelNames[q],OBJPROP_FONTSIZE,10);
+               ObjectSetString(0,labelNames[q],OBJPROP_FONT,"Arial Bold");
                ObjectSetInteger(0,labelNames[q],OBJPROP_BACK,false);
                ObjectSetInteger(0,labelNames[q],OBJPROP_SELECTABLE,false);
                ObjectSetInteger(0,labelNames[q],OBJPROP_HIDDEN,false);
