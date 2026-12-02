@@ -1173,16 +1173,12 @@ void powerDashboardRefresh(bool force=false){
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SYMBOL",symbol,19,47,C'175,195,220',8);
    MqlTick dashTick={0}; string quoteText="PRICE WAITING";
    int quoteDigits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
-   int m5Direction=powerLiveCandleDirection(symbol,PERIOD_M5);
-   color quoteColor=(m5Direction>0?bull:(m5Direction<0?bear:neutral));
+   int m15Direction=powerLiveCandleDirection(symbol,PERIOD_M15);
+   color quoteColor=(m15Direction>0?bull:(m15Direction<0?bear:neutral));
    bool haveDashTick=SymbolInfoTick(symbol,dashTick)&&dashTick.bid>0.0&&dashTick.ask>=dashTick.bid;
-   MqlRates liveM5[];
-   ArraySetAsSeries(liveM5,true);
-   if(CopyRates(symbol,PERIOD_M5,0,1,liveM5)==1)
-      quoteText=DoubleToString(liveM5[0].close,quoteDigits);
-   else if(haveDashTick)
-      quoteText=DoubleToString(dashTick.bid,quoteDigits);
-   // Live price is the forming M5 candle close (current Bid), colored by M5 direction.
+   // Always display the newest executable-side market quote (Bid), not a cached candle close.
+   // Its color follows the live direction of the current M15 candle.
+   if(haveDashTick)quoteText=DoubleToString(dashTick.bid,quoteDigits);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"QUOTE",quoteText,202,59,quoteColor,15);
    // Actual live spread is display-only: current Ask minus current Bid in broker points.
    double spreadPoints=0.0;
@@ -1216,11 +1212,9 @@ void powerDashboardRefresh(bool force=false){
    int h4Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H4);
    int h1Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H1);
    int m15Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_M15);
-   int m5Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_M5);
    string structureSummary="SWING H4 "+(h4Swing>0?"BULL":(h4Swing<0?"BEAR":"MIXED"))+
       " | H1 "+(h1Swing>0?"BULL":(h1Swing<0?"BEAR":"MIXED"))+
-      " | M15 "+(m15Swing>0?"BULL":(m15Swing<0?"BEAR":"MIXED"))+
-      " | M5 "+(m5Swing>0?"BULL":(m5Swing<0?"BEAR":"MIXED"));
+      " | M15 "+(m15Swing>0?"BULL":(m15Swing<0?"BEAR":"MIXED"));
    color structureColor=(h4Swing!=0&&h4Swing==h1Swing?(h4Swing>0?bull:bear):neutral);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURE",structureSummary,19,180,structureColor,7);
 
@@ -1739,10 +1733,10 @@ void processTradeQueue(){
 
 
 
-// Native MT5 candle countdown displayed in the captured chart and updated each timer pass.
+// Native M15 candle countdown displayed in the captured chart and updated each timer pass.
 void updateChartCountdown(){
-   datetime bar=iTime(_Symbol,PERIOD_M5,0);
-   int periodSeconds=PeriodSeconds(PERIOD_M5);
+   datetime bar=iTime(_Symbol,PERIOD_M15,0);
+   int periodSeconds=PeriodSeconds(PERIOD_M15);
    if(bar<=0 || periodSeconds<=0) return;
    // TimeTradeServer is terminal-estimated between ticks; the display timer does not gate entries.
    datetime serverNow=TimeTradeServer();
