@@ -1058,6 +1058,61 @@ void powerFibDeleteObjects(){
       if(StringFind(n,RAYYAN_FIB_PREFIX)==0)ObjectDelete(0,n);
    }
 }
+void powerFibInfoLabel(string name,string value,int x,int y,color textColor,int fontSize=9){
+   if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_LABEL,0,0,0);
+   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
+   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
+   ObjectSetString(0,name,OBJPROP_TEXT,value);
+   ObjectSetString(0,name,OBJPROP_FONT,"Arial Bold");
+   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,fontSize);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,textColor);
+   ObjectSetInteger(0,name,OBJPROP_BACK,false);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,20);
+}
+void powerFibInfoPanel(string symbol,bool ready,double swingLow,double swingHigh,
+                       double nearestPrice,double nearestDistance,int nearestLevel){
+   string bg=RAYYAN_FIB_PREFIX+"INFO_BG";
+   if(ObjectFind(0,bg)<0)ObjectCreate(0,bg,OBJ_RECTANGLE_LABEL,0,0,0);
+   ObjectSetInteger(0,bg,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
+   ObjectSetInteger(0,bg,OBJPROP_XDISTANCE,8);
+   ObjectSetInteger(0,bg,OBJPROP_YDISTANCE,28);
+   ObjectSetInteger(0,bg,OBJPROP_XSIZE,238);
+   ObjectSetInteger(0,bg,OBJPROP_YSIZE,224);
+   ObjectSetInteger(0,bg,OBJPROP_BGCOLOR,C'12,20,32');
+   ObjectSetInteger(0,bg,OBJPROP_COLOR,C'85,110,140');
+   ObjectSetInteger(0,bg,OBJPROP_BORDER_TYPE,BORDER_FLAT);
+   ObjectSetInteger(0,bg,OBJPROP_BACK,false);
+   ObjectSetInteger(0,bg,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,bg,OBJPROP_HIDDEN,true);
+   ObjectSetInteger(0,bg,OBJPROP_ZORDER,19);
+   int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+   powerFibInfoLabel(RAYYAN_FIB_PREFIX+"INFO_TITLE","RAYYAN  |  FIBONACCI M15",18,36,clrWhite,10);
+   powerFibInfoLabel(RAYYAN_FIB_PREFIX+"INFO_STATUS",
+      (ready?"STATUS: SWING M15 CONFIRMED":"STATUS: WAITING M15 SWING"),18,58,
+      (ready?C'45,220,130':C'255,190,65'),8);
+   if(!ready){
+      powerFibInfoLabel(RAYYAN_FIB_PREFIX+"INFO_RANGE","LEVELS NOT DRAWN - DATA NOT READY",18,82,C'220,225,235',8);
+      return;
+   }
+   powerFibInfoLabel(RAYYAN_FIB_PREFIX+"INFO_HIGH","SWING HIGH  "+DoubleToString(swingHigh,digits),18,80,C'0,220,235',8);
+   powerFibInfoLabel(RAYYAN_FIB_PREFIX+"INFO_LOW","SWING LOW   "+DoubleToString(swingLow,digits),18,98,C'45,205,105',8);
+   powerFibInfoLabel(RAYYAN_FIB_PREFIX+"INFO_NEAR",
+      "NEAREST F"+IntegerToString(nearestLevel)+"  "+DoubleToString(nearestPrice,digits),18,116,C'255,220,105',8);
+   powerFibInfoLabel(RAYYAN_FIB_PREFIX+"INFO_DIST",
+      "PRICE DISTANCE  "+DoubleToString(nearestDistance,digits),18,134,C'220,225,235',8);
+   double ratios[8]={1.000000,0.716923,0.667848,0.579300,0.490509,0.364686,0.204091,0.000000};
+   color colors[8]={C'0,220,235',C'45,125,255',C'205,70,230',C'255,215,0',C'235,235,235',C'255,145,35',C'245,70,70',C'45,205,105'};
+   string names[8]={"F1  100.0000%","F2   71.6923%","F3   66.7848%","F4   57.9300%",
+                    "F5   49.0509%","F6   36.4686%","F7   20.4091%","F8    0.0000%"};
+   for(int i=0;i<8;i++){
+      double level=swingLow+ratios[i]*(swingHigh-swingLow);
+      powerFibInfoLabel(RAYYAN_FIB_PREFIX+"INFO_F"+IntegerToString(i+1),
+         names[i]+"   "+DoubleToString(level,digits),18,158+i*11,colors[i],8);
+   }
+}
 void powerFibChartRefresh(bool force=false){
    if(!StandaloneD1Mode)return;
    uint now=GetTickCount();
@@ -1066,46 +1121,50 @@ void powerFibChartRefresh(bool force=false){
    string symbol=(StringLen(StandaloneSymbol)>0?StandaloneSymbol:_Symbol);
    double support=0.0,resistance=0.0,lastClose=0.0;
    if(!powerLatestSwingLevels(symbol,PERIOD_M15,support,resistance,lastClose)){
-      powerFibDeleteObjects(); return;
+      powerFibDeleteObjects();
+      powerFibInfoPanel(symbol,false,0.0,0.0,0.0,0.0,0);
+      ChartRedraw(0);
+      return;
    }
    double low=MathMin(support,resistance),high=MathMax(support,resistance),span=high-low;
-   if(span<=0.0)return;
+   if(span<=0.0){
+      powerFibDeleteObjects();
+      powerFibInfoPanel(symbol,false,0.0,0.0,0.0,0.0,0);
+      return;
+   }
    double ratios[8]={1.000000,0.716923,0.667848,0.579300,0.490509,0.364686,0.204091,0.000000};
    color colors[8]={C'0,220,235',C'45,125,255',C'205,70,230',C'255,215,0',C'235,235,235',C'255,145,35',C'245,70,70',C'45,205,105'};
-   string labels[8]={"F1 100.0000%","F2 71.6923%","F3 66.7848%","F4 57.9300%","F5 49.0509%","F6 36.4686%","F7 20.4091%","F8 0.0000%"};
    int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
-   datetime labelTime=iTime(symbol,(ENUM_TIMEFRAMES)_Period,0);
-   if(labelTime<=0)labelTime=TimeCurrent();
-   labelTime+=(datetime)(PeriodSeconds((ENUM_TIMEFRAMES)_Period)*3);
+   MqlTick tick={0};
+   double livePrice=(SymbolInfoTick(symbol,tick)&&tick.bid>0.0?tick.bid:lastClose);
+   int nearestLevel=0;double nearestPrice=0.0,nearestDistance=DBL_MAX;
    for(int i=0;i<8;i++){
       double price=low+ratios[i]*span;
+      double distance=MathAbs(livePrice-price);
+      if(distance<nearestDistance){nearestDistance=distance;nearestPrice=price;nearestLevel=i+1;}
       string line=RAYYAN_FIB_PREFIX+"L"+IntegerToString(i+1);
       if(ObjectFind(0,line)<0)ObjectCreate(0,line,OBJ_HLINE,0,0,price);
       ObjectSetDouble(0,line,OBJPROP_PRICE,price);
       ObjectSetInteger(0,line,OBJPROP_COLOR,colors[i]);
-      ObjectSetInteger(0,line,OBJPROP_STYLE,STYLE_DASH);
-      ObjectSetInteger(0,line,OBJPROP_WIDTH,1);
-      ObjectSetInteger(0,line,OBJPROP_BACK,true);
+      ObjectSetInteger(0,line,OBJPROP_STYLE,(i==0||i==7?STYLE_SOLID:STYLE_DASH));
+      ObjectSetInteger(0,line,OBJPROP_WIDTH,(i==0||i==7?2:1));
+      ObjectSetInteger(0,line,OBJPROP_BACK,false);
       ObjectSetInteger(0,line,OBJPROP_SELECTABLE,false);
-      string tag=line+"_TEXT";
-      if(ObjectFind(0,tag)<0)ObjectCreate(0,tag,OBJ_TEXT,0,labelTime,price);
-      ObjectMove(0,tag,0,labelTime,price);
-      ObjectSetString(0,tag,OBJPROP_TEXT,labels[i]+"  "+DoubleToString(price,digits));
-      ObjectSetString(0,tag,OBJPROP_FONT,"Arial Bold");
-      ObjectSetInteger(0,tag,OBJPROP_FONTSIZE,8);
-      ObjectSetInteger(0,tag,OBJPROP_COLOR,colors[i]);
-      ObjectSetInteger(0,tag,OBJPROP_BACK,false);
-      ObjectSetInteger(0,tag,OBJPROP_SELECTABLE,false);
+      ObjectSetInteger(0,line,OBJPROP_HIDDEN,true);
+      ObjectSetInteger(0,line,OBJPROP_ZORDER,10);
    }
    string hi=RAYYAN_FIB_PREFIX+"SWING_HIGH",lo=RAYYAN_FIB_PREFIX+"SWING_LOW";
    if(ObjectFind(0,hi)<0)ObjectCreate(0,hi,OBJ_HLINE,0,0,high);
    if(ObjectFind(0,lo)<0)ObjectCreate(0,lo,OBJ_HLINE,0,0,low);
-   ObjectSetDouble(0,hi,OBJPROP_PRICE,high); ObjectSetDouble(0,lo,OBJPROP_PRICE,low);
-   ObjectSetInteger(0,hi,OBJPROP_COLOR,C'0,220,235'); ObjectSetInteger(0,lo,OBJPROP_COLOR,C'45,205,105');
-   ObjectSetInteger(0,hi,OBJPROP_STYLE,STYLE_SOLID); ObjectSetInteger(0,lo,OBJPROP_STYLE,STYLE_SOLID);
-   ObjectSetInteger(0,hi,OBJPROP_WIDTH,2); ObjectSetInteger(0,lo,OBJPROP_WIDTH,2);
-   ObjectSetInteger(0,hi,OBJPROP_BACK,true); ObjectSetInteger(0,lo,OBJPROP_BACK,true);
-   ObjectSetInteger(0,hi,OBJPROP_SELECTABLE,false); ObjectSetInteger(0,lo,OBJPROP_SELECTABLE,false);
+   ObjectSetDouble(0,hi,OBJPROP_PRICE,high);ObjectSetDouble(0,lo,OBJPROP_PRICE,low);
+   ObjectSetInteger(0,hi,OBJPROP_COLOR,C'0,220,235');ObjectSetInteger(0,lo,OBJPROP_COLOR,C'45,205,105');
+   ObjectSetInteger(0,hi,OBJPROP_STYLE,STYLE_SOLID);ObjectSetInteger(0,lo,OBJPROP_STYLE,STYLE_SOLID);
+   ObjectSetInteger(0,hi,OBJPROP_WIDTH,2);ObjectSetInteger(0,lo,OBJPROP_WIDTH,2);
+   ObjectSetInteger(0,hi,OBJPROP_BACK,false);ObjectSetInteger(0,lo,OBJPROP_BACK,false);
+   ObjectSetInteger(0,hi,OBJPROP_SELECTABLE,false);ObjectSetInteger(0,lo,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,hi,OBJPROP_HIDDEN,true);ObjectSetInteger(0,lo,OBJPROP_HIDDEN,true);
+   powerFibInfoPanel(symbol,true,low,high,nearestPrice,nearestDistance,nearestLevel);
+   ChartRedraw(0);
 }
 void powerEntryMarkersRefresh(){
    if(!StandaloneD1Mode)return;
