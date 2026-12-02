@@ -189,6 +189,7 @@ bool powerCancelDistantPendings(int index,const MqlTick &tick);
 bool powerHasPendingSide(string symbol,bool buySide);
 bool powerPlacePendingSide(int index,bool buySide,datetime barTime,const MqlTick &tick,double target);
 int powerConfirmedSwingStructure(string symbol,ENUM_TIMEFRAMES timeframe);
+int powerCachedConsensusStructure(int index,string symbol);
 int powerLiveCandleDirection(string symbol,ENUM_TIMEFRAMES timeframe);
 void powerRecordTrendContext(ulong deal);
 void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double candleOpen,
@@ -3651,7 +3652,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
             " extreme=",DoubleToString(side>0?candleLow:candleHigh,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " execution=",DoubleToString(px,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " M15=",entryM15Direction>0?"GREEN":"RED",
-            " H1=",entryDirection>0?"BULLISH":"BEARISH",
+            " H4_structure=",entryH4Structure," H1_structure=",entryH1Structure,
             " SL_PIPS=",DoubleToString(PowerfullStopLossPips,2),
             " SL_price=",DoubleToString(sl,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " TV_rate=",DoubleToString(liveTickRate,2),
@@ -3663,7 +3664,8 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
          string(side>0?"BUY immediately at a new M15 Low below Open":"SELL immediately at a new M15 High above Open")+
          " | layer="+IntegerToString(total+1)+"/"+IntegerToString(cap)+
          " | M15 colour="+(entryM15Direction>0?"GREEN":"RED")+
-         " | H1 filter="+(entryDirection>0?"BULLISH":"BEARISH")+
+         " | H4 structure="+IntegerToString(entryH4Structure)+
+         " | H1 structure="+IntegerToString(entryH1Structure)+
          " | adaptive wick weakening="+IntegerToString(adaptiveWeakeningTicks)+" ticks; same-candle layers allowed",barTime);
    }else{
       Print("D1 OPEN-EXTREME ENTRY FAILED ",symbol,
