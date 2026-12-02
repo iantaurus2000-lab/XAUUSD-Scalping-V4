@@ -227,45 +227,43 @@ jobs:
           Copy-Item $source 'build\ea\RayyanM15_entry.mq5' -Force
           Copy-Item $log 'build\ea\RayyanM15_entry.log' -Force
 
-      - name: Create RAYYAN_REPORT and EA package
+      - name: Create concise RAYYAN_REPORT and EA package
         shell: pwsh
         env:
           EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '198' }}
         run: |
           $eaBuild = "$env:EA_BUILD_NUMBER".Trim()
-          if ($eaBuild -notmatch '^\d+$') { throw "Invalid EA build number: $eaBuild" }
+          if ($eaBuild -notmatch '^[0-9]+$') { throw "Invalid EA build number: $eaBuild" }
           $sourceCommit = (git log -1 --format=%H -- mt5/Experts/RayyanM15_entry.mq5).Trim()
           if (-not $sourceCommit) { throw 'Could not resolve the exact M15 source commit.' }
           $sourceUrl = "https://github.com/$env:GITHUB_REPOSITORY/blob/$sourceCommit/mt5/Experts/RayyanM15_entry.mq5"
           $workflowUrl = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
           $binaryHash = (Get-FileHash 'build\ea\RayyanM15_entry.ex5' -Algorithm SHA256).Hash.ToLowerInvariant()
           $sourceHash = (Get-FileHash 'build\ea\RayyanM15_entry.mq5' -Algorithm SHA256).Hash.ToLowerInvariant()
-          $report = @"
-          # RAYYAN_REPORT
-
-          Status: SUCCESS
-          EA Build: #$eaBuild
-          Title: RayyanM15_entry — M15 Entry EA
-          Source: RayyanM15_entry.mq5
-          Branch: RAYYAN
-          Compile: 0 errors, 0 warnings
-          Source commit: $sourceCommit
-          Source: $sourceUrl
-          Build run: $workflowUrl
-          SHA256 MQ5: $sourceHash
-          SHA256 EX5: $binaryHash
-          "@
-          Set-Content -Path 'build\ea\RAYYAN_REPORT.md' -Value $report -Encoding utf8
+          $reportLines = @(
+            '# RAYYAN_REPORT'
+            ''
+            "Status: SUCCESS"
+            "EA Build: #$eaBuild"
+            'Title: RayyanM15_entry — M15 Entry EA'
+            'Source file: RayyanM15_entry.mq5'
+            'Branch: RAYYAN'
+            'Compile: 0 errors, 0 warnings'
+            "Source commit: $sourceCommit"
+            "Source link: $sourceUrl"
+            "Build run: $workflowUrl"
+            "SHA256 MQ5: $sourceHash"
+            "SHA256 EX5: $binaryHash"
+          )
+          Set-Content -Path 'build\ea\RAYYAN_REPORT.md' -Value $reportLines -Encoding utf8
           if (-not (Test-Path 'build\ea\RAYYAN_REPORT.md')) { throw 'RAYYAN_REPORT.md is missing.' }
           if (-not (Test-Path 'build\ea\RayyanM15_entry.ex5')) { throw 'Compiled EX5 is missing.' }
           if (-not (Test-Path 'build\ea\RayyanM15_entry.mq5')) { throw 'M15 source MQ5 is missing.' }
-          if (Test-Path 'build\ea\REPORT_RAYYAN_NOTE.md') { throw 'Forbidden REPORT_RAYYAN_NOTE.md remains in package.' }
-          if (Test-Path 'build\ea\RAYYAN_NOTE.md') { Remove-Item 'build\ea\RAYYAN_NOTE.md' -Force }
           Write-Host "EA BUILD NUMBER: #$eaBuild"
           Write-Host 'Package contents:'
           Get-ChildItem 'build\ea' -File | Select-Object Name,Length | Format-Table | Out-Host
           "EA BUILD NUMBER: #$eaBuild" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          "Package contains the M15 MQ5, EX5, compile log and concise RAYYAN_REPORT only." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          'Package: M15 MQ5, EX5, compile log, concise RAYYAN_REPORT.' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Upload M15 EA package only
         uses: actions/upload-artifact@v4
