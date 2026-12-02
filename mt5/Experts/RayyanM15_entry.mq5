@@ -128,10 +128,11 @@ double powerD1FallbackOpen[3],powerD1FallbackHigh[3],powerD1FallbackLow[3];
 double powerD1AskHigh[3],powerD1AskLow[3];
 // A12: live M5 candle distribution only. No completed-candle reference/history is used.
 long powerD1LastCountedTickMs[3];
-// Live M5 tick-volume impulse meter; current candle only, no prior-candle averages.
+// Live M15 tick-volume impulse meter for M15 entry; current candle only, no prior-candle averages.
 datetime powerD1VolumeBar[3];
 long powerD1LastLiveVolume[3];
 double powerD1LastTickRate[3];
+long powerM15EntryLastTickMs[3];
 // Successful-entry extremes persist within each M15 candle for subsequent layers.
 uint powerStatsCalcMs[3];
 int powerStatsWins[3];
@@ -3430,13 +3431,13 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    if(powerD1VolumeBar[index]!=barTime){
       powerD1VolumeBar[index]=barTime;
       powerD1LastLiveVolume[index]=liveTickVolume;
-      powerD1LastCountedTickMs[index]=tick.time_msc;
+      powerM15EntryLastTickMs[index]=tick.time_msc;
       powerD1LastTickRate[index]=0.0;
       priorLiveTickRate=0.0;
-   }else if(liveTickVolumeAvailable&&powerD1LastCountedTickMs[index]>0&&
-            tick.time_msc>powerD1LastCountedTickMs[index]){
+   }else if(liveTickVolumeAvailable&&powerM15EntryLastTickMs[index]>0&&
+            tick.time_msc>powerM15EntryLastTickMs[index]){
       long volumeDelta=liveTickVolume-powerD1LastLiveVolume[index];
-      long elapsedMs=tick.time_msc-powerD1LastCountedTickMs[index];
+      long elapsedMs=tick.time_msc-powerM15EntryLastTickMs[index];
       if(volumeDelta>0&&elapsedMs>0){
          liveTickRate=1000.0*(double)volumeDelta/(double)elapsedMs;
          liveActivityChanged=(priorLiveTickRate<=0.0||
@@ -3444,7 +3445,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
          powerD1LastTickRate[index]=liveTickRate;
       }
       powerD1LastLiveVolume[index]=liveTickVolume;
-      powerD1LastCountedTickMs[index]=tick.time_msc;
+      powerM15EntryLastTickMs[index]=tick.time_msc;
    }
    string tickVolumeImpulseState=(liveTickRate>0.0?"LIVE_ACTIVITY":"NO_NEW_VOLUME_SAMPLE");
    // A counter-price response accompanied by a changing live tick-activity rate
