@@ -33,7 +33,7 @@
 
 # RAYYAN EA — BUILD NOTE
 
-Dokumen ini menjadi catatan tetap untuk setiap hasil build EA. Nomor build mengikuti nomor workflow GitHub Actions yang benar.
+Dokumen ini menjadi catatan tetap untuk setiap hasil build EA. Nomor build EA (#188, #189, dan seterusnya) terpisah dari nomor eksekusi GitHub Actions (#312, #313, dan seterusnya). Nomor EA hanya naik satu untuk setiap hasil build EA yang ditetapkan.
 
 ## Kunci logika entry POWERFULL — #162
 
@@ -321,3 +321,21 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - Final analyzer source hardening commit: 607aa79db379a33de20bae5ed07371131af1d26c (preserves the original first-entry snapshot if a CSV write must be retried; verifies appended row size before marking the record complete; caches dashboard structure reads per timeframe candle to avoid repeated swing scans on every 100 ms refresh).
 
 - Build pipeline commit: 1b47407c66726044930f96cdfae45caee91bfef7. The workflow now includes BACKUP source and RAYYAN_NOTE in its push path filter, compiles Gateway + BACKUP (not the protected original), verifies the original blob SHA, and packages the 7 expected source/binary/log/note files as RAYYAN-127-BACKUP-EA.
+
+
+## BUILD EA #189 — Standalone BACKUP Expert Log repair
+- Nomor build EA: **#189** (melanjutkan #188; bukan nomor workflow GitHub Actions).
+- File target: `mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5`.
+- Branch: `RAYYAN` only.
+- Source commit: `4e0018425251bfd61f98bf22f6aa54b89673b5d4`.
+- Backup source blob SHA: `f0090547fee93f991ae3761cb5af484cd69b1f01`.
+- Protected original `RayyanD1Standalone.mq5` blob SHA verified unchanged: `eeb24edef340ba11563f5e429be1b348c5df51d0`.
+- GitHub Actions run: **#312**; run ID `46808336191`.
+- Workflow: https://github.com/iantaurus2000-lab/XAUUSD-Scalping-V4/actions/runs/46808336191
+- Standalone BACKUP EA: **0 errors, 0 warnings**.
+- Gateway EA: **0 errors, 0 warnings**.
+- Artifact: `RAYYAN-127-BACKUP-EA`; artifact ID `15570012180`; ZIP SHA256 `01218fb93656c1112c7e3aaac321f4a493e3c9b80915b8b827b209f396eca1c7`.
+- Perbaikan: memperbaiki separator path untuk `RAYYAN_EXPERT_LIVE.txt`, menambahkan validasi path sebelum kompilasi, dan memastikan kedua EA ikut dikompilasi serta log MetaEditor ikut dipaketkan.
+- Scope strategi: tidak ada perubahan aturan entry POWERFULL, TREND_HOLD, LOSS_RESCUE, Profit Lock, atau manajemen posisi.
+- APK: skipped; bukan bagian build EA ini.
+- Catatan: compile sukses bukan bukti forward test/runtime trading. Verifikasi file log saat Algo ON di MT5 demo.
