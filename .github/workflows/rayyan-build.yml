@@ -226,11 +226,11 @@ jobs:
         shell: pwsh
         run: |
           $m15Source = Get-Content 'mt5/Experts/RayyanM15_entry.mq5' -Raw
-          $entryStart = $m15Source.IndexOf('void powerTryD1ExtremeEntry(')
+          $entryStart = $m15Source.LastIndexOf('void powerTryD1ExtremeEntry(')
           $entryEnd = $m15Source.IndexOf('void powerClosedDealStats(', $entryStart)
           if ($entryStart -lt 0 -or $entryEnd -le $entryStart) { throw 'RayyanM15_entry function boundaries are missing.' }
           $entryBody = $m15Source.Substring($entryStart, $entryEnd - $entryStart)
-          if ($entryBody -match 'PERIOD_M5|\\bM5\\b|\\bm5\\b') { throw 'M5 reference remains inside the M15 entry function.' }
+          if ($entryBody -match 'PERIOD_M5|\bM5\b|\bm5\b') { throw 'M5 reference remains inside the M15 entry function.' }
           foreach ($required in @('powerCachedConsensusStructure(index,symbol)', 'PERIOD_M15', 'powerM15EntryLastTickMs[index]')) {
             if (-not $entryBody.Contains($required)) { throw "M15 entry requirement missing: $required" }
           }
