@@ -12,6 +12,7 @@ on:
       - 'mt5/Experts/Rayyan4GatewayEA.mq5'
       - 'mt5/Experts/RayyanD1Standalone.mq5'
       - 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'
+      - 'mt5/Experts/RayyanM15_entry.mq5'
       - '.github/workflows/rayyan-build.yml'
       - 'app/rayyan4-debug.keystore.b64'
   workflow_dispatch:
@@ -100,6 +101,11 @@ jobs:
             throw "Protected EA #127 original blob changed: $originalBlob"
           }
           Write-Host 'EA #127 ORIGINAL blob SHA VERIFIED. Original file will not be compiled or modified.'
+          $baselineBlob = (git hash-object 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5').Trim()
+          if ($baselineBlob -cne '2808dea19d14e0cb7ffe62b8fa63bd88dca0892c') {
+            throw "Protected EA #190 M5 baseline blob changed: $baselineBlob"
+          }
+          Write-Host 'EA #190 M5 baseline blob SHA VERIFIED. The M5 comparison file remains unchanged.'
 
       - name: Install MetaTrader 5 / MetaEditor
         shell: pwsh
@@ -216,7 +222,20 @@ jobs:
           $lossLog = [regex]::Match($backup, '(?s)void powerWriteLossRescueLog\(.*?\n\}')
           if (-not $lossLog.Success -or $lossLog.Value.Contains('POWERFULL_REPORT_DIR')) { throw 'LOSS_RESCUE monitor must never fall back to the shared root folder.' }
           Write-Host 'Standalone Expert Live Log and per-ON/OFF session isolation verified.'
-      - name: Compile both EAs
+      - name: Verify isolated M15 entry rules
+        shell: pwsh
+        run: |
+          $m15Source = Get-Content 'mt5/Experts/RayyanM15_entry.mq5' -Raw
+          $entryStart = $m15Source.IndexOf('void powerTryD1ExtremeEntry(')
+          $entryEnd = $m15Source.IndexOf('void powerClosedDealStats(', $entryStart)
+          if ($entryStart -lt 0 -or $entryEnd -le $entryStart) { throw 'RayyanM15_entry function boundaries are missing.' }
+          $entryBody = $m15Source.Substring($entryStart, $entryEnd - $entryStart)
+          if ($entryBody -match 'PERIOD_M5|\\bM5\\b|\\bm5\\b') { throw 'M5 reference remains inside the M15 entry function.' }
+          foreach ($required in @('powerCachedConsensusStructure(index,symbol)', 'PERIOD_M15', 'powerM15EntryLastTickMs[index]')) {
+            if (-not $entryBody.Contains($required)) { throw "M15 entry requirement missing: $required" }
+          }
+          Write-Host 'M15 entry isolation and H4/H1 structure filter verified.'
+      - name: Compile Gateway, M5 baseline and M15 experiment
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path build\ea | Out-Null
@@ -230,7 +249,8 @@ jobs:
           if (-not (Test-Path $requiredBackup)) { throw "Required standalone backup EA is missing: $requiredBackup" }
           $sources = @(
             @{ Source = 'mt5/Experts/Rayyan4GatewayEA.mq5'; Name = 'Rayyan4GatewayEA' },
-            @{ Source = 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'; Name = 'RayyanD1Standalone_127_BACKUP' }
+            @{ Source = 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'; Name = 'RayyanD1Standalone_127_BACKUP' },
+            @{ Source = 'mt5/Experts/RayyanM15_entry.mq5'; Name = 'RayyanM15_entry' }
           )
           foreach ($item in $sources) {
             $source = (Resolve-Path $item.Source).Path
@@ -245,6 +265,7 @@ jobs:
             Get-Content $log
             $compileLog = Get-Content $log -Raw
             if ($compileLog -match '(?im)\b[1-9]\d* errors?\b') { throw "MetaEditor reported compile errors for $($item.Name)." }
+            if ($compileLog -match '(?im)\b[1-9]\d* warnings?\b') { throw "MetaEditor reported compile warnings for $($item.Name)." }
             $binary = Join-Path $experts ($item.Name + '.ex5')
             if (-not (Test-Path $binary)) { throw "EA compile did not produce $binary." }
             Copy-Item $binary (Join-Path 'build\ea' ($item.Name + '.ex5')) -Force
@@ -258,7 +279,7 @@ jobs:
           $note = Get-Content 'RAYYAN_NOTE.md' -Raw
           $header = @"
           ## Package build metadata
-          - EA build number: #190
+          - EA build number: #191 (RayyanM15_entry experiment; M5 baseline remains EA #190)
           - GitHub Actions run number: #$env:GITHUB_RUN_NUMBER (bukan nomor build EA)
           - Workflow run ID: $env:GITHUB_RUN_ID
           - Branch: $env:GITHUB_REF_NAME
@@ -271,7 +292,7 @@ jobs:
       - name: Upload compiled EA binaries and logs
         uses: actions/upload-artifact@v4
         with:
-          name: RAYYAN-127-BACKUP-EA
+          name: RAYYAN-M5-M15-ENTRY-EA
           path: build/ea/*
           if-no-files-found: error
           retention-days: 14
