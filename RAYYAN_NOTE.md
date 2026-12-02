@@ -406,3 +406,13 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - The existing live candle cards M15/H1/H4, spread display, positions, statistics and all other dashboard fields remain intact.
 - Strict scope: presentation/timeframe display only. M15 entry logic from #193, H4/H1 entry filters, layers, market execution, M5 position-management path, TREND_HOLD, LOSS_RESCUE and Profit Lock are unchanged. No M5 BACKUP file, FIB STRUCTURE EA, or protected original #127 was edited.
 - Workflow may run automatically because the M15 source path is included in the repository's push trigger. Compile/runtime status must be checked from the resulting Actions run; source update alone is not proof of compilation or live display behavior.
+
+## SOURCE REVISION EA #195 — Per-layer dynamic TP1 / TP2
+- Branch: `RAYYAN` only.
+- Base: EA #194 M15 source; target file remains `mt5/Experts/RayyanM15_entry.mq5` only.
+- Retire the legacy NET Profit Lock system ($2–$20 and stepped higher floors). Remove any persisted legacy floor while managing positions.
+- Each individual position/layer remains under LOSS_RESCUE until its own projected net profit reaches +$3 and confirmed M15, H1 and H4 structures all support its direction. The +$3 activation price is calculated per ticket with `OrderCalcProfit()`, using actual volume and broker symbol specifications.
+- After activation, TP1 follows the best favorable executable price and closes on a 35% retracement of the entry-to-peak price movement. TP2 trails 1.5 configured pip-size units ahead of live executable price; it freezes at its last displayed level and requests a market close when live M15 momentum weakens together with H4/H1/M15 structure or dynamic swing support/resistance failure.
+- TP1 and TP2 have separate visible chart lines and labels for every active layer. The lines are virtual EA guides, not broker-side pending/TP orders.
+- Preserve the M15 entry strategy, H4/H1 entry filters, five-layer limit, market execution, and existing LOSS_RESCUE handling before TP activation. Preserve M5 BACKUP #190, FIB STRUCTURE EA, and protected original #127 unchanged.
+- Runtime/forward testing in MT5 demo remains pending after compilation.
