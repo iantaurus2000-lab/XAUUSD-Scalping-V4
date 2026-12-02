@@ -12,6 +12,7 @@ on:
       - 'mt5/Experts/Rayyan4GatewayEA.mq5'
       - 'mt5/Experts/RayyanD1Standalone.mq5'
       - 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'
+      - '.github/workflows/rayyan-build.yml'
       - 'RAYYAN_NOTE.md'
       - 'app/rayyan4-debug.keystore.b64'
   workflow_dispatch:
@@ -211,6 +212,8 @@ jobs:
           }
           $experts = Join-Path $mt5Root 'MQL5\Experts'
           New-Item -ItemType Directory -Force -Path $experts | Out-Null
+          $requiredBackup = 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'
+          if (-not (Test-Path $requiredBackup)) { throw "Required standalone backup EA is missing: $requiredBackup" }
           $sources = @(
             @{ Source = 'mt5/Experts/Rayyan4GatewayEA.mq5'; Name = 'Rayyan4GatewayEA' },
             @{ Source = 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'; Name = 'RayyanD1Standalone_127_BACKUP' }
@@ -235,10 +238,20 @@ jobs:
             Copy-Item $log (Join-Path 'build\ea' ($item.Name + '.log')) -Force
           }
 
-      - name: Include RAYYAN build note
+      - name: Include RAYYAN build note and metadata
         shell: pwsh
         run: |
-          Copy-Item 'RAYYAN_NOTE.md' (Join-Path 'build\ea' 'RAYYAN_NOTE.md') -Force
+          $note = Get-Content 'RAYYAN_NOTE.md' -Raw
+          $header = @"
+          ## Package build metadata
+          - Workflow build number: #$env:GITHUB_RUN_NUMBER
+          - Workflow run ID: $env:GITHUB_RUN_ID
+          - Branch: $env:GITHUB_REF_NAME
+          - Commit: $env:GITHUB_SHA
+          - Workflow: https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID
+
+          "@
+          Set-Content -Path (Join-Path 'build\ea' 'RAYYAN_NOTE.md') -Value ($header + $note) -Encoding utf8
 
       - name: Upload compiled EA binaries and logs
         uses: actions/upload-artifact@v4
