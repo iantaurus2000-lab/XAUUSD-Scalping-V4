@@ -421,3 +421,14 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - EA artifact: `RAYYAN-M5-M15-ENTRY-EA`, artifact ID `15616578191`, ZIP SHA256 `29ad2a914bd79bcaf35ac5a6325c341b997055479f2d7d04195828bb0a3584ad`, size 1,109,169 bytes.
 - Build package verified from GitHub Actions; Android APK job was skipped (EA-only build).
 - Runtime/forward testing in MT5 demo remains pending after compilation.
+
+
+## SOURCE REVISION EA #196 — TP2 fixed $1.50 price distance + visible dynamic support/resistance
+- Branch: `RAYYAN` only; target EA file: `mt5/Experts/RayyanM15_entry.mq5`.
+- Baseline: EA #195 source blob `2602fdf7f02171d2b26e5be9f17c5f73a576a2d1`.
+- TP2 trailing offset is corrected from 1.5 configured pip-size units to a fixed **$1.50 XAUUSD price distance** from the live executable quote. The same fixed distance is used at TP activation, during trailing, and on the chart label. No pip-size multiplication remains in TP2 distance calculation.
+- TP2 continues to trail while live M15 momentum and confirmed structure support the position. When momentum weakening and structure deterioration are jointly confirmed, TP2 freezes at its last guide price and requests market close immediately; it does not wait for price to touch the guide.
+- Added visible chart lines and price labels for dynamic M15/H1/H4 swing support and resistance. Levels are recalculated from the newest confirmed swing pivots on closed candles; they remain TP2 confirmation references, not entry filters. The existing TP2 structure-break logic continues to read dynamic levels on M15/H1/H4.
+- TP1, +$3 per-layer activation via OrderCalcProfit, H4/H1/M15 activation alignment, entry rules, five-layer cap, LOSS_RESCUE before activation, and all other agreed TP conditions are otherwise preserved.
+- M5 BACKUP #190, FIB STRUCTURE EA and protected original #127 remain untouched.
+- Source compile and artifact verification: pending.
