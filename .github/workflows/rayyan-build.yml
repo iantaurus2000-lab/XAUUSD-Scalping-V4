@@ -1,5 +1,4 @@
 name: Rayyan POWERFULL build
-run-name: ${{ format('EA M15 #{0} — compile and package', inputs.ea_build_number || '198') }}
 
 on:
   push:
