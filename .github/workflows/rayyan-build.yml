@@ -253,7 +253,8 @@ jobs:
           $note = Get-Content 'RAYYAN_NOTE.md' -Raw
           $header = @"
           ## Package build metadata
-          - Workflow build number: #$env:GITHUB_RUN_NUMBER
+          - EA build number: #189
+          - GitHub Actions run number: #$env:GITHUB_RUN_NUMBER (bukan nomor build EA)
           - Workflow run ID: $env:GITHUB_RUN_ID
           - Branch: $env:GITHUB_REF_NAME
           - Commit: $env:GITHUB_SHA
