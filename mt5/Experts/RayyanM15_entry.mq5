@@ -116,7 +116,7 @@ uint powerLastSeedAttemptMs[3];
 uint powerLastManageMs[3];
 double powerMomentumLastSellHigh[3];
 double powerMomentumLastBuyLow[3];
-// Per-M5 candidate trails: each layer must confirm weakening from its own newest extreme.
+// Per-M15 candidate trails: each layer must confirm weakening from its own newest extreme.
 datetime powerEntryTrailBar[3];
 double powerEntryTrailBuyLow[3],powerEntryTrailSellHigh[3];
 bool powerEntryTrailBuyArmed[3],powerEntryTrailSellArmed[3];
@@ -132,7 +132,7 @@ long powerD1LastCountedTickMs[3];
 datetime powerD1VolumeBar[3];
 long powerD1LastLiveVolume[3];
 double powerD1LastTickRate[3];
-// Successful-entry extremes persist within each M5 candle for subsequent layers.
+// Successful-entry extremes persist within each M15 candle for subsequent layers.
 uint powerStatsCalcMs[3];
 int powerStatsWins[3];
 int powerStatsLosses[3];
@@ -3280,13 +3280,13 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       return;
    }
 
-   // LOCKED SAFETY: no new entries during the final 40 seconds of an M5 candle.
+   // LOCKED SAFETY: no new entries during the final 40 seconds of an M15 candle.
    // This is a pre-close blackout, not a warm-up after candle open.
    long tickSeconds=(long)(tick.time_msc/1000);
    long candleElapsed=(long)(tickSeconds-(long)barTime);
-   if(barTime>0&&candleElapsed>=260&&candleElapsed<300){
-      powerPublishState(index,"D1_FINAL_40S_NO_ENTRY",
-         "New entries paused during the final 40 seconds of the current M5 candle; existing positions remain managed",barTime);
+   if(barTime>0&&candleElapsed>=860&&candleElapsed<900){
+      powerPublishState(index,"M15_FINAL_40S_NO_ENTRY",
+         "New entries paused during the final 40 seconds of the current M15 candle; existing positions remain managed",barTime);
       return;
    }
 
@@ -3304,20 +3304,22 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       return;
    }
 
-   // LOCKED DIRECTION FILTER: live H1 candle determines the allowed side.
-   // H1 doji/neutral blocks new entries. Swing structures remain context only.
-   int entryM15=powerConfirmedSwingStructure(symbol,PERIOD_M15);
-   int entryH1Swing=powerConfirmedSwingStructure(symbol,PERIOD_H1);
-   int entryDirection=powerLiveCandleDirection(symbol,PERIOD_H1);
-   int entryM5Direction=powerLiveCandleDirection(symbol,PERIOD_M5);
+   // H4 is the primary direction filter; H1 must confirm the same market structure.
+   // Both use EA #190's exact confirmed-swing method: two closed candles on each side.
+   int entryDirection=powerCachedConsensusStructure(index,symbol);
+   int entryH4Structure=powerCachedH4Structure[index];
+   int entryH1Structure=powerCachedH1Structure[index];
+   int entryM15Direction=powerLiveCandleDirection(symbol,PERIOD_M15);
    if(entryDirection==0){
-      powerPublishState(index,"D1_WAIT_H1_COLOUR",
-         "Entry locked: BUY requires H1 GREEN; SELL requires H1 RED; H1 doji cannot enter",barTime);
+      powerPublishState(index,"M15_WAIT_H4_H1_STRUCTURE",
+         "Entry blocked: H4 and H1 must both confirm the same HH+HL bullish or LH+LL bearish structure; H4="+
+         IntegerToString(entryH4Structure)+" H1="+IntegerToString(entryH1Structure)+
+         "; mixed, sideways or unconfirmed structure waits",barTime);
       return;
    }
-   if(entryM5Direction==0){
-      powerPublishState(index,"D1_WAIT_M5_COLOUR",
-         "Entry locked: BUY requires M5 RED; SELL requires M5 GREEN; M5 doji cannot enter",barTime);
+   if(entryM15Direction==0){
+      powerPublishState(index,"M15_WAIT_M15_COLOUR",
+         "Entry trigger waits for a live M15 candle direction; BUY requires RED, SELL requires GREEN",barTime);
       return;
    }
 
@@ -3360,12 +3362,12 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
 
    if(candleOpen<=0.0||candleHigh<candleLow||candleLow<=0.0){
       powerPublishState(index,"D1_CANDLE_DATA_INVALID",
-         "Waiting for valid live M5 Open/High/Low data",barTime);
+         "Waiting for valid live M15 Open/High/Low data",barTime);
       return;
    }
 
-   // LOCKED POWERFULL ENTRY REVISION #161:
-   // Every layer requires a distinct live M5 extreme and a trailing weakening
+   // POWERFULL M15 ENTRY:
+   // Every layer requires a distinct live M15 extreme and a trailing weakening
    // confirmation from that newest candidate. No one-entry-per-candle restriction.
    // A later extreme replaces the candidate and restarts its weakening trail.
    int minExtremePoints=MathMax(1,PowerfullMinExtremeDistancePoints);
@@ -3405,20 +3407,20 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    }
    int minWeakeningTicks=MathMax(1,PowerfullWeakeningMinTicks);
    int maxWeakeningTicks=MathMax(minWeakeningTicks,PowerfullWeakeningMaxTicks);
-   double liveM5Range=MathMax(ts,candleHigh-candleLow);
+   double liveM15Range=MathMax(ts,candleHigh-candleLow);
    double weakeningPercent=MathMax(0.0,PowerfullWeakeningRangePercent);
-   int adaptiveWeakeningTicks=(int)MathCeil((liveM5Range*(weakeningPercent/100.0))/ts);
+   int adaptiveWeakeningTicks=(int)MathCeil((liveM15Range*(weakeningPercent/100.0))/ts);
    adaptiveWeakeningTicks=MathMax(minWeakeningTicks,MathMin(maxWeakeningTicks,adaptiveWeakeningTicks));
 
-   // TICK VOLUME EXTREME IMPULSE (live M5 only):
+   // TICK VOLUME EXTREME IMPULSE (live M15 only):
    // Measure the current candle's tick-volume rate between successive live ticks.
    // No completed-candle averages, minimum-volume gate, or candle wait is used.
    long liveTickVolume=0;
    bool liveTickVolumeAvailable=false;
-   MqlRates liveM5VolumeRates[];
-   ArraySetAsSeries(liveM5VolumeRates,true);
-   if(CopyRates(symbol,PERIOD_M5,0,1,liveM5VolumeRates)==1){
-      liveTickVolume=liveM5VolumeRates[0].tick_volume;
+   MqlRates liveM15VolumeRates[];
+   ArraySetAsSeries(liveM15VolumeRates,true);
+   if(CopyRates(symbol,PERIOD_M15,0,1,liveM15VolumeRates)==1){
+      liveTickVolume=liveM15VolumeRates[0].tick_volume;
       liveTickVolumeAvailable=true;
    }
    double liveTickRate=0.0;
@@ -3447,10 +3449,10 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // A counter-price response accompanied by a changing live tick-activity rate
    // shortens (never lengthens) the existing weakening trail by up to two ticks.
    // Thus Tick Volume can accelerate a qualified POWERFULL entry but cannot add a blocker.
-   bool buyCounterVolumeResponse=(entryM5Direction<0&&entryDirection>0&&
+   bool buyCounterVolumeResponse=(entryM15Direction<0&&entryDirection>0&&
       powerEntryTrailBuyArmed[index]&&hasPreviousTick&&tick.bid>previousBid+ts*0.1&&
       liveTickRate>0.0&&liveActivityChanged);
-   bool sellCounterVolumeResponse=(entryM5Direction>0&&entryDirection<0&&
+   bool sellCounterVolumeResponse=(entryM15Direction>0&&entryDirection<0&&
       powerEntryTrailSellArmed[index]&&hasPreviousTick&&tick.bid<previousBid-ts*0.1&&
       liveTickRate>0.0&&liveActivityChanged);
    if(buyCounterVolumeResponse){
@@ -3463,13 +3465,13 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       tickVolumeImpulseState="LIVE_IMPULSE_TRACKING";
    }
    // Keep the relief attached to the current extreme until a newer extreme or
-   // the next M5 candle resets that candidate. It can only shorten the old trail.
+   // the next M15 candle resets that candidate. It can only shorten the old trail.
    int activeTickVolumeRelief=0;
-   if(entryM5Direction<0&&entryDirection>0&&powerEntryTrailBuyArmed[index]){
+   if(entryM15Direction<0&&entryDirection>0&&powerEntryTrailBuyArmed[index]){
       activeTickVolumeRelief=powerEntryTrailBuyTVRelief[index];
       if(activeTickVolumeRelief>0&&tickVolumeImpulseState=="LIVE_IMPULSE_TRACKING")
          tickVolumeImpulseState="BUY_TV_RELIEF_ACTIVE";
-   }else if(entryM5Direction>0&&entryDirection<0&&powerEntryTrailSellArmed[index]){
+   }else if(entryM15Direction>0&&entryDirection<0&&powerEntryTrailSellArmed[index]){
       activeTickVolumeRelief=powerEntryTrailSellTVRelief[index];
       if(activeTickVolumeRelief>0&&tickVolumeImpulseState=="LIVE_IMPULSE_TRACKING")
          tickVolumeImpulseState="SELL_TV_RELIEF_ACTIVE";
@@ -3483,16 +3485,16 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // The 1,000-point minimum qualifies the stored extreme candidate only.
    // Do not recheck distance from the executable quote after pullback: that would
    // invalidate the very weakening confirmation required for entry.
-   // LOCKED USER RULE: BUY = actual M5 RED + actual H1 GREEN;
-   // SELL = actual M5 GREEN + actual H1 RED.
+   // M15 execution: BUY = live M15 RED at its Low extreme; SELL = live M15 GREEN at its High extreme.
+   // H4/H1 confirmed structure controls which direction is allowed.
    // Candidate must already have been armed by a distinct qualifying extreme.
    // Entry follows weakening from that stored high/low; a fresh extreme is NOT
    // required again on the execution tick.
-   bool buyReady=(entryM5Direction<0&&entryDirection>0&&
+   bool buyReady=(entryM15Direction<0&&entryDirection>0&&
                   powerEntryTrailBuyArmed[index]&&buyWickWeakening&&
                   (candleOpen-powerEntryTrailBuyLow[index]>=minExtremeDistance)&&
                   candleLow<candleOpen&&buyN<cap);
-   bool sellReady=(entryM5Direction>0&&entryDirection<0&&
+   bool sellReady=(entryM15Direction>0&&entryDirection<0&&
                    powerEntryTrailSellArmed[index]&&sellWickWeakening&&
                    (powerEntryTrailSellHigh[index]-candleOpen>=minExtremeDistance)&&
                    candleHigh>candleOpen&&sellN<cap);
@@ -3502,10 +3504,10 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    if(sellN>0)buyReady=false;
    if(!buyReady&&!sellReady){
       powerPublishState(index,"D1_OPEN_EXTREME_WAIT",
-          "Waiting for a NEW live M5 extreme | BUY=M5 RED + H1 GREEN at Low | SELL=M5 GREEN + H1 RED at High"+
+          "Waiting for a NEW live M15 extreme | BUY=M15 RED + H4/H1 bullish structure at Low | SELL=M15 GREEN + H4/H1 bearish structure at High"+
           " | next layer requires lower BUY Low / higher SELL High than last successful extreme"+
-          " | 1000-point Open-to-extreme activation then adaptive "+IntegerToString(adaptiveWeakeningTicks)+"-tick weakening trail; same-candle layers allowed"+
-          " | live M5 Tick Volume="+(liveTickVolumeAvailable?(string)liveTickVolume:"N/A")+
+          " | M15 1000-point Open-to-extreme activation then adaptive "+IntegerToString(adaptiveWeakeningTicks)+"-tick weakening trail; same-candle layers allowed"+
+          " | live M15 Tick Volume="+(liveTickVolumeAvailable?(string)liveTickVolume:"N/A")+
           " | TV impulse="+tickVolumeImpulseState+" rate="+DoubleToString(liveTickRate,2)+"/s"+
           " | layers="+IntegerToString(total)+"/"+IntegerToString(cap)+
          " | spread(info)="+DoubleToString((tick.ask-tick.bid)/ts,1)+" ticks",barTime);
@@ -3522,7 +3524,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       return;
    }
 
-   // Market execution after weakening from the stored candidate extreme; the stored extreme itself must be >=1,000 points from M5 Open.
+   // Market execution after weakening from the stored candidate extreme; the stored extreme itself must be >=1,000 points from M15 Open.
    double px=(side>0?tick.ask:tick.bid);
    double sl=0.0,slDist=0.0;string slDetail="";
    if(!powerBuildPipStopLoss(symbol,side,px,tick,PowerfullStopLossPips,StandalonePipSize,
@@ -3630,7 +3632,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
 
        // Consume this same-side wick extreme only after a successful broker fill.
        // A failed request may retry; the next same-side layer requires a strictly
-       // newer live M5 extreme, including when it forms inside this same candle.
+       // newer live M15 extreme, including when it forms inside this same candle.
        if(side>0){
           powerMomentumLastBuyLow[index]=powerEntryTrailBuyLow[index];
           powerEntryTrailBuyArmed[index]=false;
@@ -3643,13 +3645,13 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
           powerEntryTrailSellTVRelief[index]=0;
        }
       Print("D1 OPEN-EXTREME ENTRY OK ",symbol,
-            " side=",(side>0?"BUY_AT_LIVE_M5_LOW":"SELL_AT_LIVE_M5_HIGH"),
+            " side=",(side>0?"BUY_AT_LIVE_M15_LOW":"SELL_AT_LIVE_M15_HIGH"),
             " layer=",total+1,"/",cap,
             " open=",DoubleToString(candleOpen,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " extreme=",DoubleToString(side>0?candleLow:candleHigh,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " execution=",DoubleToString(px,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-            " M5=",entryM5Direction>0?"GREEN":"RED",
-            " H1=",entryDirection>0?"GREEN":"RED",
+            " M15=",entryM15Direction>0?"GREEN":"RED",
+            " H1=",entryDirection>0?"BULLISH":"BEARISH",
             " SL_PIPS=",DoubleToString(PowerfullStopLossPips,2),
             " SL_price=",DoubleToString(sl,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " TV_rate=",DoubleToString(liveTickRate,2),
@@ -3658,14 +3660,14 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
             " weakening_ticks=",adaptiveWeakeningTicks,
             " retcode=",rc);
       powerPublishState(index,"D1_OPEN_EXTREME_ENTRY_SENT",
-         string(side>0?"BUY immediately at a new M5 Low below Open":"SELL immediately at a new M5 High above Open")+
+         string(side>0?"BUY immediately at a new M15 Low below Open":"SELL immediately at a new M15 High above Open")+
          " | layer="+IntegerToString(total+1)+"/"+IntegerToString(cap)+
-         " | M5 colour="+(entryM5Direction>0?"GREEN":"RED")+
-         " | H1 filter="+(entryDirection>0?"GREEN":"RED")+
+         " | M15 colour="+(entryM15Direction>0?"GREEN":"RED")+
+         " | H1 filter="+(entryDirection>0?"BULLISH":"BEARISH")+
          " | adaptive wick weakening="+IntegerToString(adaptiveWeakeningTicks)+" ticks; same-candle layers allowed",barTime);
    }else{
       Print("D1 OPEN-EXTREME ENTRY FAILED ",symbol,
-            " side=",(side>0?"BUY_AT_LIVE_M5_LOW":"SELL_AT_LIVE_M5_HIGH"),
+            " side=",(side>0?"BUY_AT_LIVE_M15_LOW":"SELL_AT_LIVE_M15_HIGH"),
             " retcode=",rc," desc=",powerTrade.ResultRetcodeDescription());
       powerPublishState(index,"D1_OPEN_EXTREME_ENTRY_FAILED",
          powerTrade.ResultRetcodeDescription(),barTime);
@@ -4664,10 +4666,22 @@ void managePowerfullSymbol(int index){
    // POWERFULL direct-market entry is evaluated on every fresh MT5 tick.
    // The legacy forecast/pending engine is not used while POWERFULL is enabled.
    bool d1Active=(powerConfigReceivedMs[index]>0&&powerCfg[index].enabled);
-   if(d1Active)
-      powerTryD1ExtremeEntry(index,tick,barTime,candleOpen,candleHigh,candleLow,
-                             powerD1AskHigh[index],powerD1AskLow[index],
-                             hasPreviousTick,previousBid,previousAsk);
+   if(d1Active){
+      // Entry reads the live M15 candle; the M5 snapshot above remains dedicated to the unchanged position manager.
+      MqlRates entryM15Rates[];
+      ArraySetAsSeries(entryM15Rates,true);
+      if(CopyRates(symbol,PERIOD_M15,0,1,entryM15Rates)==1&&entryM15Rates[0].open>0.0){
+         datetime entryM15BarTime=entryM15Rates[0].time;
+         double entryM15Open=entryM15Rates[0].open;
+         double entryM15High=MathMax(entryM15Rates[0].high,tick.bid);
+         double entryM15Low=MathMin(entryM15Rates[0].low,tick.bid);
+         powerTryD1ExtremeEntry(index,tick,entryM15BarTime,entryM15Open,entryM15High,entryM15Low,
+                                tick.ask,tick.ask,hasPreviousTick,previousBid,previousAsk);
+      }else{
+         powerPublishState(index,"M15_ENTRY_HISTORY_WAIT",
+            "Waiting for current M15 candle OHLC; existing positions continue to be managed",barTime);
+      }
+   }
 
    // Only timer cycles perform model/config/order work; OnTick manages positions.
    if(powerFastTickOnly)return;
@@ -4690,7 +4704,7 @@ void managePowerfullSymbol(int index){
          powerPublishState(index,"D1_WAIT_LEGACY_CANCEL","D1 is active; waiting for old POWERFULL pending orders to cancel",barTime);
          return;
       }
-      powerPublishState(index,"D1_ACTIVE","POWERFULL final: current M5 weakening extreme; no warm-up or tick-count confirmation; max layers="+
+      powerPublishState(index,"D1_ACTIVE","POWERFULL M15 entry: current M15 weakening extreme; H4/H1 confirmed structure; max layers="+
          IntegerToString(powerCfg[index].maxLayers),barTime);
       return;
    }
