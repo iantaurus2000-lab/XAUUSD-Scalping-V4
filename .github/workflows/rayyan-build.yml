@@ -202,6 +202,15 @@ jobs:
           "METAEDITOR=$editor" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "MT5ROOT=$mt5Root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: Verify standalone Expert Live Log path
+        shell: pwsh
+        run: |
+          $backup = Get-Content 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5' -Raw
+          $correctPath = 'powerSessionFolder+"\\RAYYAN_EXPERT_LIVE.txt"'
+          $badPath = 'powerSessionFolder+"\\\\RAYYAN_EXPERT_LIVE.txt"'
+          if (-not $backup.Contains($correctPath)) { throw 'Standalone Expert Live Log path is missing or malformed.' }
+          if ($backup.Contains($badPath)) { throw 'Standalone Expert Live Log path contains a doubled separator.' }
+          Write-Host 'Standalone Expert Live Log path verified.'
       - name: Compile both EAs
         shell: pwsh
         run: |
