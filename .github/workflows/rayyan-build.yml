@@ -280,7 +280,8 @@ jobs:
           $buildMatch = [regex]::Match($note, '(?m)^## SOURCE REVISION EA #(\d+)')
           if (-not $buildMatch.Success) { throw 'No numbered M15 source revision was found in RAYYAN_NOTE.md.' }
           $eaBuild = $buildMatch.Groups[1].Value
-          $sourceCommit = $env:GITHUB_SHA
+          $sourceCommit = (git log -1 --format=%H -- mt5/Experts/RayyanM15_entry.mq5).Trim()
+          if (-not $sourceCommit) { throw 'Could not resolve the exact M15 source commit.' }
           $sourceUrl = "https://github.com/$env:GITHUB_REPOSITORY/blob/$sourceCommit/mt5/Experts/RayyanM15_entry.mq5"
           $artifactUrl = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts"
           $packagePath = Join-Path $env:GITHUB_WORKSPACE 'build\ea\RAYYAN-M5-M15-ENTRY-EA.zip'
