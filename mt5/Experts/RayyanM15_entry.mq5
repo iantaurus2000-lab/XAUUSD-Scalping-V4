@@ -3340,15 +3340,28 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    }
 
    int total=0,buyN=0,sellN=0;
+   double latestBuyLayerEntry=0.0,latestSellLayerEntry=0.0;
+   long latestBuyLayerTime=-1,latestSellLayerTime=-1;
    for(int p=PositionsTotal()-1;p>=0;p--){
       ulong ticket=PositionGetTicket(p);
       if(ticket==0||PositionGetString(POSITION_SYMBOL)!=symbol||
          (long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
       total++;
       ENUM_POSITION_TYPE ps=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
-      if(ps==POSITION_TYPE_BUY)buyN++;
-      else if(ps==POSITION_TYPE_SELL)sellN++;
+      long openedMs=PositionGetInteger(POSITION_TIME_MSC);
+      double openedPrice=PositionGetDouble(POSITION_PRICE_OPEN);
+      if(ps==POSITION_TYPE_BUY){
+         buyN++;
+         if(openedMs>=latestBuyLayerTime){latestBuyLayerTime=openedMs;latestBuyLayerEntry=openedPrice;}
+      }else if(ps==POSITION_TYPE_SELL){
+         sellN++;
+         if(openedMs>=latestSellLayerTime){latestSellLayerTime=openedMs;latestSellLayerEntry=openedPrice;}
+      }
    }
+   // A later layer must improve on the most recently filled same-side layer.
+   // BUY improves only at a lower executable Ask; SELL improves only at a higher Bid.
+   bool buyLayerPriceImproved=(buyN>0&&latestBuyLayerEntry>0.0&&tick.ask<latestBuyLayerEntry-ts*0.5);
+   bool sellLayerPriceImproved=(sellN>0&&latestSellLayerEntry>0.0&&tick.bid>latestSellLayerEntry+ts*0.5);
 
    int cap=MathMax(1,MathMin(5,powerCfg[index].maxLayers));
    if(total>=cap){
@@ -3389,22 +3402,22 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
                         candleHigh>powerMomentumLastSellHigh[index]+ts*0.5);
    bool buyExtremeDistanceReached=(candleOpen-candleLow>=minExtremeDistance);
    bool sellExtremeDistanceReached=(candleHigh-candleOpen>=minExtremeDistance);
-   // Arm/re-arm only on a qualifying new extreme beyond the last successfully
-   // filled same-side layer. The trail is anchored to that exact candidate.
-   if(buyNewExtreme&&buyExtremeDistanceReached&&candleLow<candleOpen){
-      if(!powerEntryTrailBuyArmed[index]||
-         candleLow<powerEntryTrailBuyLow[index]-ts*0.5){
-         powerEntryTrailBuyLow[index]=candleLow;
-         powerEntryTrailBuyArmed[index]=true;
-         powerEntryTrailBuyTVRelief[index]=0;
+   // Layer 1 keeps the original 1,000-point M15 Open-to-extreme qualification.
+   // Layer 2+ can continue across M15 candle changes while price remains adverse:
+   // BUY must be below the latest BUY fill; SELL must be above the latest SELL fill.
+   // Arm the candidate only at the live wick while the executable quote is better.
+   bool buyLayerContinuationAtWick=(buyN>0&&buyLayerPriceImproved&&entryM15Direction<0&&
+      candleLow<candleOpen&&tick.bid<=candleLow+ts*0.5);
+   bool sellLayerContinuationAtWick=(sellN>0&&sellLayerPriceImproved&&entryM15Direction>0&&
+      candleHigh>candleOpen&&tick.bid>=candleHigh-ts*0.5);
+   if(((buyN==0&&buyNewExtreme&&buyExtremeDistanceReached)||buyLayerContinuationAtWick)&&candleLow<candleOpen){
+      if(!powerEntryTrailBuyArmed[index]||candleLow<powerEntryTrailBuyLow[index]-ts*0.5){
+         powerEntryTrailBuyLow[index]=candleLow;powerEntryTrailBuyArmed[index]=true;powerEntryTrailBuyTVRelief[index]=0;
       }
    }
-   if(sellNewExtreme&&sellExtremeDistanceReached&&candleHigh>candleOpen){
-      if(!powerEntryTrailSellArmed[index]||
-         candleHigh>powerEntryTrailSellHigh[index]+ts*0.5){
-         powerEntryTrailSellHigh[index]=candleHigh;
-         powerEntryTrailSellArmed[index]=true;
-         powerEntryTrailSellTVRelief[index]=0;
+   if(((sellN==0&&sellNewExtreme&&sellExtremeDistanceReached)||sellLayerContinuationAtWick)&&candleHigh>candleOpen){
+      if(!powerEntryTrailSellArmed[index]||candleHigh>powerEntryTrailSellHigh[index]+ts*0.5){
+         powerEntryTrailSellHigh[index]=candleHigh;powerEntryTrailSellArmed[index]=true;powerEntryTrailSellTVRelief[index]=0;
       }
    }
    int minWeakeningTicks=MathMax(1,PowerfullWeakeningMinTicks);
@@ -3496,20 +3509,16 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // actual tick that extends the same-side M15 wick to a NEW extreme.
    // BUY touches the live Bid Low; SELL touches the live Bid High. Market
    // execution remains BUY at Ask / SELL at Bid, so spread/slippage still apply.
-   bool buyLayerExtremeNow=(buyN>0&&buyNewExtreme&&powerEntryTrailBuyArmed[index]&&
+   bool buyLayerExtremeNow=(buyN>0&&buyLayerPriceImproved&&powerEntryTrailBuyArmed[index]&&
       tick.bid<=powerEntryTrailBuyLow[index]+ts*0.5);
-   bool sellLayerExtremeNow=(sellN>0&&sellNewExtreme&&powerEntryTrailSellArmed[index]&&
+   bool sellLayerExtremeNow=(sellN>0&&sellLayerPriceImproved&&powerEntryTrailSellArmed[index]&&
       tick.bid>=powerEntryTrailSellHigh[index]-ts*0.5);
-   bool buyReady=(entryM15Direction<0&&entryDirection>0&&
-                  powerEntryTrailBuyArmed[index]&&
-                  (buyN>0?buyLayerExtremeNow:buyWickWeakening)&&
-                  (candleOpen-powerEntryTrailBuyLow[index]>=minExtremeDistance)&&
-                  candleLow<candleOpen&&buyN<cap);
-   bool sellReady=(entryM15Direction>0&&entryDirection<0&&
-                   powerEntryTrailSellArmed[index]&&
-                   (sellN>0?sellLayerExtremeNow:sellWickWeakening)&&
-                   (powerEntryTrailSellHigh[index]-candleOpen>=minExtremeDistance)&&
-                   candleHigh>candleOpen&&sellN<cap);
+   bool buyReady=(entryM15Direction<0&&entryDirection>0&&powerEntryTrailBuyArmed[index]&&
+      (buyN>0?buyLayerExtremeNow:(buyWickWeakening&&(candleOpen-powerEntryTrailBuyLow[index]>=minExtremeDistance)))&&
+      candleLow<candleOpen&&buyN<cap);
+   bool sellReady=(entryM15Direction>0&&entryDirection<0&&powerEntryTrailSellArmed[index]&&
+      (sellN>0?sellLayerExtremeNow:(sellWickWeakening&&(powerEntryTrailSellHigh[index]-candleOpen>=minExtremeDistance)))&&
+      candleHigh>candleOpen&&sellN<cap);
 
    // Keep a single basket direction; never add an opposite-side hedge.
    if(buyN>0)sellReady=false;
@@ -3517,8 +3526,8 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    if(!buyReady&&!sellReady){
       powerPublishState(index,"D1_OPEN_EXTREME_WAIT",
           "Waiting for a NEW live M15 extreme | BUY=M15 RED + H4/H1 bullish structure at Low | SELL=M15 GREEN + H4/H1 bearish structure at High"+
-          " | next layer requires lower BUY Low / higher SELL High than last successful extreme"+
-          " | M15 1000-point Open-to-extreme activation then adaptive "+IntegerToString(adaptiveWeakeningTicks)+"-tick weakening trail; same-candle layers allowed"+
+          " | layer 2+ requires better executable price than latest same-side fill (BUY lower Ask / SELL higher Bid), including across M15 candle changes"+
+          " | layer 1 retains M15 1000-point Open-to-extreme activation and adaptive "+IntegerToString(adaptiveWeakeningTicks)+"-tick weakening trail; max five layers"+
           " | live M15 Tick Volume="+(liveTickVolumeAvailable?(string)liveTickVolume:"N/A")+
           " | TV impulse="+tickVolumeImpulseState+" rate="+DoubleToString(liveTickRate,2)+"/s"+
           " | layers="+IntegerToString(total)+"/"+IntegerToString(cap)+
@@ -3673,8 +3682,8 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       }
 
        // Consume this same-side wick extreme only after a successful broker fill.
-       // A failed request may retry; the next same-side layer requires a strictly
-       // newer live M15 extreme, including when it forms inside this same candle.
+       // A failed request may retry. Layer 2+ may re-arm on a later M15 candle
+       // only when the executable quote improves on the latest same-side fill.
        if(side>0){
           powerMomentumLastBuyLow[index]=powerEntryTrailBuyLow[index];
           powerEntryTrailBuyArmed[index]=false;
@@ -3700,7 +3709,8 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
             " TV_impulse=",tickVolumeImpulseState,
             " TV_relief_ticks=",activeTickVolumeRelief,
             " weakening_ticks=",adaptiveWeakeningTicks,
-            " layer_entry_mode=",((side>0?buyN:sellN)>0?"NEW_EXTREME_TOUCH":"FIRST_LAYER_WEAKENING"),
+            " layer_entry_mode=",((side>0?buyN:sellN)>0?"BETTER_PRICE_CROSS_CANDLE":"FIRST_LAYER_WEAKENING"),
+            " latest_layer_entry=",DoubleToString((side>0?latestBuyLayerEntry:latestSellLayerEntry),(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " retcode=",rc);
       powerPublishState(index,"D1_OPEN_EXTREME_ENTRY_SENT",
          string(side>0?"BUY immediately at a new M15 Low below Open":"SELL immediately at a new M15 High above Open")+

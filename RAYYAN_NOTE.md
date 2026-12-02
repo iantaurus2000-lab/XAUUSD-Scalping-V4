@@ -382,3 +382,14 @@ Entry POWERFULL di atas dikunci. Tidak boleh menambah, menghapus, mengubah, atau
 - GitHub Actions workflow: https://github.com/iantaurus2000-lab/XAUUSD-Scalping-V4/actions/runs/46882884383
 - Artifact: `RAYYAN-M5-M15-ENTRY-EA`; artifact ID `15603653456`; ZIP SHA256 `539db4341a770c7b19a0a822356e9189864e9409ace8a49b36fec61f5992c452`; size 1,104,234 bytes.
 - Runtime/forward testing in MT5 demo remains pending.
+
+
+## SOURCE REVISION EA #193 — M15 cross-candle loss-zone layer continuation (NOT BUILT)
+- Baseline: EA #192; branch `RAYYAN`; baseline M15 source blob SHA `978c0331df01804930b97301c700dccf37316539`.
+- Target: `mt5/Experts/RayyanM15_entry.mq5` only. No build, compile, or workflow run was started, per user's explicit instruction.
+- Layer 1 retains the existing 1,000 broker-point M15 Open-to-extreme qualification and adaptive weakening confirmation.
+- Layer 2–5 can continue after an M15 candle change. The live M15 candle must remain adverse (BUY red / SELL green), H4/H1 confirmed structure must remain aligned, a layer slot must be available, and the tick must be at the live wick extreme.
+- Each later layer must improve on the most recently filled same-side position: executable BUY Ask must be at least half a tradable tick below the latest BUY open; executable SELL Bid must be at least half a tradable tick above the latest SELL open. This ensures progressive better pricing and prevents same-price or worse-price layers.
+- For layer 2+, the 1,000-point distance from the new candle's Open is no longer required; price improvement against the previous same-side fill is the continuation threshold. The original 1,000-point rule remains unchanged for layer 1.
+- Preserved: five-layer cap, no mixed-direction basket, market orders, duplicate-price guard, H4/H1 structure filter, M15 candle-colour filter, and M5 position-management path. No M5 source file, FIB STRUCTURE EA, or protected original #127 was modified.
+- Source-only status: awaiting user review and explicit build authorization. Compilation and runtime behavior are not verified.
