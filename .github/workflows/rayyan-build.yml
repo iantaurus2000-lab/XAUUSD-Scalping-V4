@@ -213,7 +213,7 @@ jobs:
             if (-not $backup.Contains($required)) { throw "Per-session logging requirement missing: $required" }
           }
           if ($backup.Contains('(uint)(uiNow-powerLastSessionRefreshMs)>=1000')) { throw 'Old one-second session polling gate remains.' }
-          $lossLog = [regex]::Match($backup, '(?s)void powerWriteLossRescueLog\\(.*?\\n\\}')
+          $lossLog = [regex]::Match($backup, '(?s)void powerWriteLossRescueLog\(.*?\n\}')
           if (-not $lossLog.Success -or $lossLog.Value.Contains('POWERFULL_REPORT_DIR')) { throw 'LOSS_RESCUE monitor must never fall back to the shared root folder.' }
           Write-Host 'Standalone Expert Live Log and per-ON/OFF session isolation verified.'
       - name: Compile both EAs
