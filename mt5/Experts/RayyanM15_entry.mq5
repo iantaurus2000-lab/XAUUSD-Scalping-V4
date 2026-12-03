@@ -946,6 +946,7 @@ void powerRightChartPriceLabel(string name,string value,double price,color clr){
    if(chartY<0||chartY>=chartHeight){ObjectDelete(0,name);return;}
    if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_LABEL,0,0,0))return;
    ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
+   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_RIGHT_UPPER);
    ObjectSetInteger(0,name,OBJPROP_XDISTANCE,8);
    ObjectSetInteger(0,name,OBJPROP_YDISTANCE,MathMax(0,MathMin(chartHeight-16,chartY-8)));
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
@@ -1402,7 +1403,7 @@ void OnDeinit(const int r){
    ObjectDelete(0,"RAYYAN_MT5_BAR_TIMER");
    for(int oi=ObjectsTotal(0,0,-1)-1;oi>=0;oi--){
       string on=ObjectName(0,oi,0,-1);
-      if(StringFind(on,"RAYYAN_TREND_TP25_")==0)ObjectDelete(0,on);
+      if(StringFind(on,"RAYYAN_TREND_TP25_")==0||StringFind(on,"RAYYAN_RIGHT_PRICE_")==0)ObjectDelete(0,on);
    }
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5RING");
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5CLOCK");
