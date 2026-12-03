@@ -1327,7 +1327,7 @@ void powerDashboardRefresh(bool force=false){
 
    // Solid foreground panel masks all chart candles and objects behind the dashboard.
    // Widen dashboard for a dedicated lower-right market-structure area.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,610,690,panel,C'83,101,125');
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,690,panel,C'83,101,125');
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483647);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN  /  POWERFULL",19,27,clrWhite,11);
@@ -1448,18 +1448,22 @@ void powerDashboardRefresh(bool force=false){
       (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),182,495,
       (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),13);
 
-   // Detailed, read-only market structure is placed at the LOWER-RIGHT of the control panel.
-   // Existing strategy state only; this layout does not calculate or alter trade signals.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRUCTUREFOOTER",320,535,282,140,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTUREHEAD","MARKET STRUCTURE  /  ENTRY STATUS",329,542,clrWhite,9);
+   // Separate read-only market-structure card at the lower-right of the chart.
+   // Coordinates follow chart dimensions; trading signals and state remain unchanged.
+   int structureChartWidth=(int)ChartGetInteger(0,CHART_WIDTH_IN_PIXELS,0);
+   int structureChartHeight=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
+   int structureX=MathMax(316,structureChartWidth-310);
+   int structureY=MathMax(18,structureChartHeight-158);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRUCTUREFOOTER",structureX,structureY,300,140,card,edge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTUREHEAD","MARKET STRUCTURE  /  ENTRY STATUS",structureX+9,structureY+8,clrWhite,9);
    string liveM15Text=(m15Direction>0?"GREEN / BULLISH":(m15Direction<0?"RED / BEARISH":"DOJI / NEUTRAL"));
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURETF",
       "H4 "+(h4Swing>0?"BULL":(h4Swing<0?"BEAR":"MIXED"))+
       " | H1 "+(h1Swing>0?"BULL":(h1Swing<0?"BEAR":"MIXED"))+
       " | M15 "+(m15Swing>0?"BULL":(m15Swing<0?"BEAR":"MIXED")),
-      329,560,structureColor,8);
+      structureX+9,structureY+27,structureColor,8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURELIVE","LIVE M15: "+liveM15Text,
-      329,577,quoteColor,8);
+      structureX+9,structureY+44,quoteColor,8);
    int dashSymbolIndex=-1;
    for(int di=0;di<ArraySize(powerSymbols);di++)if(powerSymbols[di]==symbol){dashSymbolIndex=di;break;}
    string entryStateText=(algoOn?"WAIT / CHECKING ENTRY CONDITIONS":"ALGO OFF / ENTRY DISABLED");
@@ -1480,14 +1484,14 @@ void powerDashboardRefresh(bool force=false){
    }
    color entryStateColor=(StringFind(entryStateText,"ENTRY SENT")==0?bull:
       (StringFind(entryStateText,"BLOCKED")==0||StringFind(entryStateText,"FAILED")==0?bear:neutral));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYSTATE",entryStateText,329,595,entryStateColor,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYSTATE",entryStateText,structureX+9,structureY+62,entryStateColor,8);
    string detailLine1=StringSubstr(entryDetailText,0,38);
    string detailLine2=(StringLen(entryDetailText)>38?StringSubstr(entryDetailText,38,38):"");
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL1",detailLine1,329,614,C'190,205,220',7);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL2",detailLine2,329,630,C'190,205,220',7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL1",detailLine1,structureX+9,structureY+81,C'190,205,220',7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL2",detailLine2,structureX+9,structureY+97,C'190,205,220',7);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYNOTE",
       "ENTRY READY only when live trigger conditions are confirmed.",
-      329,651,C'165,180,200',7);
+      structureX+9,structureY+116,C'165,180,200',7);
 
 
    // The three live candle cards are displayed at the top of the dashboard.
@@ -4307,14 +4311,8 @@ void powerUpdateTrailingTPChart(){
    int digits=(int)SymbolInfoInteger(chartSymbol,SYMBOL_DIGITS);
    double tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_TRADE_TICK_SIZE);
 
-   // Right-edge live quote label. Presentation only; it never feeds trading logic.
-   MqlTick chartQuote;
-   if(SymbolInfoTick(chartSymbol,chartQuote)&&chartQuote.bid>0.0){
-      string currentLabel="RAYYAN_RIGHT_PRICE_CURRENT";
-      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=currentLabel;
-      powerRightChartPriceLabel(currentLabel,"PRICE "+DoubleToString(chartQuote.bid,digits),
-                                chartQuote.bid,clrGold);
-   }
+   // Remove the old moving-price label; keep only entry and TP guides.
+   ObjectDelete(0,"RAYYAN_RIGHT_PRICE_CURRENT");
    if(tickSize<=0.0)tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_POINT);
 
     // Dynamic S/R levels remain TP2 confirmation references only; display is presentation-only.
@@ -4340,8 +4338,8 @@ void powerUpdateTrailingTPChart(){
           ObjectSetDouble(0,srName,OBJPROP_PRICE,srPrices[sk]);
           ObjectSetInteger(0,srName,OBJPROP_COLOR,srColors[sk]);
           ObjectSetInteger(0,srName,OBJPROP_STYLE,STYLE_SOLID);
-          ObjectSetInteger(0,srName,OBJPROP_WIDTH,2);
-          ObjectSetInteger(0,srName,OBJPROP_BACK,false);
+          ObjectSetInteger(0,srName,OBJPROP_WIDTH,1);
+          ObjectSetInteger(0,srName,OBJPROP_BACK,true);
           ObjectSetInteger(0,srName,OBJPROP_SELECTABLE,false);
           ObjectSetInteger(0,srName,OBJPROP_HIDDEN,false);
           ObjectDelete(0,srOldLabel);
@@ -4414,8 +4412,8 @@ for(int i=PositionsTotal()-1;i>=0;i--){
          ObjectSetDouble(0,lineNames[q],OBJPROP_PRICE,levels[q]);
          ObjectSetInteger(0,lineNames[q],OBJPROP_COLOR,lineColors[q]);
          ObjectSetInteger(0,lineNames[q],OBJPROP_STYLE,(q==0?STYLE_SOLID:STYLE_DASH));
-         ObjectSetInteger(0,lineNames[q],OBJPROP_WIDTH,3);
-         ObjectSetInteger(0,lineNames[q],OBJPROP_BACK,false);
+         ObjectSetInteger(0,lineNames[q],OBJPROP_WIDTH,1);
+         ObjectSetInteger(0,lineNames[q],OBJPROP_BACK,true);
          ObjectSetInteger(0,lineNames[q],OBJPROP_SELECTABLE,false);
          ObjectSetInteger(0,lineNames[q],OBJPROP_SELECTED,false);
          ObjectSetInteger(0,lineNames[q],OBJPROP_HIDDEN,false);
