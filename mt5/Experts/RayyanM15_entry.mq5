@@ -1326,7 +1326,8 @@ void powerDashboardRefresh(bool force=false){
    color statusColor=(algoOn?bull:C'245,170,85');
 
    // Solid foreground panel masks all chart candles and objects behind the dashboard.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,690,panel,C'83,101,125');
+   // Widen dashboard for a dedicated lower-right market-structure area.
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,610,690,panel,C'83,101,125');
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483647);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN  /  POWERFULL",19,27,clrWhite,11);
@@ -1447,18 +1448,18 @@ void powerDashboardRefresh(bool force=false){
       (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),182,495,
       (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),13);
 
-   // Detailed, read-only market-structure and entry-state footer.
-   // It displays the existing strategy state; it does not calculate or alter trade signals.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRUCTUREFOOTER",18,535,282,140,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTUREHEAD","MARKET STRUCTURE  /  ENTRY STATUS",27,542,clrWhite,9);
+   // Detailed, read-only market structure is placed at the LOWER-RIGHT of the control panel.
+   // Existing strategy state only; this layout does not calculate or alter trade signals.
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRUCTUREFOOTER",320,535,282,140,card,edge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTUREHEAD","MARKET STRUCTURE  /  ENTRY STATUS",329,542,clrWhite,9);
    string liveM15Text=(m15Direction>0?"GREEN / BULLISH":(m15Direction<0?"RED / BEARISH":"DOJI / NEUTRAL"));
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURETF",
       "H4 "+(h4Swing>0?"BULL":(h4Swing<0?"BEAR":"MIXED"))+
-      "  |  H1 "+(h1Swing>0?"BULL":(h1Swing<0?"BEAR":"MIXED"))+
-      "  |  M15 SWING "+(m15Swing>0?"BULL":(m15Swing<0?"BEAR":"MIXED")),
-      27,560,structureColor,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURELIVE","LIVE M15 CANDLE: "+liveM15Text,
-      27,577,quoteColor,8);
+      " | H1 "+(h1Swing>0?"BULL":(h1Swing<0?"BEAR":"MIXED"))+
+      " | M15 "+(m15Swing>0?"BULL":(m15Swing<0?"BEAR":"MIXED")),
+      329,560,structureColor,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURELIVE","LIVE M15: "+liveM15Text,
+      329,577,quoteColor,8);
    int dashSymbolIndex=-1;
    for(int di=0;di<ArraySize(powerSymbols);di++)if(powerSymbols[di]==symbol){dashSymbolIndex=di;break;}
    string entryStateText=(algoOn?"WAIT / CHECKING ENTRY CONDITIONS":"ALGO OFF / ENTRY DISABLED");
@@ -1479,14 +1480,15 @@ void powerDashboardRefresh(bool force=false){
    }
    color entryStateColor=(StringFind(entryStateText,"ENTRY SENT")==0?bull:
       (StringFind(entryStateText,"BLOCKED")==0||StringFind(entryStateText,"FAILED")==0?bear:neutral));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYSTATE",entryStateText,27,595,entryStateColor,8);
-   string detailLine1=StringSubstr(entryDetailText,0,74);
-   string detailLine2=(StringLen(entryDetailText)>74?StringSubstr(entryDetailText,74,74):"");
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL1",detailLine1,27,614,C'190,205,220',7);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL2",detailLine2,27,630,C'190,205,220',7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYSTATE",entryStateText,329,595,entryStateColor,8);
+   string detailLine1=StringSubstr(entryDetailText,0,38);
+   string detailLine2=(StringLen(entryDetailText)>38?StringSubstr(entryDetailText,38,38):"");
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL1",detailLine1,329,614,C'190,205,220',7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL2",detailLine2,329,630,C'190,205,220',7);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYNOTE",
-      "ENTRY READY hanya saat syarat trigger live benar-benar terpenuhi.",
-      27,651,C'165,180,200',7);
+      "ENTRY READY only when live trigger conditions are confirmed.",
+      329,651,C'165,180,200',7);
+
 
    // The three live candle cards are displayed at the top of the dashboard.
 
