@@ -1447,22 +1447,21 @@ void powerDashboardRefresh(bool force=false){
       (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),182,495,
       (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),13);
 
-   // Separate read-only market-structure card at the lower-right of the chart.
-   // Coordinates follow chart dimensions; trading signals and state remain unchanged.
-   int structureChartWidth=(int)ChartGetInteger(0,CHART_WIDTH_IN_PIXELS,0);
-   int structureChartHeight=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
-   int structureX=MathMax(316,structureChartWidth-310);
-   int structureY=MathMax(18,structureChartHeight-158);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRUCTUREFOOTER",structureX,structureY,300,140,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTUREHEAD","MARKET STRUCTURE  /  ENTRY STATUS",structureX+9,structureY+8,clrWhite,9);
+   // Keep market structure beside the control dashboard, never over the chart's
+   // right-edge entry/support/resistance price boxes.
+   // The control panel ends at x=314; this card starts after a small 8px gap.
+   int structureX=322;
+   int structureY=18;
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRUCTUREFOOTER",structureX,structureY,330,164,card,edge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTUREHEAD","MARKET STRUCTURE  /  ENTRY STATUS",structureX+11,structureY+9,clrWhite,11);
    string liveM15Text=(m15Direction>0?"GREEN / BULLISH":(m15Direction<0?"RED / BEARISH":"DOJI / NEUTRAL"));
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURETF",
       "H4 "+(h4Swing>0?"BULL":(h4Swing<0?"BEAR":"MIXED"))+
       " | H1 "+(h1Swing>0?"BULL":(h1Swing<0?"BEAR":"MIXED"))+
       " | M15 "+(m15Swing>0?"BULL":(m15Swing<0?"BEAR":"MIXED")),
-      structureX+9,structureY+27,structureColor,8);
+      structureX+11,structureY+32,structureColor,10);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURELIVE","LIVE M15: "+liveM15Text,
-      structureX+9,structureY+44,quoteColor,8);
+      structureX+11,structureY+54,quoteColor,10);
    int dashSymbolIndex=-1;
    for(int di=0;di<ArraySize(powerSymbols);di++)if(powerSymbols[di]==symbol){dashSymbolIndex=di;break;}
    string entryStateText=(algoOn?"WAIT / CHECKING ENTRY CONDITIONS":"ALGO OFF / ENTRY DISABLED");
@@ -1483,14 +1482,14 @@ void powerDashboardRefresh(bool force=false){
    }
    color entryStateColor=(StringFind(entryStateText,"ENTRY SENT")==0?bull:
       (StringFind(entryStateText,"BLOCKED")==0||StringFind(entryStateText,"FAILED")==0?bear:neutral));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYSTATE",entryStateText,structureX+9,structureY+62,entryStateColor,8);
-   string detailLine1=StringSubstr(entryDetailText,0,38);
-   string detailLine2=(StringLen(entryDetailText)>38?StringSubstr(entryDetailText,38,38):"");
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL1",detailLine1,structureX+9,structureY+81,C'190,205,220',7);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL2",detailLine2,structureX+9,structureY+97,C'190,205,220',7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYSTATE",entryStateText,structureX+11,structureY+76,entryStateColor,10);
+   string detailLine1=StringSubstr(entryDetailText,0,44);
+   string detailLine2=(StringLen(entryDetailText)>44?StringSubstr(entryDetailText,44,44):"");
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL1",detailLine1,structureX+11,structureY+99,C'190,205,220',9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL2",detailLine2,structureX+11,structureY+117,C'190,205,220',9);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYNOTE",
       "ENTRY READY only when live trigger conditions are confirmed.",
-      structureX+9,structureY+116,C'165,180,200',7);
+      structureX+11,structureY+140,C'165,180,200',8);
 
 
    // The three live candle cards are displayed at the top of the dashboard.
@@ -4266,7 +4265,7 @@ for(int i=PositionsTotal()-1;i>=0;i--){
       double entry=PositionGetDouble(POSITION_PRICE_OPEN);
       string entryRightLabel="RAYYAN_RIGHT_PRICE_ENTRY_"+suffix;
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=entryRightLabel;
-      powerRightChartPriceLabel(entryRightLabel,
+      powerRightChartPriceBox(entryRightLabel,
          (isBuy?"BUY":"SELL")+" ENTRY #"+suffix+" "+DoubleToString(entry,digits),
          entry,(isBuy?clrLimeGreen:clrTomato));
 
