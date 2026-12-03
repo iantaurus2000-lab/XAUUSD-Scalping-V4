@@ -1058,6 +1058,49 @@ void powerRightChartPriceLabel(string name,string value,double price,color clr){
    ObjectSetString(0,name,OBJPROP_FONT,"Arial Bold");
    ObjectSetString(0,name,OBJPROP_TEXT,value);
 }
+void powerRightChartPriceBox(string name,string value,double price,color clr){
+   if(price<=0.0){ObjectDelete(0,name+"_BOX");ObjectDelete(0,name+"_TEXT");return;}
+   datetime labelTime=iTime(_Symbol,PERIOD_CURRENT,0);
+   if(labelTime<=0)labelTime=TimeCurrent();
+   int chartX=0,chartY=0;
+   if(!ChartTimePriceToXY(0,0,labelTime,price,chartX,chartY)){
+      ObjectDelete(0,name+"_BOX");ObjectDelete(0,name+"_TEXT");return;
+   }
+   int chartHeight=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
+   if(chartY<0||chartY>=chartHeight){
+      ObjectDelete(0,name+"_BOX");ObjectDelete(0,name+"_TEXT");return;
+   }
+   int y=MathMax(1,MathMin(chartHeight-22,chartY-10));
+   string boxName=name+"_BOX",textName=name+"_TEXT";
+   if(ObjectFind(0,boxName)<0&&!ObjectCreate(0,boxName,OBJ_RECTANGLE_LABEL,0,0,0))return;
+   ObjectSetInteger(0,boxName,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
+   ObjectSetInteger(0,boxName,OBJPROP_XDISTANCE,5);
+   ObjectSetInteger(0,boxName,OBJPROP_YDISTANCE,y);
+   ObjectSetInteger(0,boxName,OBJPROP_XSIZE,154);
+   ObjectSetInteger(0,boxName,OBJPROP_YSIZE,21);
+   ObjectSetInteger(0,boxName,OBJPROP_BGCOLOR,clr);
+   ObjectSetInteger(0,boxName,OBJPROP_COLOR,clr);
+   ObjectSetInteger(0,boxName,OBJPROP_BORDER_TYPE,BORDER_FLAT);
+   ObjectSetInteger(0,boxName,OBJPROP_BACK,false);
+   ObjectSetInteger(0,boxName,OBJPROP_ZORDER,10024);
+   ObjectSetInteger(0,boxName,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,boxName,OBJPROP_SELECTED,false);
+   ObjectSetInteger(0,boxName,OBJPROP_HIDDEN,true);
+   if(ObjectFind(0,textName)<0&&!ObjectCreate(0,textName,OBJ_LABEL,0,0,0))return;
+   ObjectSetInteger(0,textName,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
+   ObjectSetInteger(0,textName,OBJPROP_ANCHOR,ANCHOR_RIGHT_UPPER);
+   ObjectSetInteger(0,textName,OBJPROP_XDISTANCE,11);
+   ObjectSetInteger(0,textName,OBJPROP_YDISTANCE,y+3);
+   ObjectSetInteger(0,textName,OBJPROP_COLOR,clrWhite);
+   ObjectSetInteger(0,textName,OBJPROP_FONTSIZE,8);
+   ObjectSetString(0,textName,OBJPROP_FONT,"Arial Bold");
+   ObjectSetString(0,textName,OBJPROP_TEXT,value);
+   ObjectSetInteger(0,textName,OBJPROP_BACK,false);
+   ObjectSetInteger(0,textName,OBJPROP_ZORDER,10025);
+   ObjectSetInteger(0,textName,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,textName,OBJPROP_SELECTED,false);
+   ObjectSetInteger(0,textName,OBJPROP_HIDDEN,true);
+}
 void powerDashboardLabel(string name,string value,int x,int y,color clr,int size=9){
    if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_LABEL,0,0,0);
    ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
@@ -4278,43 +4321,41 @@ void powerUpdateTrailingTPChart(){
    }
    if(tickSize<=0.0)tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_POINT);
 
-   // Visible dynamic support/resistance from latest confirmed swing pivots.
-   // Closed-bar levels are TP2 confirmation references, never entry filters.
-   ENUM_TIMEFRAMES srTfs[3]={PERIOD_M15,PERIOD_H1,PERIOD_H4};
-   string srTfNames[3]={"M15","H1","H4"};
-   string srKinds[2]={"SUPPORT","RESISTANCE"};
-   color srColors[2]={clrDodgerBlue,clrOrangeRed};
-   for(int st=0;st<3;st++){
-      double srSupport=0.0,srResistance=0.0,srClose=0.0;
-      bool srReady=powerLatestSwingLevels(chartSymbol,srTfs[st],srSupport,srResistance,srClose);
-      double srPrices[2]={srSupport,srResistance};
-      for(int sk=0;sk<2;sk++){
-         string srName="RAYYAN_DYNAMIC_SR_"+srTfNames[st]+"_"+srKinds[sk];
-         string srLabel=srName+"_LABEL";
-         if(!srReady||srPrices[sk]<=0.0){ObjectDelete(0,srName);ObjectDelete(0,srLabel);continue;}
-         if(ObjectFind(0,srName)<0)ObjectCreate(0,srName,OBJ_HLINE,0,0,srPrices[sk]);
-         ObjectSetDouble(0,srName,OBJPROP_PRICE,srPrices[sk]);
-         ObjectSetInteger(0,srName,OBJPROP_COLOR,srColors[sk]);
-         ObjectSetInteger(0,srName,OBJPROP_STYLE,(st==0?STYLE_DOT:STYLE_DASH));
-         ObjectSetInteger(0,srName,OBJPROP_WIDTH,(st==2?2:1));
-         ObjectSetInteger(0,srName,OBJPROP_BACK,true);
-         ObjectSetInteger(0,srName,OBJPROP_SELECTABLE,false);
-         ObjectSetInteger(0,srName,OBJPROP_HIDDEN,false);
-         datetime srTime=iTime(chartSymbol,PERIOD_CURRENT,0);
-         if(srTime<=0)srTime=TimeCurrent();
-         if(ObjectFind(0,srLabel)<0)ObjectCreate(0,srLabel,OBJ_TEXT,0,srTime,srPrices[sk]);
-         ObjectMove(0,srLabel,0,srTime,srPrices[sk]);
-         ObjectSetInteger(0,srLabel,OBJPROP_COLOR,srColors[sk]);
-         ObjectSetInteger(0,srLabel,OBJPROP_FONTSIZE,8);
-         ObjectSetInteger(0,srLabel,OBJPROP_ANCHOR,ANCHOR_LEFT);
-         ObjectSetInteger(0,srLabel,OBJPROP_BACK,true);
-         ObjectSetInteger(0,srLabel,OBJPROP_SELECTABLE,false);
-         ObjectSetInteger(0,srLabel,OBJPROP_HIDDEN,false);
-         ObjectSetString(0,srLabel,OBJPROP_TEXT," "+srTfNames[st]+" "+srKinds[sk]+" "+DoubleToString(srPrices[sk],digits));
-      }
-   }
+    // Dynamic S/R levels remain TP2 confirmation references only; display is presentation-only.
+    // Draw continuous horizontal levels and filled, right-edge price boxes.
+    ENUM_TIMEFRAMES srTfs[3]={PERIOD_M15,PERIOD_H1,PERIOD_H4};
+    string srTfNames[3]={"M15","H1","H4"};
+    string srKinds[2]={"SUPPORT","RESISTANCE"};
+    color srColors[2]={clrDodgerBlue,clrOrangeRed};
+    for(int st=0;st<3;st++){
+       double srSupport=0.0,srResistance=0.0,srClose=0.0;
+       bool srReady=powerLatestSwingLevels(chartSymbol,srTfs[st],srSupport,srResistance,srClose);
+       double srPrices[2]={srSupport,srResistance};
+       for(int sk=0;sk<2;sk++){
+          string srName="RAYYAN_DYNAMIC_SR_"+srTfNames[st]+"_"+srKinds[sk];
+          string srOldLabel=srName+"_LABEL";
+          string srBoxName=srName+"_RIGHT";
+          if(!srReady||srPrices[sk]<=0.0){
+             ObjectDelete(0,srName);ObjectDelete(0,srOldLabel);
+             ObjectDelete(0,srBoxName+"_BOX");ObjectDelete(0,srBoxName+"_TEXT");
+             continue;
+          }
+          if(ObjectFind(0,srName)<0)ObjectCreate(0,srName,OBJ_HLINE,0,0,srPrices[sk]);
+          ObjectSetDouble(0,srName,OBJPROP_PRICE,srPrices[sk]);
+          ObjectSetInteger(0,srName,OBJPROP_COLOR,srColors[sk]);
+          ObjectSetInteger(0,srName,OBJPROP_STYLE,STYLE_SOLID);
+          ObjectSetInteger(0,srName,OBJPROP_WIDTH,2);
+          ObjectSetInteger(0,srName,OBJPROP_BACK,false);
+          ObjectSetInteger(0,srName,OBJPROP_SELECTABLE,false);
+          ObjectSetInteger(0,srName,OBJPROP_HIDDEN,false);
+          ObjectDelete(0,srOldLabel);
+          powerRightChartPriceBox(srBoxName,
+             srTfNames[st]+" "+srKinds[sk]+" "+DoubleToString(srPrices[sk],digits),
+             srPrices[sk],srColors[sk]);
+       }
+    }
 
-   for(int i=PositionsTotal()-1;i>=0;i--){
+for(int i=PositionsTotal()-1;i>=0;i--){
       ulong ticket=PositionGetTicket(i);
       if(ticket==0||!PositionSelectByTicket(ticket))continue;
       if(PositionGetString(POSITION_SYMBOL)!=chartSymbol||
