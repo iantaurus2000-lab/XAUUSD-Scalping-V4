@@ -240,19 +240,21 @@ jobs:
           $binaryHash = (Get-FileHash 'build\ea\RayyanM15_entry.ex5' -Algorithm SHA256).Hash.ToLowerInvariant()
           $sourceHash = (Get-FileHash 'build\ea\RayyanM15_entry.mq5' -Algorithm SHA256).Hash.ToLowerInvariant()
           $reportLines = @(
-            '# RAYYAN_REPORT'
-            ''
-            "Status: SUCCESS"
-            "EA Build: #$eaBuild"
-            'Title: RayyanM15_entry — M15 Entry EA'
-            'Source file: RayyanM15_entry.mq5'
-            'Branch: RAYYAN'
-            'Compile: 0 errors, 0 warnings'
-            "Source commit: $sourceCommit"
-            "Source link: $sourceUrl"
-            "Build run: $workflowUrl"
-            "SHA256 MQ5: $sourceHash"
-            "SHA256 EX5: $binaryHash"
+            '> **RAYYAN EA BUILD REPORT**'
+            '>'
+            "> Commit: $sourceCommit"
+            '>'
+            "> Paket revisi EA #$eaBuild sudah berhasil dibuat."
+            '>'
+            "> [Unduh paket EA #$eaBuild]($workflowUrl)"
+            '>'
+            "> [Lihat source RayyanM15_entry.mq5]($sourceUrl)"
+            '>'
+            "> Source commit: $sourceCommit"
+            '>'
+            '> Compile: 0 errors, 0 warnings'
+            '>'
+            "> Lihat riwayat build: $workflowUrl"
           )
           Set-Content -Path 'build\ea\RAYYAN_REPORT.md' -Value $reportLines -Encoding utf8
           if (-not (Test-Path 'build\ea\RAYYAN_REPORT.md')) { throw 'RAYYAN_REPORT.md is missing.' }
