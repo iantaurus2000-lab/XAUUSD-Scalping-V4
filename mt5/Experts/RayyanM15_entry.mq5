@@ -1051,7 +1051,7 @@ void powerRightChartPriceLabel(string name,string value,double price,color clr){
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
    ObjectSetInteger(0,name,OBJPROP_FONTSIZE,9);
    ObjectSetInteger(0,name,OBJPROP_ZORDER,10020);
-   ObjectSetInteger(0,name,OBJPROP_BACK,true);
+   ObjectSetInteger(0,name,OBJPROP_BACK,false);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_SELECTED,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
@@ -2612,7 +2612,7 @@ void drawEmaSegments(int handle,string prefix,bool enabled,color lineColor){
       ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
       ObjectSetInteger(0,name,OBJPROP_SELECTED,false);
       ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-      ObjectSetInteger(0,name,OBJPROP_BACK,false);
+      ObjectSetInteger(0,name,OBJPROP_BACK,true);
    }
 }
 
@@ -2637,6 +2637,7 @@ void drawLevel(string name,double price,color c){
    ObjectSetInteger(0,name,OBJPROP_STYLE,STYLE_DASH);
    ObjectSetInteger(0,name,OBJPROP_WIDTH,1);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+    ObjectSetInteger(0,name,OBJPROP_BACK,true);
 }
 
 /* =========================================================================
