@@ -1051,7 +1051,7 @@ void powerRightChartPriceLabel(string name,string value,double price,color clr){
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
    ObjectSetInteger(0,name,OBJPROP_FONTSIZE,9);
    ObjectSetInteger(0,name,OBJPROP_ZORDER,10020);
-   ObjectSetInteger(0,name,OBJPROP_BACK,false);
+   ObjectSetInteger(0,name,OBJPROP_BACK,true);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_SELECTED,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
@@ -4424,7 +4424,7 @@ for(int i=PositionsTotal()-1;i>=0;i--){
                ObjectSetInteger(0,labelNames[q],OBJPROP_ANCHOR,ANCHOR_LEFT);
                ObjectSetInteger(0,labelNames[q],OBJPROP_FONTSIZE,10);
                ObjectSetString(0,labelNames[q],OBJPROP_FONT,"Arial Bold");
-               ObjectSetInteger(0,labelNames[q],OBJPROP_BACK,false);
+               ObjectSetInteger(0,labelNames[q],OBJPROP_BACK,true);
                ObjectSetInteger(0,labelNames[q],OBJPROP_SELECTABLE,false);
                ObjectSetInteger(0,labelNames[q],OBJPROP_HIDDEN,false);
                changed=true;
