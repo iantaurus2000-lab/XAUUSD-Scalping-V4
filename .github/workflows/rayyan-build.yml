@@ -20,7 +20,7 @@ on:
       ea_build_number:
         description: 'Nomor revisi EA (bukan nomor run GitHub Actions)'
         required: true
-        default: '198'
+        default: '199'
         type: string
 
 permissions:
@@ -193,10 +193,11 @@ jobs:
           if ($entryStart -lt 0 -or $entryEnd -le $entryStart) { throw 'RayyanM15_entry function boundaries are missing.' }
           $entryBody = $m15Source.Substring($entryStart, $entryEnd - $entryStart)
           if ($entryBody -match 'PERIOD_M5|\bM5\b|\bm5\b') { throw 'M5 reference remains inside the M15 entry function.' }
-          foreach ($required in @('powerCachedConsensusStructure(index,symbol)', 'PERIOD_M15', 'powerM15EntryLastTickMs[index]', 'buyLayerExtremeNow', 'sellLayerExtremeNow', 'D1_LAYER_PRICE_DUPLICATE')) {
+          foreach ($required in @('powerCachedConsensusStructure(index,symbol)', 'PERIOD_M15', 'powerM15EntryLastTickMs[index]', 'buyLayerPriceImproved', 'sellLayerPriceImproved', 'buyLayerContinuationAtWick', 'sellLayerContinuationAtWick', 'buyWickWeakening', 'sellWickWeakening', 'D1_LAYER_PRICE_DUPLICATE')) {
             if (-not $entryBody.Contains($required)) { throw "M15 entry requirement missing: $required" }
           }
-          Write-Host 'M15 entry isolation and H4/H1 structure filter verified.'
+          if ($entryBody.Contains('buyLayerExtremeNow') -or $entryBody.Contains('sellLayerExtremeNow')) { throw 'Obsolete wick-touch trigger returned; weakening trigger must remain active.' }
+          Write-Host 'M15 weakening trigger, #198 better-price cross-candle continuation, duplicate guard, and H4/H1 structure filter verified.'
       - name: Compile M15 EA only
         shell: pwsh
         run: |
@@ -229,7 +230,7 @@ jobs:
       - name: Create concise RAYYAN_REPORT and EA package
         shell: pwsh
         env:
-          EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '198' }}
+          EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '199' }}
         run: |
           $eaBuild = "$env:EA_BUILD_NUMBER".Trim()
           if ($eaBuild -notmatch '^[0-9]+$') { throw "Invalid EA build number: $eaBuild" }
