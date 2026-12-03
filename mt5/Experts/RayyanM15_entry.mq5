@@ -895,6 +895,102 @@ void powerRecordTrendContext(ulong deal){
       " net=",DoubleToString(realizedNet,2)," entry_context=",powerTrendContextName(contextCode)," reason=",closeReason);
 }
 
+void powerDrawClosedTradeBox(ulong positionId,string symbol){
+   if(positionId==0||symbol!=_Symbol)return;
+   string doneKey="PW_CHART_CLOSE_"+(string)positionId;
+   if(GlobalVariableCheck(doneKey))return;
+   if(!HistorySelectByPosition(positionId))return;
+   double realizedNet=0.0,exitVolume=0.0,weightedExitPrice=0.0;
+   datetime lastExitTime=0;
+   int positionSide=0;
+   int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+   for(int i=0;i<HistoryDealsTotal();i++){
+      ulong deal=HistoryDealGetTicket(i);
+      if(deal==0)continue;
+      ENUM_DEAL_ENTRY entry=(ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal,DEAL_ENTRY);
+      ENUM_DEAL_TYPE type=(ENUM_DEAL_TYPE)HistoryDealGetInteger(deal,DEAL_TYPE);
+      realizedNet+=HistoryDealGetDouble(deal,DEAL_PROFIT)+HistoryDealGetDouble(deal,DEAL_SWAP)+
+                   HistoryDealGetDouble(deal,DEAL_COMMISSION)+HistoryDealGetDouble(deal,DEAL_FEE);
+      if(positionSide==0&&(entry==DEAL_ENTRY_IN||entry==DEAL_ENTRY_INOUT)){
+         if(type==DEAL_TYPE_BUY)positionSide=1;
+         else if(type==DEAL_TYPE_SELL)positionSide=-1;
+      }
+      if(entry==DEAL_ENTRY_OUT||entry==DEAL_ENTRY_OUT_BY||entry==DEAL_ENTRY_INOUT){
+         double volume=HistoryDealGetDouble(deal,DEAL_VOLUME);
+         exitVolume+=volume;
+         weightedExitPrice+=HistoryDealGetDouble(deal,DEAL_PRICE)*volume;
+         datetime dealTime=(datetime)HistoryDealGetInteger(deal,DEAL_TIME);
+         if(dealTime>lastExitTime)lastExitTime=dealTime;
+      }
+   }
+   if(exitVolume<=0.0||lastExitTime<=0)return;
+   // Wait until the entire position is closed; partial exits do not create a final result box.
+   for(int p=PositionsTotal()-1;p>=0;p--){
+      ulong ticket=PositionGetTicket(p);
+      if(ticket==0||!PositionSelectByTicket(ticket))continue;
+      if((ulong)PositionGetInteger(POSITION_IDENTIFIER)==positionId)return;
+   }
+   if(positionSide==0){
+      for(int j=HistoryDealsTotal()-1;j>=0;j--){
+         ulong deal=HistoryDealGetTicket(j);
+         if(deal==0)continue;
+         ENUM_DEAL_ENTRY entry=(ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal,DEAL_ENTRY);
+         if(entry!=DEAL_ENTRY_OUT&&entry!=DEAL_ENTRY_OUT_BY&&entry!=DEAL_ENTRY_INOUT)continue;
+         ENUM_DEAL_TYPE type=(ENUM_DEAL_TYPE)HistoryDealGetInteger(deal,DEAL_TYPE);
+         if(type==DEAL_TYPE_SELL){positionSide=1;break;}
+         if(type==DEAL_TYPE_BUY){positionSide=-1;break;}
+      }
+   }
+   double closePrice=weightedExitPrice/exitVolume;
+   int chartX=0,chartY=0;
+   if(!ChartTimePriceToXY(0,0,lastExitTime,closePrice,chartX,chartY))return;
+   int chartWidth=(int)ChartGetInteger(0,CHART_WIDTH_IN_PIXELS,0);
+   int chartHeight=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
+   if(chartX<0||chartX>=chartWidth||chartY<0||chartY>=chartHeight)return;
+   bool isWin=(realizedNet>0.0);
+   color resultColor=(isWin?clrLimeGreen:clrRed);
+   string sideText=(positionSide>0?"BUY":(positionSide<0?"SELL":"TRADE"));
+   string suffix=(string)positionId;
+   string boxName="RAYYAN_CLOSE_BOX_"+suffix;
+   string textName="RAYYAN_CLOSE_TXT_"+suffix;
+   int boxX=MathMax(0,MathMin(chartWidth-154,chartX+10));
+   int boxY=MathMax(0,MathMin(chartHeight-34,chartY-17));
+   if(ObjectCreate(0,boxName,OBJ_RECTANGLE_LABEL,0,0,0)){
+      ObjectSetInteger(0,boxName,OBJPROP_CORNER,CORNER_LEFT_UPPER);
+      ObjectSetInteger(0,boxName,OBJPROP_XDISTANCE,boxX);
+      ObjectSetInteger(0,boxName,OBJPROP_YDISTANCE,boxY);
+      ObjectSetInteger(0,boxName,OBJPROP_XSIZE,150);
+      ObjectSetInteger(0,boxName,OBJPROP_YSIZE,28);
+      ObjectSetInteger(0,boxName,OBJPROP_BGCOLOR,clrBlack);
+      ObjectSetInteger(0,boxName,OBJPROP_COLOR,resultColor);
+      ObjectSetInteger(0,boxName,OBJPROP_BORDER_TYPE,BORDER_FLAT);
+      ObjectSetInteger(0,boxName,OBJPROP_BACK,false);
+      ObjectSetInteger(0,boxName,OBJPROP_ZORDER,10030);
+      ObjectSetInteger(0,boxName,OBJPROP_SELECTABLE,false);
+      ObjectSetInteger(0,boxName,OBJPROP_SELECTED,false);
+      ObjectSetInteger(0,boxName,OBJPROP_HIDDEN,false);
+   }
+   if(ObjectCreate(0,textName,OBJ_LABEL,0,0,0)){
+      ObjectSetInteger(0,textName,OBJPROP_CORNER,CORNER_LEFT_UPPER);
+      ObjectSetInteger(0,textName,OBJPROP_XDISTANCE,boxX+6);
+      ObjectSetInteger(0,textName,OBJPROP_YDISTANCE,boxY+6);
+      ObjectSetInteger(0,textName,OBJPROP_COLOR,resultColor);
+      ObjectSetInteger(0,textName,OBJPROP_FONTSIZE,9);
+      ObjectSetString(0,textName,OBJPROP_FONT,"Arial Bold");
+      ObjectSetString(0,textName,OBJPROP_TEXT,sideText+" CLOSE "+DoubleToString(closePrice,digits));
+      ObjectSetInteger(0,textName,OBJPROP_BACK,false);
+      ObjectSetInteger(0,textName,OBJPROP_ZORDER,10031);
+      ObjectSetInteger(0,textName,OBJPROP_SELECTABLE,false);
+      ObjectSetInteger(0,textName,OBJPROP_SELECTED,false);
+      ObjectSetInteger(0,textName,OBJPROP_HIDDEN,false);
+   }
+   GlobalVariableSet(doneKey,(double)TimeCurrent());
+   ChartRedraw(0);
+   Print("RAYYAN CHART CLOSE BOX position_id=",positionId," side=",sideText,
+      " outcome=",(isWin?"WIN":"LOSS")," close_price=",DoubleToString(closePrice,digits),
+      " net=",DoubleToString(realizedNet,2));
+}
+
 void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &request,const MqlTradeResult &result){
    if(trans.type!=TRADE_TRANSACTION_DEAL_ADD||trans.deal==0)return;
    if(!HistoryDealSelect(trans.deal))return;
@@ -923,7 +1019,10 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
    powerAppendDealRecord(trans.deal);
    if(dealMagic==POWERFULL_MAGIC)
       powerCaptureEntryCandle(trans.deal); // Entry diagnostics only; never gates or delays an order.
-   powerRecordTrendContext(trans.deal); // Trend observation only; never gates or delays trading.
+   powerRecordTrendContext(trans.deal);
+   if(dealEntry==DEAL_ENTRY_OUT||dealEntry==DEAL_ENTRY_OUT_BY||dealEntry==DEAL_ENTRY_INOUT)
+      powerDrawClosedTradeBox(positionId,trans.symbol); // Chart annotation only; no trade logic changes.
+ // Trend observation only; never gates or delays trading.
 }
 
 
