@@ -968,7 +968,7 @@ void powerDashboardLabel(string name,string value,int x,int y,color clr,int size
    ObjectSetInteger(0,name,OBJPROP_ZORDER,10050);
    ObjectSetInteger(0,name,OBJPROP_BACK,false);
    ObjectSetInteger(0,name,OBJPROP_FONTSIZE,size);
-   ObjectSetString(0,name,OBJPROP_FONT,"Arial");
+   ObjectSetString(0,name,OBJPROP_FONT,"Arial Bold");
    ObjectSetString(0,name,OBJPROP_TEXT,value);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
@@ -1184,7 +1184,7 @@ void powerDashboardRefresh(bool force=false){
    color statusColor=(algoOn?bull:C'245,170,85');
 
    // Solid foreground panel masks all chart candles and objects behind the dashboard.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,590,panel,C'83,101,125');
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,690,panel,C'83,101,125');
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483647);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN  /  POWERFULL",19,27,clrWhite,11);
@@ -1230,12 +1230,11 @@ void powerDashboardRefresh(bool force=false){
    int h4Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H4);
    int h1Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H1);
    int m15Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_M15);
-   string structureSummary="SWING H4 "+(h4Swing>0?"BULL":(h4Swing<0?"BEAR":"MIXED"))+
-      " | H1 "+(h1Swing>0?"BULL":(h1Swing<0?"BEAR":"MIXED"))+
-      " | M15 "+(m15Swing>0?"BULL":(m15Swing<0?"BEAR":"MIXED"));
+   string structureSummary="SWING H4 "+(h4Swing>0?"BULLISH":(h4Swing<0?"BEARISH":"MIXED"))+
+      " | H1 "+(h1Swing>0?"BULLISH":(h1Swing<0?"BEARISH":"MIXED"))+
+      " | M15 "+(m15Swing>0?"BULLISH":(m15Swing<0?"BEARISH":"MIXED"));
    color structureColor=(h4Swing!=0&&h4Swing==h1Swing?(h4Swing>0?bull:bear):neutral);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURE",structureSummary,19,180,structureColor,7);
-
+   ObjectDelete(0,RAYYAN_DASH_PREFIX+"STRUCTURE"); // Full structure readout is relocated to the bottom status panel.
 
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STATHEAD","SESSION PERFORMANCE",19,190,C'185,200,220',8);
    powerDashboardBox(RAYYAN_DASH_PREFIX+"WINRATEBOX",18,205,138,51,card,edge);
@@ -1305,6 +1304,47 @@ void powerDashboardRefresh(bool force=false){
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKVALUE",
       (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),182,495,
       (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),13);
+
+   // Detailed, read-only market-structure and entry-state footer.
+   // It displays the existing strategy state; it does not calculate or alter trade signals.
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRUCTUREFOOTER",18,535,282,140,card,edge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTUREHEAD","MARKET STRUCTURE  /  ENTRY STATUS",27,542,clrWhite,9);
+   string liveM15Text=(m15Direction>0?"GREEN / BULLISH":(m15Direction<0?"RED / BEARISH":"DOJI / NEUTRAL"));
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURETF",
+      "H4 "+(h4Swing>0?"BULL":(h4Swing<0?"BEAR":"MIXED"))+
+      "  |  H1 "+(h1Swing>0?"BULL":(h1Swing<0?"BEAR":"MIXED"))+
+      "  |  M15 SWING "+(m15Swing>0?"BULL":(m15Swing<0?"BEAR":"MIXED")),
+      27,560,structureColor,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTURELIVE","LIVE M15 CANDLE: "+liveM15Text,
+      27,577,quoteColor,8);
+   int dashSymbolIndex=-1;
+   for(int di=0;di<ArraySize(powerSymbols);di++)if(powerSymbols[di]==symbol){dashSymbolIndex=di;break;}
+   string entryStateText=(algoOn?"WAIT / CHECKING ENTRY CONDITIONS":"ALGO OFF / ENTRY DISABLED");
+   string entryDetailText="Waiting for current M15 market data and valid entry conditions";
+   if(dashSymbolIndex>=0){
+      string stateCode=powerLastStatus[dashSymbolIndex];
+      string stateDetail=powerLastDetail[dashSymbolIndex];
+      if(stateCode=="D1_OPEN_EXTREME_ENTRY_SENT")entryStateText="ENTRY SENT / BROKER EXECUTION CONFIRMED";
+      else if(stateCode=="M15_WAIT_H4_H1_STRUCTURE")entryStateText="WAIT / H4-H1 STRUCTURE NOT ALIGNED";
+      else if(stateCode=="M15_WAIT_M15_COLOUR")entryStateText="WAIT / M15 CANDLE COLOUR";
+      else if(stateCode=="D1_OPEN_EXTREME_WAIT")entryStateText="WAIT / LIVE EXTREME + WEAKENING";
+      else if(stateCode=="D1_LAYER_CAP")entryStateText="WAIT / MAXIMUM LAYERS REACHED";
+      else if(StringFind(stateCode,"BLOCKED_")==0)entryStateText="BLOCKED / "+stateCode;
+      else if(stateCode=="D1_OPEN_EXTREME_ENTRY_FAILED")entryStateText="ENTRY FAILED / CHECK MT5";
+      else if(stateCode=="D1_ACTIVE")entryStateText="WAIT / MONITORING M15 ENTRY SETUP";
+      else if(stateCode!="")entryStateText="STATUS / "+stateCode;
+      if(stateDetail!="")entryDetailText=stateDetail;
+   }
+   color entryStateColor=(StringFind(entryStateText,"ENTRY SENT")==0?bull:
+      (StringFind(entryStateText,"BLOCKED")==0||StringFind(entryStateText,"FAILED")==0?bear:neutral));
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYSTATE",entryStateText,27,595,entryStateColor,8);
+   string detailLine1=StringSubstr(entryDetailText,0,74);
+   string detailLine2=(StringLen(entryDetailText)>74?StringSubstr(entryDetailText,74,74):"");
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL1",detailLine1,27,614,C'190,205,220',7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYDETAIL2",detailLine2,27,630,C'190,205,220',7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRYNOTE",
+      "ENTRY READY hanya saat syarat trigger live benar-benar terpenuhi.",
+      27,651,C'165,180,200',7);
 
    // The three live candle cards are displayed at the top of the dashboard.
 
