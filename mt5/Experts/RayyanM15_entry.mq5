@@ -52,13 +52,11 @@ uint lastScreenshotTick=0;
 
 // Native chart layers are managed by this same EA; no second EA is needed.
 input int SRLookbackBars=80;
-int hEma50=INVALID_HANDLE;
 // Fail closed: no strategy means no technical indicators on the MT5 chart.
-bool onEma50=false, onSR=false;
+
 string indicatorStrategy="OFF";
 string lastIndicatorCommandId="";
 datetime lastIndicatorBar=0, lastIndicatorDiag=0;
-#define RAYYAN_EMA_DRAW_BARS 140
 
 input bool PowerfullCloseBeforeWeekend=true;
 input int PowerfullFridayCloseHour=21;   // Broker server time.
@@ -1514,10 +1512,6 @@ void removeLegacyHarmonicFiboObjects(){
 }
 
 int OnInit(){
-   // Remove legacy chart-attached EMA/MA indicators and old Rayyan EMA objects.
-   // The EA below owns only the EMA50 curve.
-   cleanupDuplicateEmaLayers();
-   hEma50=iMA(_Symbol,_Period,50,0,MODE_EMA,PRICE_CLOSE);
    if(StandaloneD1Mode){
       powerSessionRefresh();
       string directSymbol=(StringLen(StandaloneSymbol)>0?StandaloneSymbol:_Symbol);
@@ -1560,8 +1554,6 @@ int OnInit(){
             Print("POWERFULL ATR HANDLE WARNING symbol=",powerSymbols[i]," error=",GetLastError());
       }
    }
-   if(hEma50==INVALID_HANDLE)
-      Print("RAYYAN4 INDICATOR WARNING EMA50 handle=",hEma50);
    // Match Android CandleChartView exactly: bull RGB(34,197,94), bear RGB(239,68,68).
    ChartSetInteger(0,CHART_MODE,CHART_CANDLES);
    ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,C'34,197,94');
@@ -1601,8 +1593,6 @@ void OnDeinit(const int r){
       string srObjName=ObjectName(0,srObj,0,-1);
       if(StringFind(srObjName,"RAYYAN_DYNAMIC_SR_")==0)ObjectDelete(0,srObjName);
    }
-   deleteEmaSegments("RAYYAN_EMA50_SEG_");
-   if(hEma50!=INVALID_HANDLE)IndicatorRelease(hEma50);
    for(int i=0;i<ArraySize(powerAtrHandles);i++){
       if(powerAtrHandles[i]!=INVALID_HANDLE){
          IndicatorRelease(powerAtrHandles[i]);
@@ -2496,10 +2486,6 @@ void processIndicatorQueue(){
          if(requestedStrategy!="STANDAR" && requestedStrategy!="EXCELLENT" &&
             requestedStrategy!="POWERFULL") requestedStrategy="OFF";
          indicatorStrategy=requestedStrategy;
-         // Only STANDAR owns the EMA50 and SR drawing layer.
-         // EXCELLENT uses its own internal EMA20/50 + RSI/ATR calculations;
-         // POWERFULL uses its distribution model and must not inherit classic overlays.
-         onEma50=(indicatorStrategy=="STANDAR" && field(cmd,"ema50")=="1");
          onSR=(indicatorStrategy=="STANDAR" && field(cmd,"sr")=="1");
 
          applyAll();
@@ -2510,7 +2496,6 @@ void processIndicatorQueue(){
             lastIndicatorCommandId=id;
             Print("RAYYAN4 indicators ACK id=",id,
                   " strategy=",indicatorStrategy,
-                  " EMA50=",onEma50);
          }else{
             Print("RAYYAN4 indicator ACK not confirmed id=",id,
                   " response=",ack);
@@ -2536,81 +2521,11 @@ ENUM_TIMEFRAMES parsePeriod(string tf){
    return PERIOD_CURRENT;
 }
 
-void cleanupDuplicateEmaLayers(){
-   long windows=ChartGetInteger(0,CHART_WINDOWS_TOTAL);
-   for(int window=(int)windows-1;window>=0;window--){
-      int total=ChartIndicatorsTotal(0,window);
-      for(int i=total-1;i>=0;i--){
-         string shortName=ChartIndicatorName(0,window,i);
-         string upper=shortName;
-         StringToUpper(upper);
-         if(StringFind(upper,"EMA")>=0 || StringFind(upper,"RAYYANCOLOREDEMA")>=0
-            || StringFind(upper,"MOVING AVERAGE")>=0){
-            if(ChartIndicatorDelete(0,window,shortName))
-               Print("RAYYAN4 removed duplicate chart MA indicator: ",shortName);
-         }
-      }
-   }
-   int totalObjects=ObjectsTotal(0,0,-1);
-   for(int i=totalObjects-1;i>=0;i--){
-      string objectName=ObjectName(0,i,0,-1);
-      string upperObject=objectName;
-      StringToUpper(upperObject);
-      if(StringFind(upperObject,"RAYYAN")==0 && StringFind(upperObject,"EMA")>=0)
-         ObjectDelete(0,objectName);
-   }
-}
-
 void applyAll(){
-   drawEmaSegments(hEma50,"RAYYAN_EMA50_SEG_",onEma50,clrOrange);
    updateSR();
 
    ChartRedraw(0);
 }
-
-void deleteEmaSegments(string prefix){
-   int total=ObjectsTotal(0,0,-1);
-   for(int i=total-1;i>=0;i--){
-      string name=ObjectName(0,i,0,-1);
-      if(StringFind(name,prefix)==0)ObjectDelete(0,name);
-   }
-}
-
-// EMA curves use chart objects so their colors are controlled by the EA itself;
-// a separate EA or custom indicator is not required.
-void drawEmaSegments(int handle,string prefix,bool enabled,color lineColor){
-   deleteEmaSegments(prefix);
-   if(!enabled || handle==INVALID_HANDLE)return;
-
-   int available=Bars(_Symbol,_Period);
-   if(available<3)return;
-   int count=(int)MathMin(RAYYAN_EMA_DRAW_BARS,available-1);
-   double values[];
-   datetime times[];
-   ArraySetAsSeries(values,true);
-   ArraySetAsSeries(times,true);
-   int copiedValues=CopyBuffer(handle,0,0,count,values);
-   int copiedTimes=CopyTime(_Symbol,_Period,0,count,times);
-   int usable=(int)MathMin(copiedValues,copiedTimes);
-   if(usable<3)return;
-
-   for(int i=usable-2;i>=0;i--){
-      string name=prefix+IntegerToString(i);
-      if(!ObjectCreate(0,name,OBJ_TREND,0,
-                       times[i+1],values[i+1],times[i],values[i]))
-         continue;
-      ObjectSetInteger(0,name,OBJPROP_COLOR,lineColor);
-      ObjectSetInteger(0,name,OBJPROP_WIDTH,2);
-      ObjectSetInteger(0,name,OBJPROP_STYLE,STYLE_SOLID);
-      ObjectSetInteger(0,name,OBJPROP_RAY_LEFT,false);
-      ObjectSetInteger(0,name,OBJPROP_RAY_RIGHT,false);
-      ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-      ObjectSetInteger(0,name,OBJPROP_SELECTED,false);
-      ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-      ObjectSetInteger(0,name,OBJPROP_BACK,true);
-   }
-}
-
 
 void updateSR(){
    if(!onSR){
