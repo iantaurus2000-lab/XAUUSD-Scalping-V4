@@ -933,6 +933,31 @@ bool powerDashboardNeedsRefresh=true;
 datetime powerDashboardStructureBar[3][4];
 int powerDashboardStructureValue[3][4];
 uint powerLastSessionRefreshMs=0;
+void powerRightChartPriceLabel(string name,string value,double price,color clr){
+   if(price<=0.0){ObjectDelete(0,name);return;}
+   datetime labelTime=iTime(_Symbol,PERIOD_CURRENT,0);
+   if(labelTime<=0)labelTime=TimeCurrent();
+   int chartX=0,chartY=0;
+   if(!ChartTimePriceToXY(0,0,labelTime,price,chartX,chartY)){
+      ObjectDelete(0,name);
+      return;
+   }
+   int chartHeight=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
+   if(chartY<0||chartY>=chartHeight){ObjectDelete(0,name);return;}
+   if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_LABEL,0,0,0))return;
+   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,8);
+   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,MathMax(0,MathMin(chartHeight-16,chartY-8)));
+   ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
+   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,9);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,10020);
+   ObjectSetInteger(0,name,OBJPROP_BACK,false);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,name,OBJPROP_SELECTED,false);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
+   ObjectSetString(0,name,OBJPROP_FONT,"Arial Bold");
+   ObjectSetString(0,name,OBJPROP_TEXT,value);
+}
 void powerDashboardLabel(string name,string value,int x,int y,color clr,int size=9){
    if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_LABEL,0,0,0);
    ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
@@ -4102,6 +4127,15 @@ void powerUpdateTrailingTPChart(){
    string chartSymbol=_Symbol;
    int digits=(int)SymbolInfoInteger(chartSymbol,SYMBOL_DIGITS);
    double tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_TRADE_TICK_SIZE);
+
+   // Right-edge live quote label. Presentation only; it never feeds trading logic.
+   MqlTick chartQuote;
+   if(SymbolInfoTick(chartSymbol,chartQuote)&&chartQuote.bid>0.0){
+      string currentLabel="RAYYAN_RIGHT_PRICE_CURRENT";
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=currentLabel;
+      powerRightChartPriceLabel(currentLabel,"PRICE "+DoubleToString(chartQuote.bid,digits),
+                                chartQuote.bid,clrGold);
+   }
    if(tickSize<=0.0)tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_POINT);
 
    // Visible dynamic support/resistance from latest confirmed swing pivots.
@@ -4146,10 +4180,16 @@ void powerUpdateTrailingTPChart(){
       if(PositionGetString(POSITION_SYMBOL)!=chartSymbol||
          (long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
       string suffix=IntegerToString((long)ticket);
-      string activeKey="PW_TP_ACTIVE_"+suffix;
-      if(!GlobalVariableCheck(activeKey)||GlobalVariableGet(activeKey)<0.5)continue;
       bool isBuy=((ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY);
       double entry=PositionGetDouble(POSITION_PRICE_OPEN);
+      string entryRightLabel="RAYYAN_RIGHT_PRICE_ENTRY_"+suffix;
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=entryRightLabel;
+      powerRightChartPriceLabel(entryRightLabel,
+         (isBuy?"BUY":"SELL")+" ENTRY #"+suffix+" "+DoubleToString(entry,digits),
+         entry,(isBuy?clrLimeGreen:clrTomato));
+
+      string activeKey="PW_TP_ACTIVE_"+suffix;
+      if(!GlobalVariableCheck(activeKey)||GlobalVariableGet(activeKey)<0.5)continue;
       MqlTick quote;
       if(entry<=0.0||tickSize<=0.0||!SymbolInfoTick(chartSymbol,quote))continue;
       double executable=(isBuy?quote.bid:quote.ask);
@@ -4170,8 +4210,16 @@ void powerUpdateTrailingTPChart(){
       string tp1Label=prefix+"1_LABEL_"+suffix;
       string tp2Line=prefix+"2_LINE_"+suffix;
       string tp2Label=prefix+"2_LABEL_"+suffix;
-      string names[4]={tp1Line,tp1Label,tp2Line,tp2Label};
-      for(int n=0;n<4;n++){ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=names[n];}
+      string tp1RightLabel="RAYYAN_RIGHT_PRICE_TP1_"+suffix;
+      string tp2RightLabel="RAYYAN_RIGHT_PRICE_TP2_"+suffix;
+      string names[6]={tp1Line,tp1Label,tp2Line,tp2Label,tp1RightLabel,tp2RightLabel};
+      for(int n=0;n<6;n++){ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=names[n];}
+      powerRightChartPriceLabel(tp1RightLabel,
+         "TP1 #"+suffix+" "+DoubleToString(tp1Price,digits),tp1Price,
+         (isBuy?clrLimeGreen:clrTomato));
+      powerRightChartPriceLabel(tp2RightLabel,
+         "TP2 #"+suffix+" "+DoubleToString(tp2Price,digits),tp2Price,
+         (isBuy?clrDeepSkyBlue:clrOrange));
       double levels[2]={tp1Price,tp2Price};
       string lineNames[2]={tp1Line,tp2Line};
       string labelNames[2]={tp1Label,tp2Label};
@@ -4226,7 +4274,7 @@ void powerUpdateTrailingTPChart(){
    // Remove obsolete Profit Lock drawings and stale TP drawings for closed tickets.
    for(int j=ObjectsTotal(0,0,-1)-1;j>=0;j--){
       string objectName=ObjectName(0,j,0,-1);
-      bool ours=(StringFind(objectName,prefix)==0||StringFind(objectName,"RAYYAN_PROFIT_LOCK_")==0);
+      bool ours=(StringFind(objectName,prefix)==0||StringFind(objectName,"RAYYAN_PROFIT_LOCK_")==0||StringFind(objectName,"RAYYAN_RIGHT_PRICE_")==0);
       if(!ours)continue;
       bool keep=false;
       for(int k=0;k<keepCount;k++)if(keepNames[k]==objectName){keep=true;break;}
