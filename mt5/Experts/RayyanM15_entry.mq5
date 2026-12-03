@@ -1080,8 +1080,11 @@ void powerRightChartPriceBox(string name,string value,double price,color clr){
    ObjectSetInteger(0,boxName,OBJPROP_BGCOLOR,clr);
    ObjectSetInteger(0,boxName,OBJPROP_COLOR,clr);
    ObjectSetInteger(0,boxName,OBJPROP_BORDER_TYPE,BORDER_FLAT);
+   // Keep the price box in the chart foreground so the MT5 price-scale layer
+   // cannot paint over it. Preserve its right-edge/price-scale position.
+   ChartSetInteger(0,CHART_FOREGROUND,false);
    ObjectSetInteger(0,boxName,OBJPROP_BACK,false);
-   ObjectSetInteger(0,boxName,OBJPROP_ZORDER,10024);
+   ObjectSetInteger(0,boxName,OBJPROP_ZORDER,2147483647);
    ObjectSetInteger(0,boxName,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,boxName,OBJPROP_SELECTED,false);
    ObjectSetInteger(0,boxName,OBJPROP_HIDDEN,true);
@@ -1095,7 +1098,8 @@ void powerRightChartPriceBox(string name,string value,double price,color clr){
    ObjectSetString(0,textName,OBJPROP_FONT,"Arial Bold");
    ObjectSetString(0,textName,OBJPROP_TEXT,value);
    ObjectSetInteger(0,textName,OBJPROP_BACK,false);
-   ObjectSetInteger(0,textName,OBJPROP_ZORDER,10025);
+   ObjectSetInteger(0,textName,OBJPROP_ZORDER,2147483647);
+   ChartRedraw(0);
    ObjectSetInteger(0,textName,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,textName,OBJPROP_SELECTED,false);
    ObjectSetInteger(0,textName,OBJPROP_HIDDEN,true);
