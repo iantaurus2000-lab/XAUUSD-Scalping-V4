@@ -55,6 +55,7 @@ input int SRLookbackBars=80;
 // Fail closed: no strategy means no technical indicators on the MT5 chart.
 
 string indicatorStrategy="OFF";
+bool onSR=false;
 string lastIndicatorCommandId="";
 datetime lastIndicatorBar=0, lastIndicatorDiag=0;
 
@@ -2495,7 +2496,7 @@ void processIndicatorQueue(){
             StringFind(ack,"INDICATOR ACK OK")>=0){
             lastIndicatorCommandId=id;
             Print("RAYYAN4 indicators ACK id=",id,
-                  " strategy=",indicatorStrategy,
+                  " strategy=",indicatorStrategy);
          }else{
             Print("RAYYAN4 indicator ACK not confirmed id=",id,
                   " response=",ack);
