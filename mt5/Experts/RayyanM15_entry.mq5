@@ -52,9 +52,9 @@ uint lastScreenshotTick=0;
 
 // Native chart layers are managed by this same EA; no second EA is needed.
 input int SRLookbackBars=80;
-int hEma50=INVALID_HANDLE, hEma200=INVALID_HANDLE;
+int hEma50=INVALID_HANDLE;
 // Fail closed: no strategy means no technical indicators on the MT5 chart.
-bool onEma50=false, onEma200=false, onSR=false;
+bool onEma50=false, onSR=false;
 string indicatorStrategy="OFF";
 string lastIndicatorCommandId="";
 datetime lastIndicatorBar=0, lastIndicatorDiag=0;
@@ -1515,10 +1515,9 @@ void removeLegacyHarmonicFiboObjects(){
 
 int OnInit(){
    // Remove legacy chart-attached EMA/MA indicators and old Rayyan EMA objects.
-   // The EA below is the sole owner of the two colored EMA curves.
+   // The EA below owns only the EMA50 curve.
    cleanupDuplicateEmaLayers();
    hEma50=iMA(_Symbol,_Period,50,0,MODE_EMA,PRICE_CLOSE);
-   hEma200=iMA(_Symbol,_Period,200,0,MODE_EMA,PRICE_CLOSE);
    if(StandaloneD1Mode){
       powerSessionRefresh();
       string directSymbol=(StringLen(StandaloneSymbol)>0?StandaloneSymbol:_Symbol);
@@ -1561,8 +1560,8 @@ int OnInit(){
             Print("POWERFULL ATR HANDLE WARNING symbol=",powerSymbols[i]," error=",GetLastError());
       }
    }
-   if(hEma50==INVALID_HANDLE || hEma200==INVALID_HANDLE)
-      Print("RAYYAN4 INDICATOR WARNING EMA handles=",hEma50,",",hEma200);
+   if(hEma50==INVALID_HANDLE)
+      Print("RAYYAN4 INDICATOR WARNING EMA50 handle=",hEma50);
    // Match Android CandleChartView exactly: bull RGB(34,197,94), bear RGB(239,68,68).
    ChartSetInteger(0,CHART_MODE,CHART_CANDLES);
    ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,C'34,197,94');
@@ -1603,9 +1602,7 @@ void OnDeinit(const int r){
       if(StringFind(srObjName,"RAYYAN_DYNAMIC_SR_")==0)ObjectDelete(0,srObjName);
    }
    deleteEmaSegments("RAYYAN_EMA50_SEG_");
-   deleteEmaSegments("RAYYAN_EMA200_SEG_");
    if(hEma50!=INVALID_HANDLE)IndicatorRelease(hEma50);
-   if(hEma200!=INVALID_HANDLE)IndicatorRelease(hEma200);
    for(int i=0;i<ArraySize(powerAtrHandles);i++){
       if(powerAtrHandles[i]!=INVALID_HANDLE){
          IndicatorRelease(powerAtrHandles[i]);
@@ -2499,11 +2496,10 @@ void processIndicatorQueue(){
          if(requestedStrategy!="STANDAR" && requestedStrategy!="EXCELLENT" &&
             requestedStrategy!="POWERFULL") requestedStrategy="OFF";
          indicatorStrategy=requestedStrategy;
-         // Only STANDAR owns the EMA50/EMA200 and SR drawing layer.
+         // Only STANDAR owns the EMA50 and SR drawing layer.
          // EXCELLENT uses its own internal EMA20/50 + RSI/ATR calculations;
          // POWERFULL uses its distribution model and must not inherit classic overlays.
          onEma50=(indicatorStrategy=="STANDAR" && field(cmd,"ema50")=="1");
-         onEma200=(indicatorStrategy=="STANDAR" && field(cmd,"ema200")=="1");
          onSR=(indicatorStrategy=="STANDAR" && field(cmd,"sr")=="1");
 
          applyAll();
@@ -2514,7 +2510,7 @@ void processIndicatorQueue(){
             lastIndicatorCommandId=id;
             Print("RAYYAN4 indicators ACK id=",id,
                   " strategy=",indicatorStrategy,
-                  " EMA50=",onEma50," EMA200=",onEma200);
+                  " EMA50=",onEma50);
          }else{
             Print("RAYYAN4 indicator ACK not confirmed id=",id,
                   " response=",ack);
@@ -2567,7 +2563,6 @@ void cleanupDuplicateEmaLayers(){
 
 void applyAll(){
    drawEmaSegments(hEma50,"RAYYAN_EMA50_SEG_",onEma50,clrOrange);
-   drawEmaSegments(hEma200,"RAYYAN_EMA200_SEG_",onEma200,clrMediumOrchid);
    updateSR();
 
    ChartRedraw(0);
