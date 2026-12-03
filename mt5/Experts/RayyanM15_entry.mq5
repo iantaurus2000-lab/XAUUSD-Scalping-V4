@@ -3234,6 +3234,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    int entryDirection=powerCachedConsensusStructure(index,symbol);
    int entryH4Structure=powerCachedH4Structure[index];
    int entryH1Structure=powerCachedH1Structure[index];
+   // Live M15 candle color is informational only; it is not an entry requirement.
    int entryM15Direction=powerLiveCandleDirection(symbol,PERIOD_M15);
    if(entryDirection==0){
       powerPublishState(index,"M15_WAIT_H4_H1_STRUCTURE",
@@ -3242,12 +3243,6 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
          "; mixed, sideways or unconfirmed structure waits",barTime);
       return;
    }
-   if(entryM15Direction==0){
-      powerPublishState(index,"M15_WAIT_M15_COLOUR",
-         "Entry trigger waits for a live M15 candle direction; BUY requires RED, SELL requires GREEN",barTime);
-      return;
-   }
-
    if(!MathIsValidNumber(PowerfullStopLossPips)||PowerfullStopLossPips<=0.0||
       !MathIsValidNumber(StandalonePipSize)||StandalonePipSize<=0.0){
       powerPublishState(index,"BLOCKED_SL_PIPS",
@@ -3329,9 +3324,9 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // Layer 2+ can continue across M15 candle changes while price remains adverse:
    // BUY must be below the latest BUY fill; SELL must be above the latest SELL fill.
    // Arm the candidate only at the live wick while the executable quote is better.
-   bool buyLayerContinuationAtWick=(buyN>0&&buyLayerPriceImproved&&entryM15Direction<0&&
+   bool buyLayerContinuationAtWick=(buyN>0&&buyLayerPriceImproved&&
       candleLow<candleOpen&&tick.bid<=candleLow+ts*0.5);
-   bool sellLayerContinuationAtWick=(sellN>0&&sellLayerPriceImproved&&entryM15Direction>0&&
+   bool sellLayerContinuationAtWick=(sellN>0&&sellLayerPriceImproved&&
       candleHigh>candleOpen&&tick.bid>=candleHigh-ts*0.5);
    if(((buyN==0&&buyNewExtreme&&buyExtremeDistanceReached)||buyLayerContinuationAtWick)&&candleLow<candleOpen){
       if(!powerEntryTrailBuyArmed[index]||candleLow<powerEntryTrailBuyLow[index]-ts*0.5){
@@ -3387,12 +3382,10 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // A counter-price response accompanied by a changing live tick-activity rate
    // shortens (never lengthens) the existing weakening trail by up to two ticks.
    // Thus Tick Volume can accelerate a qualified POWERFULL entry but cannot add a blocker.
-   bool buyCounterVolumeResponse=(entryM15Direction<0&&entryDirection>0&&
-      powerEntryTrailBuyArmed[index]&&hasPreviousTick&&tick.bid>previousBid+ts*0.1&&
-      liveTickRate>0.0&&liveActivityChanged);
-   bool sellCounterVolumeResponse=(entryM15Direction>0&&entryDirection<0&&
-      powerEntryTrailSellArmed[index]&&hasPreviousTick&&tick.bid<previousBid-ts*0.1&&
-      liveTickRate>0.0&&liveActivityChanged);
+   bool buyCounterVolumeResponse=(entryDirection>0&&powerEntryTrailBuyArmed[index]&&
+      hasPreviousTick&&tick.bid>previousBid+ts*0.1&&liveTickRate>0.0&&liveActivityChanged);
+   bool sellCounterVolumeResponse=(entryDirection<0&&powerEntryTrailSellArmed[index]&&
+      hasPreviousTick&&tick.bid<previousBid-ts*0.1&&liveTickRate>0.0&&liveActivityChanged);
    if(buyCounterVolumeResponse){
       powerEntryTrailBuyTVRelief[index]=MathMax(powerEntryTrailBuyTVRelief[index],2);
       tickVolumeImpulseState="BUY_COUNTER_RESPONSE";
@@ -3405,11 +3398,11 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // Keep the relief attached to the current extreme until a newer extreme or
    // the next M15 candle resets that candidate. It can only shorten the old trail.
    int activeTickVolumeRelief=0;
-   if(entryM15Direction<0&&entryDirection>0&&powerEntryTrailBuyArmed[index]){
+   if(entryDirection>0&&powerEntryTrailBuyArmed[index]){
       activeTickVolumeRelief=powerEntryTrailBuyTVRelief[index];
       if(activeTickVolumeRelief>0&&tickVolumeImpulseState=="LIVE_IMPULSE_TRACKING")
          tickVolumeImpulseState="BUY_TV_RELIEF_ACTIVE";
-   }else if(entryM15Direction>0&&entryDirection<0&&powerEntryTrailSellArmed[index]){
+   }else if(entryDirection<0&&powerEntryTrailSellArmed[index]){
       activeTickVolumeRelief=powerEntryTrailSellTVRelief[index];
       if(activeTickVolumeRelief>0&&tickVolumeImpulseState=="LIVE_IMPULSE_TRACKING")
          tickVolumeImpulseState="SELL_TV_RELIEF_ACTIVE";
@@ -3423,8 +3416,9 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // The 1,000-point minimum qualifies the stored extreme candidate only.
    // Do not recheck distance from the executable quote after pullback: that would
    // invalidate the very weakening confirmation required for entry.
-   // M15 execution: BUY = live M15 RED at its Low extreme; SELL = live M15 GREEN at its High extreme.
-   // H4/H1 confirmed structure controls which direction is allowed.
+   // M15 candle color is NOT an entry filter.
+   // BUY/SELL direction is controlled by confirmed H4/H1 structure; the live M15
+   // candle supplies only the current Open/High/Low extreme and weakening trail.
    // Candidate must already have been armed by a distinct qualifying extreme.
    // Entry follows weakening from that stored high/low; a fresh extreme is NOT
    // required again on the execution tick.
@@ -3436,10 +3430,10 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       tick.bid<=powerEntryTrailBuyLow[index]+ts*0.5);
    bool sellLayerExtremeNow=(sellN>0&&sellLayerPriceImproved&&powerEntryTrailSellArmed[index]&&
       tick.bid>=powerEntryTrailSellHigh[index]-ts*0.5);
-   bool buyReady=(entryM15Direction<0&&entryDirection>0&&powerEntryTrailBuyArmed[index]&&
+   bool buyReady=(entryDirection>0&&powerEntryTrailBuyArmed[index]&&
       (buyN>0?buyLayerExtremeNow:(buyWickWeakening&&(candleOpen-powerEntryTrailBuyLow[index]>=minExtremeDistance)))&&
       candleLow<candleOpen&&buyN<cap);
-   bool sellReady=(entryM15Direction>0&&entryDirection<0&&powerEntryTrailSellArmed[index]&&
+   bool sellReady=(entryDirection<0&&powerEntryTrailSellArmed[index]&&
       (sellN>0?sellLayerExtremeNow:(sellWickWeakening&&(powerEntryTrailSellHigh[index]-candleOpen>=minExtremeDistance)))&&
       candleHigh>candleOpen&&sellN<cap);
 
@@ -3448,7 +3442,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    if(sellN>0)buyReady=false;
    if(!buyReady&&!sellReady){
       powerPublishState(index,"D1_OPEN_EXTREME_WAIT",
-          "Waiting for a NEW live M15 extreme | BUY=M15 RED + H4/H1 bullish structure at Low | SELL=M15 GREEN + H4/H1 bearish structure at High"+
+          "Waiting for a NEW live M15 extreme | BUY=H4/H1 bullish structure at Low | SELL=H4/H1 bearish structure at High | M15 candle color is not an entry filter"+
           " | layer 2+ requires better executable price than latest same-side fill (BUY lower Ask / SELL higher Bid), including across M15 candle changes"+
           " | layer 1 retains M15 1000-point Open-to-extreme activation and adaptive "+IntegerToString(adaptiveWeakeningTicks)+"-tick weakening trail; max five layers"+
           " | live M15 Tick Volume="+(liveTickVolumeAvailable?(string)liveTickVolume:"N/A")+
