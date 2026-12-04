@@ -223,6 +223,10 @@ jobs:
           '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           Get-Content $log | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          # Mirror error/warning lines into check-run annotations (readable without the log host).
+          foreach ($line in @(Get-Content $log)) {
+            if ($line -match '(?i)error|warning|result:') { Write-Host "::error file=mt5/Experts/RayyanM15_entry.mq5::$($line.Trim())" }
+          }
           $compileLog = Get-Content $log -Raw
           if ($compileLog -match '(?im)\b[1-9]\d* errors?\b') { throw 'MetaEditor reported compile errors for RayyanM15_entry.' }
           if ($compileLog -match '(?im)\b[1-9]\d* warnings?\b') { throw 'MetaEditor reported compile warnings for RayyanM15_entry.' }
