@@ -16,7 +16,6 @@ input double PowerfullStopLossPips=0.0; // Fixed POWERFULL SL distance in PIP; z
 input bool EnableEAReports=true; // ON/OFF: HTML, CSV and entry-candle screenshot reports only.
 input int StandaloneMaxLayers=5; // configurable 1..5; A6 default allows five layers
 input bool EnablePowerfullExtremeOpenEntry=true; // ON/OFF for the replacement live M15 Open-to-extreme market-entry module.
-input int PowerfullMinExtremeDistancePoints=1000; // Activate live extreme weakening trail only after M15 Open-to-extreme distance reaches this many broker points.
 input int PowerfullWeakeningMinTicks=1; // Minimum adaptive pullback confirmation: one tradable tick.
 input int PowerfullWeakeningMaxTicks=4; // Adaptive weakening is capped at four tradable ticks.
 input double PowerfullWeakeningRangePercent=0.25; // Adaptive pullback uses one quarter of the former 1.0% live-M5-range setting.
@@ -3176,8 +3175,8 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // Every layer requires a distinct live M15 extreme and a trailing weakening
    // confirmation from that newest candidate. No one-entry-per-candle restriction.
    // A later extreme replaces the candidate and restarts its weakening trail.
-   int minExtremePoints=MathMax(1,PowerfullMinExtremeDistancePoints);
-   double minExtremeDistance=minExtremePoints*point;
+   // Build 206 (owner directive): the 1000-point Open-to-extreme minimum is removed;
+   // layer 1 qualifies with any distinct live extreme plus its confirmation.
    if(powerEntryTrailBar[index]!=barTime){
       powerEntryTrailBar[index]=barTime;
       powerEntryTrailBuyLow[index]=0.0;
@@ -3191,21 +3190,19 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
                        candleLow<powerMomentumLastBuyLow[index]-ts*0.5);
    bool sellNewExtreme=(powerMomentumLastSellHigh[index]<=0.0||
                         candleHigh>powerMomentumLastSellHigh[index]+ts*0.5);
-   bool buyExtremeDistanceReached=(candleOpen-candleLow>=minExtremeDistance);
-   bool sellExtremeDistanceReached=(candleHigh-candleOpen>=minExtremeDistance);
-   // Layer 1 requires the 1,000-point Open-to-extreme qualification.
+   // Build 206: layer 1 requires only a distinct live extreme (no minimum distance).
    // Layer 2+ retains #198 cross-candle continuation while price is weaker
    // than the latest same-side fill, and arms at the current live M15 wick.
    bool buyLayerContinuationAtWick=(buyN>0&&buyLayerPriceImproved&&entryM15Direction<0&&
       candleLow<candleOpen&&tick.bid<=candleLow+ts*0.5);
    bool sellLayerContinuationAtWick=(sellN>0&&sellLayerPriceImproved&&entryM15Direction>0&&
       candleHigh>candleOpen&&tick.bid>=candleHigh-ts*0.5);
-   if(((buyN==0&&buyNewExtreme&&buyExtremeDistanceReached)||buyLayerContinuationAtWick)&&candleLow<candleOpen){
+   if(((buyN==0&&buyNewExtreme)||buyLayerContinuationAtWick)&&candleLow<candleOpen){
       if(!powerEntryTrailBuyArmed[index]||candleLow<powerEntryTrailBuyLow[index]-ts*0.5){
          powerEntryTrailBuyLow[index]=candleLow;powerEntryTrailBuyArmed[index]=true;powerEntryTrailBuyTVRelief[index]=0;
       }
    }
-   if(((sellN==0&&sellNewExtreme&&sellExtremeDistanceReached)||sellLayerContinuationAtWick)&&candleHigh>candleOpen){
+   if(((sellN==0&&sellNewExtreme)||sellLayerContinuationAtWick)&&candleHigh>candleOpen){
       if(!powerEntryTrailSellArmed[index]||candleHigh>powerEntryTrailSellHigh[index]+ts*0.5){
          powerEntryTrailSellHigh[index]=candleHigh;powerEntryTrailSellArmed[index]=true;powerEntryTrailSellTVRelief[index]=0;
       }
@@ -3285,7 +3282,8 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       tick.bid>=powerEntryTrailBuyLow[index]+adaptiveWeakeningDistance);
    bool sellWickWeakening=(powerEntryTrailSellArmed[index]&&
       tick.bid<=powerEntryTrailSellHigh[index]-adaptiveWeakeningDistance);
-   // The 1,000-point minimum qualifies the stored extreme candidate only.
+   // Build 206: the 1,000-point minimum is removed; stored extreme candidates
+   // qualify by a distinct live extreme only.
    // Do not recheck distance from the executable quote after pullback: that would
    // invalidate the very weakening confirmation required for entry.
    // M15 candle color IS an entry gate: BUY needs the live candle RED, SELL needs GREEN.
@@ -3298,24 +3296,23 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // 1) adaptive weakening confirmation from the stored extreme (classic path), or
    // 2) wick touch: the live price is currently within half a tick of the forming
    //    M15 extreme (BUY at the live Low, SELL at the live High) - no bounce wait.
-   // Layer 1 keeps its distinct >=1000-point extreme qualification; layers 2+ keep
-   // the better-price continuation requirement. All other gates still apply.
+   // Layer 1 requires only a distinct live extreme (Build 206: the 1000-point
+   // minimum is removed); layers 2+ keep the better-price continuation
+   // requirement. All other gates still apply.
    bool buyAtLiveWick=(entryM15Direction<0&&entryDirection>0&&candleLow<candleOpen&&buyN<cap&&
-      (buyN==0?(buyNewExtreme&&buyExtremeDistanceReached):buyLayerPriceImproved)&&
+      (buyN==0?buyNewExtreme:buyLayerPriceImproved)&&
       tick.bid<=candleLow+ts*0.5);
    bool sellAtLiveWick=(entryM15Direction>0&&entryDirection<0&&candleHigh>candleOpen&&sellN<cap&&
-      (sellN==0?(sellNewExtreme&&sellExtremeDistanceReached):sellLayerPriceImproved)&&
+      (sellN==0?sellNewExtreme:sellLayerPriceImproved)&&
       tick.bid>=candleHigh-ts*0.5);
    bool buyReady=(buyAtLiveWick||
       (entryM15Direction<0&&entryDirection>0&&powerEntryTrailBuyArmed[index]&&
       buyWickWeakening&&
-      (buyN>0||candleOpen-powerEntryTrailBuyLow[index]>=minExtremeDistance)&&
       candleLow<candleOpen&&buyN<cap&&
       (buyN==0||buyLayerPriceImproved)));
    bool sellReady=(sellAtLiveWick||
       (entryM15Direction>0&&entryDirection<0&&powerEntryTrailSellArmed[index]&&
       sellWickWeakening&&
-      (sellN>0||powerEntryTrailSellHigh[index]-candleOpen>=minExtremeDistance)&&
       candleHigh>candleOpen&&sellN<cap&&
       (sellN==0||sellLayerPriceImproved)));
 
