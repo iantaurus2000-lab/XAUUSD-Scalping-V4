@@ -1196,7 +1196,7 @@ void powerDashboardRefresh(bool force=false){
    color statusColor=(algoOn?bull:C'180,120,20');
 
    // Solid foreground panel masks all chart candles and objects behind the dashboard.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,690,panel,C'203,210,222');
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,604,panel,C'203,210,222');
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483647);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN  /  POWERFULL",19,27,textDark,11);
@@ -1316,48 +1316,10 @@ void powerDashboardRefresh(bool force=false){
       (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),182,495,
       (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),13);
 
-   // Build 209 (owner directive): structure card with colored dot bullets, mockup style.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRUCTCARD",14,520,282,74,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTHEAD","MARKET STRUCTURE  /  ENTRY STATUS",22,527,textMute,8);
-   color st1Clr=(m15Swing>0?bull:(m15Swing<0?bear:neutral));
-   color st2Clr=(h1Swing>0?bull:(h1Swing<0?bear:neutral));
-   color st3Clr=(h4Swing>0?bull:(h4Swing<0?bear:neutral));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW1_DOT","●",22,541,st1Clr,9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW1",
-      "M15   "+(m15Swing>0?"BULLISH":(m15Swing<0?"BEARISH":"MIXED"))+"   LIVE "+(m15Direction>0?"GREEN":(m15Direction<0?"RED":"DOJI")),
-      34,541,textDark,9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW2_DOT","●",22,554,st2Clr,9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW2","H1   "+(h1Swing>0?"BULLISH":(h1Swing<0?"BEARISH":"MIXED")),
-      34,554,textDark,9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW3_DOT","●",22,567,st3Clr,9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW3","H4   "+(h4Swing>0?"BULLISH":(h4Swing<0?"BEARISH":"MIXED")),
-      34,567,textDark,9);
-   int dashSymbolIndex=-1;
-   for(int di=0;di<ArraySize(powerSymbols);di++)if(powerSymbols[di]==symbol){dashSymbolIndex=di;break;}
-   string entryStateText=(algoOn?"WAIT / CHECKING ENTRY CONDITIONS":"ALGO OFF / ENTRY DISABLED");
-   string entryDetailText="Waiting for current M15 market data and valid entry conditions";
-   if(dashSymbolIndex>=0){
-      string stateCode=powerLastStatus[dashSymbolIndex];
-      string stateDetail=powerLastDetail[dashSymbolIndex];
-      if(stateCode=="D1_OPEN_EXTREME_ENTRY_SENT")entryStateText="ENTRY SENT / BROKER EXECUTION CONFIRMED";
-      else if(stateCode=="M15_WAIT_H4_H1_STRUCTURE")entryStateText="WAIT / M15-H1-H4 STRUCTURE NOT ALIGNED";
-      else if(stateCode=="M15_WAIT_M15_COLOUR")entryStateText="WAIT / M15 CANDLE COLOUR";
-      else if(stateCode=="D1_OPEN_EXTREME_WAIT")entryStateText="WAIT / LIVE EXTREME + WEAKENING";
-      else if(stateCode=="D1_LAYER_CAP")entryStateText="WAIT / MAXIMUM LAYERS REACHED";
-      else if(StringFind(stateCode,"BLOCKED_")==0)entryStateText="BLOCKED / "+stateCode;
-      else if(stateCode=="D1_OPEN_EXTREME_ENTRY_FAILED")entryStateText="ENTRY FAILED / CHECK MT5";
-      else if(stateCode=="D1_ACTIVE")entryStateText="WAIT / MONITORING M15 ENTRY SETUP";
-      else if(stateCode!="")entryStateText="STATUS / "+stateCode;
-      if(stateDetail!="")entryDetailText=stateDetail;
-   }
-   color entryStateColor=(StringFind(entryStateText,"ENTRY SENT")==0?bull:
-      (StringFind(entryStateText,"BLOCKED")==0||StringFind(entryStateText,"FAILED")==0?bear:neutral));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW4_DOT","●",22,580,entryStateColor,9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW4",StringSubstr(entryStateText,0,40),34,580,textDark,9);
-
+   // Build 210 (owner directive): MARKET STRUCTURE block removed from the control panel.
    // Build 209 (owner directive): running entry card for the five allowed layers, mockup style.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"RUNCARD",14,598,282,86,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS  /  5 SLOT",22,605,textMute,8);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"RUNCARD",14,528,282,86,card,edge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS  /  5 SLOT",22,535,textMute,8);
    bool runSide[5];double runEntry[5],runSl[5];int runCount=0;
    for(int p=PositionsTotal()-1;p>=0&&runCount<5;p--){
       ulong ticket=PositionGetTicket(p);
@@ -1374,14 +1336,14 @@ void powerDashboardRefresh(bool force=false){
       string rowName=RAYYAN_DASH_PREFIX+"RUNROW"+IntegerToString(s);
       string dotName=RAYYAN_DASH_PREFIX+"RUNROW"+IntegerToString(s)+"_DOT";
       if(s<runCount){
-         powerDashboardLabel(dotName,"●",22,619+s*13,(runSide[s]?bull:bear),9);
+         powerDashboardLabel(dotName,"●",22,549+s*13,(runSide[s]?bull:bear),9);
          powerDashboardLabel(rowName,
             (runSide[s]?"↑ BUY":"↓ SELL")+"   L"+IntegerToString(s+1)+"   "+DoubleToString(runEntry[s],runDigits)+
             "   SL "+(runSl[s]>0.0?DoubleToString(runSl[s],runDigits):"-"),
-            34,619+s*13,textDark,9);
+            34,549+s*13,textDark,9);
       }else{
-         powerDashboardLabel(dotName,"●",22,619+s*13,neutral,9);
-         powerDashboardLabel(rowName,"L"+IntegerToString(s+1)+"   -",34,619+s*13,textMute,9);
+         powerDashboardLabel(dotName,"●",22,549+s*13,neutral,9);
+         powerDashboardLabel(rowName,"L"+IntegerToString(s+1)+"   -",34,549+s*13,textMute,9);
       }
    }
 
