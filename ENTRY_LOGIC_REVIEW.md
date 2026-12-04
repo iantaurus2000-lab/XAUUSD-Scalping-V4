@@ -236,3 +236,17 @@ mockup yang disetujui ("referensi saran gambar").
   tiap baris diberi titik warna (●) di kiri teks gelap; baris layer aktif
   memakai panah ↑ BUY / ↓ SELL.
 - Logika entry/manajemen/tidak berubah; slice entry identik dengan #207.
+
+## 13. Penghapusan Market Structure dari Panel #210
+
+Owner directive 2026-12-05: "hilangkan saja market struktur pada panel
+kontrol".
+
+- Blok MARKET STRUCTURE (kartu STRUCTCARD, header, 4 baris + titik warna,
+  berikut rantai komputasi entry-state di dashboard) dihapus dari
+  `powerDashboardRefresh`. Status entry tetap tersedia di log Experts dan
+  status yang dipublikasikan EA; hanya barisnya yang hilang dari panel.
+- Kartu RUNNING LAYERS naik ke y=528 (header 535, baris 549..601) dan tinggi
+  panel BG dipangkas 690 → 604 agar tidak ada ruang kosong.
+- Garis tag full-width (#209) tidak berubah. Logika entry/manajemen tidak
+  tersentuh; slice entry identik dengan #207.
