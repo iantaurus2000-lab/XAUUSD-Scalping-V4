@@ -1425,7 +1425,7 @@ void powerDashboardRefresh(bool force=false){
       string stateCode=powerLastStatus[dashSymbolIndex];
       string stateDetail=powerLastDetail[dashSymbolIndex];
       if(stateCode=="D1_OPEN_EXTREME_ENTRY_SENT")entryStateText="ENTRY SENT / BROKER EXECUTION CONFIRMED";
-      else if(stateCode=="M15_WAIT_H4_H1_STRUCTURE")entryStateText="WAIT / H4-H1 STRUCTURE NOT ALIGNED";
+      else if(stateCode=="M15_WAIT_H4_H1_STRUCTURE")entryStateText="WAIT / M15-H1-H4 STRUCTURE NOT ALIGNED";
       else if(stateCode=="M15_WAIT_M15_COLOUR")entryStateText="WAIT / M15 CANDLE COLOUR";
       else if(stateCode=="D1_OPEN_EXTREME_WAIT")entryStateText="WAIT / LIVE EXTREME + WEAKENING";
       else if(stateCode=="D1_LAYER_CAP")entryStateText="WAIT / MAXIMUM LAYERS REACHED";
@@ -3100,15 +3100,19 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
 
    // H4 is the primary direction filter; H1 must confirm the same market structure.
    // Both use EA #190's exact confirmed-swing method: two closed candles on each side.
+   // Build 205 (owner directive): the confirmed M15 swing structure must agree too.
+   // BUY requires M15+H1+H4 all bullish; SELL requires M15+H1+H4 all bearish.
    int entryDirection=powerCachedConsensusStructure(index,symbol);
    int entryH4Structure=powerCachedH4Structure[index];
    int entryH1Structure=powerCachedH1Structure[index];
+   int entryM15Structure=powerConfirmedSwingStructure(symbol,PERIOD_M15);
+   if(entryDirection!=0&&entryM15Structure!=entryDirection)entryDirection=0;
    // Live M15 candle color IS an entry gate: BUY requires the live candle RED, SELL requires GREEN.
    int entryM15Direction=powerLiveCandleDirection(symbol,PERIOD_M15);
    if(entryDirection==0){
       powerPublishState(index,"M15_WAIT_H4_H1_STRUCTURE",
-         "Entry blocked: H4 and H1 must both confirm the same HH+HL bullish or LH+LL bearish structure; H4="+
-         IntegerToString(entryH4Structure)+" H1="+IntegerToString(entryH1Structure)+
+         "Entry blocked: M15, H1 and H4 must ALL confirm the same HH+HL bullish or LH+LL bearish structure; M15="+
+         IntegerToString(entryM15Structure)+" H4="+IntegerToString(entryH4Structure)+" H1="+IntegerToString(entryH1Structure)+
          "; mixed, sideways or unconfirmed structure waits",barTime);
       return;
    }
@@ -3542,6 +3546,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
             " extreme=",DoubleToString(side>0?candleLow:candleHigh,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " execution=",DoubleToString(px,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " M15=",entryM15Direction>0?"GREEN":"RED",
+            " M15_structure=",entryM15Structure,
             " H4_structure=",entryH4Structure," H1_structure=",entryH1Structure,
             " SL_PIPS=",DoubleToString(PowerfullStopLossPips,2),
             " SL_price=",DoubleToString(sl,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
@@ -3556,6 +3561,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
          string(side>0?"BUY after weakening at a qualifying M15 Low":"SELL after weakening at a qualifying M15 High")+
          " | layer="+IntegerToString(total+1)+"/"+IntegerToString(cap)+
          " | M15 colour="+(entryM15Direction>0?"GREEN":"RED")+
+         " | M15 structure="+IntegerToString(entryM15Structure)+
          " | H4 structure="+IntegerToString(entryH4Structure)+
          " | H1 structure="+IntegerToString(entryH1Structure)+
          " | adaptive wick weakening="+IntegerToString(adaptiveWeakeningTicks)+" ticks; same-candle layers allowed",barTime);

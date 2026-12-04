@@ -141,3 +141,12 @@ Setelah keputusan: satu commit per item yang disetujui (hanya `RayyanM15_entry.m
 - **TREND_HOLD aktif langsung** setelah layer terisi (tanpa gate). TP1 (retrace 35% dari puncak) dan TP2 (trail $1.50 + beku/close saat momentum M15 melemah dan struktur gagal) langsung dinilai — baru bertindak jika harga sudah bergerak searah posisi.
 - **Close defensif baru (pemilik memilih opsi C):** struktur M15 terkonfirmasi tidak mendukung posisi + harga berbalik dari puncak yang menguntungkan + projected net MASIH positif → close saat itu juga. Jika net sudah negatif → aturan ini tidak bekerja; broker SL dan HARD LOSS GUARD tetap proteksi kerugian terakhir.
 - **Logika entry TIDAK berubah**: slice `powerTryD1ExtremeEntry`…`powerClosedDealStats` identik byte-dengan-#203. Weekend close, broker SL, HARD LOSS GUARD, dan TP1/TP2 internal tidak diubah.
+
+## 8. Gerbang Struktur M15 #205 (perintah pemilik, 2026-12-04)
+
+- **Pemilik mengonfirmasi** (balasan "lanjut proses build EA"): **Opsi V** — level "pending order" tetap virtual (EA memegang level; market order saat harga menyentuh ekstrem + konfirmasi; bukan pending order literal di broker) — mekanisme jalur sentuhan-wick #202 dan pelemahan yang sudah ada; plus gerbang tiga timeframe.
+- **Gerbang baru:** struktur swing M15 terkonfirmasi WAJIB searah dengan konsensus H1+H4: BUY = M15+H1+H4 semuanya bullish (HH+HL); SELL = ketiganya bearish (LH+LL). M15 netral/berlawanan = entry diblokir (status WAIT; label dashboard "WAIT / M15-H1-H4 STRUCTURE NOT ALIGNED").
+- **Tidak berubah:** layer 1 (ekstrem ≥1000 point dari open M15, gate warna candle pullback, pelemahan 1–4 tick ATAU sentuhan-wick ≤0,5 tick), layer 2+ (ekstrem baru lebih baik), cap 5 layer, seluruh manajemen posisi #204 (TREND_HOLD dari fill, TP1/TP2, close defensif opsi C, SL broker, HARD LOSS GUARD).
+- Log entry & status kini juga menampilkan nilai struktur M15 (audit).
+- Catatan infrastruktur: sandbox di-reprovision antar-giliran sehingga histori git lokal sempat reset ke base; dipulihkan dengan `git reset --soft` ke branch remote (tidak ada pekerjaan hilang; remote RAYYAN & arena utuh).
+- Build **#205**.
