@@ -956,6 +956,19 @@ void powerRightChartPriceBox(string name,string value,double price,color clr){
    ObjectSetInteger(0,textName,OBJPROP_SELECTED,false);
    ObjectSetInteger(0,textName,OBJPROP_HIDDEN,true);
 }
+// Build 209 (owner directive): every right-axis price tag gets a full-width
+// horizontal line in the tag color, matching the owner-approved mockup.
+void powerDrawTagLine(string name,double price,color clr){
+   if(price<=0.0){ObjectDelete(0,name);return;}
+   if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_HLINE,0,0,price))return;
+   ObjectSetDouble(0,name,OBJPROP_PRICE,price);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
+   ObjectSetInteger(0,name,OBJPROP_STYLE,STYLE_SOLID);
+   ObjectSetInteger(0,name,OBJPROP_WIDTH,1);
+   ObjectSetInteger(0,name,OBJPROP_BACK,true);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,false);
+}
 void powerDashboardLabel(string name,string value,int x,int y,color clr,int size=9){
    if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_LABEL,0,0,0);
    ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
@@ -1303,15 +1316,22 @@ void powerDashboardRefresh(bool force=false){
       (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),182,495,
       (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),13);
 
-   // Build 208 (owner directive): market structure folded into the control panel as four rows.
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTHEAD","MARKET STRUCTURE  /  ENTRY STATUS",19,528,textMute,8);
+   // Build 209 (owner directive): structure card with colored dot bullets, mockup style.
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRUCTCARD",14,520,282,74,card,edge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STRUCTHEAD","MARKET STRUCTURE  /  ENTRY STATUS",22,527,textMute,8);
+   color st1Clr=(m15Swing>0?bull:(m15Swing<0?bear:neutral));
+   color st2Clr=(h1Swing>0?bull:(h1Swing<0?bear:neutral));
+   color st3Clr=(h4Swing>0?bull:(h4Swing<0?bear:neutral));
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW1_DOT","●",22,541,st1Clr,9);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW1",
       "M15   "+(m15Swing>0?"BULLISH":(m15Swing<0?"BEARISH":"MIXED"))+"   LIVE "+(m15Direction>0?"GREEN":(m15Direction<0?"RED":"DOJI")),
-      19,542,(m15Swing>0?bull:(m15Swing<0?bear:neutral)),9);
+      34,541,textDark,9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW2_DOT","●",22,554,st2Clr,9);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW2","H1   "+(h1Swing>0?"BULLISH":(h1Swing<0?"BEARISH":"MIXED")),
-      19,555,(h1Swing>0?bull:(h1Swing<0?bear:neutral)),9);
+      34,554,textDark,9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW3_DOT","●",22,567,st3Clr,9);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW3","H4   "+(h4Swing>0?"BULLISH":(h4Swing<0?"BEARISH":"MIXED")),
-      19,568,(h4Swing>0?bull:(h4Swing<0?bear:neutral)),9);
+      34,567,textDark,9);
    int dashSymbolIndex=-1;
    for(int di=0;di<ArraySize(powerSymbols);di++)if(powerSymbols[di]==symbol){dashSymbolIndex=di;break;}
    string entryStateText=(algoOn?"WAIT / CHECKING ENTRY CONDITIONS":"ALGO OFF / ENTRY DISABLED");
@@ -1332,10 +1352,12 @@ void powerDashboardRefresh(bool force=false){
    }
    color entryStateColor=(StringFind(entryStateText,"ENTRY SENT")==0?bull:
       (StringFind(entryStateText,"BLOCKED")==0||StringFind(entryStateText,"FAILED")==0?bear:neutral));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW4",StringSubstr(entryStateText,0,40),19,581,entryStateColor,9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW4_DOT","●",22,580,entryStateColor,9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STROW4",StringSubstr(entryStateText,0,40),34,580,textDark,9);
 
-   // Build 208 (owner directive): running entry readout for the five allowed layers.
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS  /  5 SLOT",19,598,textMute,8);
+   // Build 209 (owner directive): running entry card for the five allowed layers, mockup style.
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"RUNCARD",14,598,282,86,card,edge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS  /  5 SLOT",22,605,textMute,8);
    bool runSide[5];double runEntry[5],runSl[5];int runCount=0;
    for(int p=PositionsTotal()-1;p>=0&&runCount<5;p--){
       ulong ticket=PositionGetTicket(p);
@@ -1350,13 +1372,17 @@ void powerDashboardRefresh(bool force=false){
    int runDigits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
    for(int s=0;s<5;s++){
       string rowName=RAYYAN_DASH_PREFIX+"RUNROW"+IntegerToString(s);
-      if(s<runCount)
+      string dotName=RAYYAN_DASH_PREFIX+"RUNROW"+IntegerToString(s)+"_DOT";
+      if(s<runCount){
+         powerDashboardLabel(dotName,"●",22,619+s*13,(runSide[s]?bull:bear),9);
          powerDashboardLabel(rowName,
-            "L"+IntegerToString(s+1)+"   "+(runSide[s]?"BUY":"SELL")+"   "+DoubleToString(runEntry[s],runDigits)+
+            (runSide[s]?"↑ BUY":"↓ SELL")+"   L"+IntegerToString(s+1)+"   "+DoubleToString(runEntry[s],runDigits)+
             "   SL "+(runSl[s]>0.0?DoubleToString(runSl[s],runDigits):"-"),
-            19,612+s*13,(runSide[s]?bull:bear),9);
-      else
-         powerDashboardLabel(rowName,"L"+IntegerToString(s+1)+"   -",19,612+s*13,textMute,9);
+            34,619+s*13,textDark,9);
+      }else{
+         powerDashboardLabel(dotName,"●",22,619+s*13,neutral,9);
+         powerDashboardLabel(rowName,"L"+IntegerToString(s+1)+"   -",34,619+s*13,textMute,9);
+      }
    }
 
 
@@ -3977,6 +4003,13 @@ void powerUpdateTrailingTPChart(){
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15HighName;
       powerRightChartPriceBox(m15LowName,"M15 LOW "+DoubleToString(m15Low[0],digits),m15Low[0],clrDarkCyan);
       powerRightChartPriceBox(m15HighName,"M15 HIGH "+DoubleToString(m15High[0],digits),m15High[0],clrDarkCyan);
+      // Build 209: full-width cyan lines for the live M15 extremes.
+      string m15LowLineName=m15LowName+"_LINE";
+      string m15HighLineName=m15HighName+"_LINE";
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15LowLineName;
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15HighLineName;
+      powerDrawTagLine(m15LowLineName,m15Low[0],clrDarkCyan);
+      powerDrawTagLine(m15HighLineName,m15High[0],clrDarkCyan);
    }
 
 for(int i=PositionsTotal()-1;i>=0;i--){
@@ -3997,6 +4030,13 @@ for(int i=PositionsTotal()-1;i>=0;i--){
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=slRightLabel;
       double posSl=PositionGetDouble(POSITION_SL);
       powerRightChartPriceBox(slRightLabel,"SL #"+suffix+" "+DoubleToString(posSl,digits),posSl,clrCrimson);
+      // Build 209: full-width colored lines for entry and SL tags.
+      string entryLineName=entryRightLabel+"_LINE";
+      string slLineName=slRightLabel+"_LINE";
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=entryLineName;
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=slLineName;
+      powerDrawTagLine(entryLineName,entry,(isBuy?clrLimeGreen:clrTomato));
+      powerDrawTagLine(slLineName,posSl,clrCrimson);
 
       string activeKey="PW_TP_ACTIVE_"+suffix;
       if(!GlobalVariableCheck(activeKey)||GlobalVariableGet(activeKey)<0.5)continue;
