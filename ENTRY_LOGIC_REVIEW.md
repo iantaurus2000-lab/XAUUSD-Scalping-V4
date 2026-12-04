@@ -126,3 +126,10 @@ Setelah keputusan: satu commit per item yang disetujui (hanya `RayyanM15_entry.m
 - **Saran 1 (weakening kunci 1 tick): TIDAK diterapkan** — tidak dipilih pemilik.
 - **EL-2, EL-3, EL-4, EL-5, EL-7: masih menunggu ya/tidak.**
 - Build: seluruh perubahan (penghapusan 7000 dua file + Opsi C + Saran 2) dikemas ke build **#202**.
+- **Aturan permanen (pemilik, 2026-12-04):** tidak ada branch selain RAYYAN; semua build EA harus mendarat di RAYYAN; link pemantauan build diberikan kepada pemilik.
+- **EL-2, EL-3, EL-4, EL-5, EL-7: YA (kelima item disetujui) dan DIEKSEKUSI** dalam build **#203**:
+  - EL-2: snapshot ticket posisi side sama SEBELUM kirim; verifikasi SL pasca-fill memakai ticket yang tidak ada di snapshot (deterministik, tanpa tiebreak stempel waktu); logika lama hanya fallback edge partial-fill.
+  - EL-3: parameter mati `askHigh`/`askLow` dihapus dari prototype, definisi, dan pemanggil (nol perilaku).
+  - EL-4: cooldown retry 2000 ms per sisi setelah order ditolak; kelayakan retry tidak berubah, hanya iramanya.
+  - EL-5: lot dibulatkan ke `SYMBOL_VOLUME_STEP` broker sebelum kirim; hasil di luar min/max → `BLOCKED_LOT` (fail-closed).
+  - EL-7: komentar basi "M5" di baris 18–19 dikoreksi menjadi M15. Baris 22 dibiarkan (teks historis setting lama, di luar scope yang disetujui).
