@@ -197,3 +197,26 @@ diminta hapus total.
 - Semua aturan entry TIDAK berubah: gate struktur M15+H1+H4 (#205),
   tanpa minimum jarak (#206), warna candle, weakening/wick-touch,
   duplicate guard, cap 5 layer, mirror buy/sell, manajemen posisi #204.
+
+## 11. Redesign Tampilan Chart #208
+
+Owner directive 2026-12-05 (gaya mengikuti mockup kandidat kanan):
+
+- **Background chart putih** (`CHART_COLOR_BACKGROUND` putih, foreground +
+  grid terang); candlestick tetap hijau/merah.
+- **Panel kontrol tema light/modern**: kartu putih, edge abu tipis, teks
+  slate gelap; status pill, box profit/loss, floating P/L memakai tint terang.
+- **Market struktur dilebur ke panel kontrol, 4 baris**: M15 (struktur +
+  warna candle live), H1, H4, ENTRY STATE. Kartu terpisah di kanan
+  (STRUCTUREFOOTER) dihapus.
+- **RUNNING LAYERS / 5 SLOT (BARU)**: 5 baris L1–L5 menampilkan side,
+  harga entry, dan SL tiap layer aktif; slot kosong tampil "-".
+- **Tag harga sumbu kanan ditambah**: SL per posisi (crimson) dan
+  M15 LOW / M15 HIGH (cyan, ekstrem live M15). Tag ENTRY/TP1/TP2/S-R
+  tetap seperti sebelumnya.
+- **Riwayat entry close dihapus dari chart**: fungsi
+  `powerDrawClosedTradeBox` dihapus total, pemanggilnya dihapus, dan objek
+  `RAYYAN_CLOSE_*` yang tertinggal dibersihkan saat init. Laporan
+  CSV/HTML TIDAK berubah (audit win/los tetap di file).
+- Logika entry, manajemen posisi, dan semua gerbang TIDAK berubah;
+  slice entry terverifikasi identik byte-per-byte dengan #207.
