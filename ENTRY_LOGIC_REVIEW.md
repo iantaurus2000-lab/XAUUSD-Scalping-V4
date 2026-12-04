@@ -220,3 +220,19 @@ Owner directive 2026-12-05 (gaya mengikuti mockup kandidat kanan):
   CSV/HTML TIDAK berubah (audit win/los tetap di file).
 - Logika entry, manajemen posisi, dan semua gerbang TIDAK berubah;
   slice entry terverifikasi identik byte-per-byte dengan #207.
+
+## 12. Penyelarasan Mockup #209
+
+Owner directive 2026-12-05: panel kontrol + garis warna harus mengikuti
+mockup yang disetujui ("referensi saran gambar").
+
+- **Garis full-width untuk SEMUA tag sumbu kanan**: fungsi baru
+  `powerDrawTagLine` (OBJ_HLINE solid width 1, warna tag) dipanggil untuk
+  ENTRY (lime/tomato), SL (crimson), M15 LOW/HIGH (cyan). S/R dan TP1/TP2
+  memang sudah punya garis sejak sebelumnya. Nama garis berprefix
+  `RAYYAN_RIGHT_PRICE_*_LINE` dan masuk keepNames agar cleanup tetap aman.
+- **Panel mockup-style**: kartu berbingkai `STRUCTCARD` dan `RUNCARD`
+  membungkus blok MARKET STRUCTURE (4 baris) dan RUNNING LAYERS (5 slot);
+  tiap baris diberi titik warna (●) di kiri teks gelap; baris layer aktif
+  memakai panah ↑ BUY / ↓ SELL.
+- Logika entry/manajemen/tidak berubah; slice entry identik dengan #207.
