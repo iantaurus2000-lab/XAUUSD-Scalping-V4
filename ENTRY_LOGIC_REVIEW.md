@@ -170,3 +170,30 @@ wick-touch — tanpa syarat jarak dari open.
 - Konsekuensi: entry jauh lebih sering (candle baru 100 poin pun sudah
   lolos syarat jarak) — filter utamanya kini struktur 3-TF + warna candle
   + konfirmasi reversal, bukan jarak.
+
+## 10. Konversi SL ke Nilai Uang & Penghapusan PIP #207
+
+Owner directive 2026-12-04: "semua nilai PIP diratakan menjadi konversi ke
+nilai uang" — dikonfirmasi YA berlaku per posisi, dan `StandalonePipSize`
+diminta hapus total.
+
+- Input `PowerfullStopLossPips` (PIP) **diganti** `PowerfullStopLossMoney`
+  (USD/nilai akun per posisi). Isi 0 = entry tetap diblokir (`BLOCKED_SL_MONEY`).
+- Konversi otomatis: jarak harga = money / ((tickValue/tickSize) × lot),
+  dibulatkan ke tick broker (floor, risiko aktual ≤ nilai yang diminta),
+  divalidasi terhadap broker minimum stop. Fungsi baru
+  `powerBuildMoneyStopLoss` menggantikan `powerBuildPipStopLoss`.
+- Konsekuensi lot: lot naik → jarak SL harga mengecil, risiko per posisi
+  tetap terkunci di nilai dollar. 5 layer terbuka = 5 × nilai SL.
+- Input `StandalonePipSize` **dihapus total**. PIP internal untuk geometri
+  legacy/gateway kini diturunkan sebagai 10 × point (konvensi XAUUSDm,
+  sama dengan nilai input lama 0.10). `powerCfg[0].stopPips` = 0 (jalur
+  PIP legacy mati; broker SL selalu dipasang saat entry).
+- Laporan CSV: kolom `sl_pips_setting` → `sl_money_setting`.
+- Status/log: `BLOCKED_SL_PIPS` → `BLOCKED_SL_MONEY`, log entry
+  `SL_PIPS=` → `SL_MONEY=`.
+- Jalur gateway (buyLimitEnabled/stopPips dari server) tidak tersentuh;
+  di standalone jalur itu memang mati.
+- Semua aturan entry TIDAK berubah: gate struktur M15+H1+H4 (#205),
+  tanpa minimum jarak (#206), warna candle, weakening/wick-touch,
+  duplicate guard, cap 5 layer, mirror buy/sell, manajemen posisi #204.
