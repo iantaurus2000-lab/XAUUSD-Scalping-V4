@@ -1,0 +1,128 @@
+# REVIEW LOGIKA ENTRY — POWERFULL M15 (Build #201, pasca-penghapusan trigger 7000)
+
+> **Lingkup:** HANYA logika entry `powerTryD1ExtremeEntry` (kini baris 3111–3560, di dalam marker
+> `BEGIN LOCKED` baris 3110) + helper yang dipanggungnya + jejak riwayat commit file yang sama.
+> **Dasar izin:** perintah pemilik 2026-12-04 — *"saya izinkan kamu perbaiki logika entry: saya minta
+> review biar kita revisi."* Dokumen ini = tahap REVIEW. **Tidak ada source yang diubah pada tahap ini.**
+> **Metode:** baca ulang penuh 450 baris fungsi (5 chunk) + pelacakan semua helper + pembedahan
+> riwayat commit GitHub untuk menentukan niat terkunci (98445dfb → a4bfe2ce → 04a46744 → b06d6bf5).
+
+---
+
+## 1. Peta alur entry saat ini (verifikasi baris per baris)
+
+| # | Tahap | Baris | Status audit |
+|---|---|---|---|
+| 1 | Switch modul `EnablePowerfullExtremeOpenEntry` (OFF = entry mati, posisi tetap dikelola) | 3118–3126 | ✔ benar |
+| 2 | Blackout 40 detik terakhir M15 (`candleElapsed>=860 && <900`); `barTime` = open candle M15 live dari pemanggil | 3128–3135; caller 4515–4521 | ✔ benar (High/Low candle diperluas `tick.bid` — wick live akurat) |
+| 3 | `DemoOnly` fail-closed | 3137–3142 | ✔ benar |
+| 4 | Geometri point/tick; spread hanya informasi | 3144–3150 | ✔ benar |
+| 5 | Konsensus struktur H4+H1 (`powerCachedConsensusStructure`; cache per-bar H1/H4, wajib SERIES_SYNCHRONIZED + ≥20 bar; usang → 0 → WAIT) | 3152–3168; def helper 3946–3960 | ✔ benar, fail-closed |
+| 6 | Config SL fail-closed (`PowerfullStopLossPips>0` && `StandalonePipSize>0`) | 3169–3175 | ✔ benar |
+| 7 | Wajib hedging bila maxLayers>1; hitung buyN/sellN/total; cap clamp 1..5; larangan basket dua arah | 3177–3213 | ✔ benar |
+| 8 | Validitas data candle M15 | 3215–3219 | ✔ benar |
+| 9 | Trail ekstrem: reset per bar; ekstrem distinct lintas-candle via `powerMomentumLastBuyLow/SellHigh`; layer 1 = kualifikasi 1000 point Open→ekstrem; layer 2+ = kontinuation (harga lebih baik ≥0,5 tick + arming di wick live) | 3221–3256 | ✔ benar (lihat EL-1 untuk gate warna di 3244/3246) |
+| 10 | Weakening adaptif: `ceil(range×0,25% / tickSize)` clamp 1..4 | 3258–3263 | ✔ benar |
+| 11 | TV relief: rate tick-volume antar-tick live; respons counter-price + perubahan aktivitas ≥10% → mempendek trail maks 2 tick, tidak pernah memblokir | 3265–3325 | ✔ mekanisme benar (lihat EL-1: tanpa gate warna) |
+| 12 | `buyReady`/`sellReady` + suppress sisi lawan | 3335–3358 | ⚠ EL-1 (teks) — gate warna di 3345/3350 |
+| 13 | Duplicate-price guard ±0,5 tick vs semua layer side sama → `D1_LAYER_PRICE_DUPLICATE` | 3381–3410 | ✔ benar |
+| 14 | SL pip: `powerBuildPipStopLoss` (align tick, toleransi 0,01, cek STOPS_LEVEL; gagal = blokir tanpa melebarkan) | 3412–3421; def 3079–3108 | ✔ benar |
+| 15 | Filling mode: FOK → IOC → blokir bila MARKET-execution tanpa keduanya | 3423–3432 | ✔ benar |
+| 16 | Pre-check margin penuh `OrderCheck` (tolak bila retcode gagal / margin_free invalid/negatif) | 3434–3463 | ✔ benar, fail-closed |
+| 17 | Kirim market order (magic 4104451, SL dari pip, deviasi dari config tervalidasi 0..10000) | 3465–3478 | ✔ benar (catatan EL-5: lot dinormalisasi? belum) |
+| 18 | Verifikasi SL pasca-fill + koreksi `PositionModify` bila meleset >0,5 tick | 3480–3512 | ⚠ **EL-2 (bug tiebreak)** |
+| 19 | Konsumsi ekstrem HANYA setelah fill terkonfirmasi (DONE/PLACED/DONE_PARTIAL); gagal = tidak dikonsumsi → boleh retry | 3514–3527 | ✔ benar |
+| 20 | Log `D1 OPEN-EXTREME ENTRY OK` + status; cabang gagal = Print+status saja | 3528–3560 | ⚠ EL-4 (retry tanpa jeda), EL-6 (teks) |
+
+Token guard CI: seluruh token wajib hadir (`powerCachedConsensusStructure(index,symbol)`, `PERIOD_M15`,
+`powerM15EntryLastTickMs`, `buyLayerPriceImproved/sellLayerPriceImproved`,
+`buyLayerContinuationAtWick/sellLayerContinuationAtWick`, `buyWickWeakening/sellWickWeakening`,
+`D1_LAYER_PRICE_DUPLICATE`) ✔; token terlarang `buyLayerExtremeNow/sellLayerExtremeNow` absen (grep=0) ✔.
+
+---
+
+## 2. TEMUAN & USULAN REVISI (semua MENUNGGU KEPUTUSAN ANDA)
+
+### EL-1 — "Gate warna M15" berstatus HIBRID: kode vs komentar vs riwayat tidak konsisten
+**Bukti riwayat (pembedahan diff commit, file yang sama):**
+
+| Commit | Tanggal (UTC) | Yang dilakukan pada gate warna `entryM15Direction` |
+|---|---|---|
+| (sebelumnya, era #198) | — | Gate warna ADA di mana-mana: "BUY = live M15 RED at its Low extreme; SELL = GREEN at its High" + blok wait DOJI `M15_WAIT_M15_COLOUR` |
+| `98445dfb` "Remove M15 candle color as entry filter" | 12-03 05:33 | MENGHAPUS warna dari: wait-DOJI, continuation, TV-response, relief-gate, `buyReady`, `sellReady`. Menambah komentar "color is informational only" + "NOT an entry filter" |
+| `a4bfe2ce` "Match #198 layer entries to #191 adaptive weakening trail" | 12-03 07:11 | Menambah `buyWickWeakening/sellWickWeakening` ke ready (tanpa warna) |
+| `04a46744` "Keep #198 layer continuation; use weakening trigger for all entries" | 12-03 07:17 | **MEMASUKKAN KEMBALI** warna ke `buyReady/sellReady` (3345/3350) + continuation (3244/3246) — **TAPI TIDAK** ke TV-response (3302/3304) & relief |
+| `147e7704`, `b06d6bf5` | 12-03 08:07/08:18 | Chart saja; tidak menyentuh entry |
+
+**Kondisi sekarang (yang shipped di #200 & #201 — source identik):**
+- `buyReady` WAJIB candle M15 live RED (`entryM15Direction<0`, 3345); `sellReady` WAJIB GREEN (3350).
+- Continuation layer 2+ juga bergate warna (3244/3246).
+- **TV-response & relief TIDAK bergate warna** (3302/3304) — warisan 98445dfb yang tidak dikembalikan 04a46744.
+- Tiga teks masih mengklaim warna bukan filter: komentar 3155, komentar 3336, **teks status dashboard 3362** (terlihat pengguna).
+
+Jadi kode saat ini = **hibrida**: bukan #198 penuh (warna di mana-mana), bukan tanpa-warna penuh (niat 98445dfb).
+
+**Tiga opsi konsisten — pilihan Anda:**
+- **Opsi A — "#198 penuh" (kode nyaris benar):** kembalikan gate warna ke TV-response + relief (3302–3304 & 3312–3320, ~4 baris) + betulkan 3 teks. Efek perilaku: relief TV hanya aktif saat warna selaras → entry sedikit lebih selektif (relief memendekkan trail = mempercepat entry; tanpa gate warna, relief bisa aktif di candle berlawanan arah).
+- **Opsi B — "warna bukan filter" (niat 98445dfb penuh):** cabut `entryM15Direction` dari 3345/3350/3244/3246 (4 kondisi; NAMA variabel `buyLayerContinuationAtWick/sellLayerContinuationAtWick` HARUS tetap — token guard). Efek perilaku: BUY bisa fire di candle GREEN/DOJI — disiplin dip-buying-hanya-saat-merah hilang; frekuensi entry naik.
+- **Opsi C — kode apa adanya (minimal, NOL perubahan perilaku):** hanya betulkan 3 teks (3155, 3336, 3362) agar menggambarkan fakta: "BUY wajib candle M15 merah & SELL hijau untuk kesiapan entry + kontinuation; TV-relief tidak digate warna".
+
+**Rekomendasi saya: C** untuk siklus build ini (nol risiko perilaku; teks jujur), dengan **A** bila Anda menghendaki #198 penuh. **B** hanya bila Anda memang ingin membatalkan disiplin warna — itu perubahan perilaku entry, bukan koreksi.
+(Dalam semua opsi: `entryM15Direction` BUKAN token guard wajib/terlarang — aman diubah; tidak ada token M5 yang menyentuh.)
+
+### EL-2 — BUG: tiebreak verifikasi SL pasca-fill bisa menimpa SL layer salah (3483–3500)
+- **Masalah:** ticket "terbaru" dipilih via `if(openedMs>=newestPositionMs)` (3491). Bila dua posisi side sama punya `POSITION_TIME_MSC` identik (fill beruntun dalam milidetik yang sama, atau granularitas jam broker kasar), posisi yang menang = yang TERAKHIR di-iterasi (indeks pool terkecil = layer TERLAMA). `PositionModify(verifiedTicket,…)` (3499) lalu bisa **menimpa SL layer lama** dengan SL layer baru.
+- **Usulan perbaikan (deterministik, bebas clock):** snapshot ticket side sama SEBELUM kirim (array kecil, ~5 entri); setelah fill terkonfirmasi, verifikasi = ticket side sama yang TIDAK ada di snapshot; fallback logika "terbaru" hanya bila snapshot gagal (edge partial-fill). ±10 baris, di dalam marker LOCKED — cakupan izin "perbaiki logika entry" Anda; kode persis akan saya tunjukkan sebelum diterapkan.
+- **Dampak guard:** tidak menyentuh token wajib; tanpa M5. Aman.
+
+### EL-3 — Parameter mati `askHigh`/`askLow` (signature 194–197 & 3111–3115; pemanggil 4520–4521 mengoper `tick.ask,tick.ask`)
+Tidak pernah dibaca di badan fungsi. Opsi: (a) hapus dari prototype+definisi+pemanggil (kosmetik, nol perilaku); (b) biarkan. (Mengisi mereka dengan tracking ask-extreme = FITUR BARU — bukan usulan saya, butuh perintah terpisah.)
+
+### EL-4 — Retry entry tanpa jeda saat gagal (cabang 3552–3560)
+Saat retcode bukan fill: hanya Print+status; trail tetap armed → tick berikutnya (timer 50 ms) Mengirim ulang OrderCheck+OrderSend. Saat broker outage/pasar tutup: spam log + banjir request. **Usulan:** cooldown gagal per-side (mis. 2000 ms) sebelum attempt berikutnya — kelayakan retry TIDAK diubah, hanya iramanya. Perubahan timing → keputusan Anda (satu keluarga dengan temuan K di review umum).
+
+### EL-5 — Lot tidak dinormalisasi ke `SYMBOL_VOLUME_STEP` (3369–3377)
+Range tervalidasi (min/max) tetapi nilai seperti 0.155 pada step 0.01 tidak di-snap → broker menolak (invalid volume) → pemicu rantai EL-4. **Usulan defensif:** normalisasi lot ke step sebelum kirim; bila hasil < minLot → `BLOCKED_LOT`. Hanya berdampak pada config lot salah.
+
+### EL-6 — Kosmetik: teks status "max five layers" hardcoded (3362)
+Padahal cap berasal dari config (clamp 1..5). Perbaiki menjadi nilai cap aktual. Nol perilaku. (Digabung dengan perbaikan teks EL-1.)
+
+### EL-7 — Komentar input basi "M5" (baris 18 & 19)
+"…live M5 Open-to-extreme…" padahal modul M15 (warisan fork baseline #190). Koreksi komentar saja; di luar slice guard (bagian input).
+
+---
+
+## 3. Yang sudah saya verifikasi BENAR (tidak ada tindakan)
+
+Blackout 860–900 dtk + sumber `barTime`; cache konsensus fail-closed (tak sinkron/usang → WAIT); kualifikasi 1000-point hanya untuk kandidat (tidak diperiksa ulang saat eksekusi — sesuai komentar 3331–3333, memang by design); ekstrem distinct lintas-candle dikonsumsi hanya pada fill terkonfirmasi (3514–3527) sehingga entry gagal boleh retry; reset trail per bar; relief TV maks 2 tick dengan floor `PowerfullWeakeningMinTicks`; suppress sisi lawan (3357–3358) + guard basket dua arah (3209–3213); cap clamp 1..5; duplicate guard ±0,5 tick; OrderCheck margin penuh; filling-mode block; DemoOnly; SL pip fail-closed; `powerBuildPipStopLoss` (align tick + STOPS_LEVEL); deviasi tervalidasi 0..10000 (2653) / 0 di standalone; token guard lengkap & token terlarang absen.
+
+---
+
+## 4. Dampak terhadap guard CI per usulan
+
+| Item | Di dalam slice guard (3111→3562)? | Token terdampak | Risiko guard |
+|---|---|---|---|
+| EL-1A/B/C | Ya (3244–3362) | Tidak ada token wajib dihapus; nama continuation dipertahankan | Rendah/none |
+| EL-2 | Ya (3483–3500) | Tidak ada | None (tanpa M5) |
+| EL-3 | Ya (signature) + prototype 194 | Tidak ada | None |
+| EL-4 | Ya (3552–3560) | Tidak ada | None |
+| EL-5 | Ya (3369–3377) | Tidak ada | None |
+| EL-6/EL-7 | EL-6 ya (3362); EL-7 tidak (input) | Tidak ada | None |
+
+## 5. Yang saya butuhkan dari Anda
+
+1. **EL-1:** pilih **A**, **B**, atau **C** (rek.: C, atau A bila Kehendak #198 penuh).
+2. **EL-2:** ya/tidak (saya tunjukkan kode persisnya sebelum diterapkan).
+3. **EL-3, EL-4, EL-5, EL-6, EL-7:** ya/tidak per item.
+
+Setelah keputusan: satu commit per item yang disetujui (hanya `RayyanM15_entry.mq5`), lalu build mengikuti perintah Anda (nomor build & strategi branch — menunggu instruksi; penghapusan 7000 yang sudah dieksekusi juga masih belum di-commit).
+
+---
+
+## 6. Log Keputusan (pemilik, 2026-12-04)
+
+- **EL-1 → Opsi C: DIEKSEKUSI.** Tiga teks (komentar 3155, komentar 3336–3338, teks status dashboard 3361) kini jujur: warna M15 adalah syarat entry (BUY=candle merah, SELL=candle hijau). Nol perubahan perilaku.
+- **Saran 2 (jalur entry baru — sentuhan wick): DIEKSEKUSI** atas perintah "terapkan saran 2". BUY/SELL kini boleh terbuka bila harga live berada dalam 0,5 tick dari low/high candle M15 aktual **tanpa menunggu pantulan weakening**; jalur weakening lama tetap sebagai alternatif. Layer 1 tetap wajib ekstrem distinct ≥1000 point; layer 2+ tetap wajib harga lebih baik. Semua gerbang lain (warna, struktur H4+H1, cap, guard duplikat, SL, margin) tidak berubah. Log entry kini membedakan `WICK_TOUCH_AT_LIVE_EXTREME`.
+- **Saran 1 (weakening kunci 1 tick): TIDAK diterapkan** — tidak dipilih pemilik.
+- **EL-2, EL-3, EL-4, EL-5, EL-7: masih menunggu ya/tidak.**
+- Build: seluruh perubahan (penghapusan 7000 dua file + Opsi C + Saran 2) dikemas ke build **#202**.

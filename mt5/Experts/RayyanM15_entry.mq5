@@ -66,7 +66,6 @@ input int PowerfullFridayCloseMinute=30;
 #define POWERFULL_MODE_TREND_HOLD 1
 #define POWERFULL_MODE_LOSS_RESCUE 2
 #define POWERFULL_HISTORY_LIMIT 105120
-#define POWERFULL_M15_RESCUE_EXTREME_POINTS 7000.0
 #define POWERFULL_TP2_TRAIL_PRICE_DISTANCE 1.50
 #define POWERFULL_CONFIG_TIMEOUT_MS 300
 #define POWERFULL_STATUS_TIMEOUT_MS 100
@@ -3153,7 +3152,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    int entryDirection=powerCachedConsensusStructure(index,symbol);
    int entryH4Structure=powerCachedH4Structure[index];
    int entryH1Structure=powerCachedH1Structure[index];
-   // Live M15 candle color is informational only; it is not an entry requirement.
+   // Live M15 candle color IS an entry gate: BUY requires the live candle RED, SELL requires GREEN.
    int entryM15Direction=powerLiveCandleDirection(symbol,PERIOD_M15);
    if(entryDirection==0){
       powerPublishState(index,"M15_WAIT_H4_H1_STRUCTURE",
@@ -3334,32 +3333,43 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // The 1,000-point minimum qualifies the stored extreme candidate only.
    // Do not recheck distance from the executable quote after pullback: that would
    // invalidate the very weakening confirmation required for entry.
-   // M15 candle color is NOT an entry filter.
+   // M15 candle color IS an entry gate: BUY needs the live candle RED, SELL needs GREEN.
    // BUY/SELL direction is controlled by confirmed H4/H1 structure; the live M15
-   // candle supplies only the current Open/High/Low extreme and weakening trail.
+   // candle supplies the current Open/High/Low extreme, the color gate and the weakening trail.
    // Candidate must already have been armed by a distinct qualifying extreme.
    // Entry follows weakening from that stored high/low; a fresh extreme is NOT
    // required again on the execution tick.
-   // Entry trigger is now the #191 weakening confirmation for ALL layers.
-   // Keep #198 direction/candle gates for layer 1 and its cross-candle
-   // price-improvement continuation for layers 2+.
-   bool buyReady=(entryM15Direction<0&&entryDirection>0&&powerEntryTrailBuyArmed[index]&&
+   // Entry triggers - two paths (authorized change, 2026-12-04):
+   // 1) adaptive weakening confirmation from the stored extreme (classic path), or
+   // 2) wick touch: the live price is currently within half a tick of the forming
+   //    M15 extreme (BUY at the live Low, SELL at the live High) - no bounce wait.
+   // Layer 1 keeps its distinct >=1000-point extreme qualification; layers 2+ keep
+   // the better-price continuation requirement. All other gates still apply.
+   bool buyAtLiveWick=(entryM15Direction<0&&entryDirection>0&&candleLow<candleOpen&&buyN<cap&&
+      (buyN==0?(buyNewExtreme&&buyExtremeDistanceReached):buyLayerPriceImproved)&&
+      tick.bid<=candleLow+ts*0.5);
+   bool sellAtLiveWick=(entryM15Direction>0&&entryDirection<0&&candleHigh>candleOpen&&sellN<cap&&
+      (sellN==0?(sellNewExtreme&&sellExtremeDistanceReached):sellLayerPriceImproved)&&
+      tick.bid>=candleHigh-ts*0.5);
+   bool buyReady=(buyAtLiveWick||
+      (entryM15Direction<0&&entryDirection>0&&powerEntryTrailBuyArmed[index]&&
       buyWickWeakening&&
       (buyN>0||candleOpen-powerEntryTrailBuyLow[index]>=minExtremeDistance)&&
       candleLow<candleOpen&&buyN<cap&&
-      (buyN==0||buyLayerPriceImproved));
-   bool sellReady=(entryM15Direction>0&&entryDirection<0&&powerEntryTrailSellArmed[index]&&
+      (buyN==0||buyLayerPriceImproved)));
+   bool sellReady=(sellAtLiveWick||
+      (entryM15Direction>0&&entryDirection<0&&powerEntryTrailSellArmed[index]&&
       sellWickWeakening&&
       (sellN>0||powerEntryTrailSellHigh[index]-candleOpen>=minExtremeDistance)&&
       candleHigh>candleOpen&&sellN<cap&&
-      (sellN==0||sellLayerPriceImproved));
+      (sellN==0||sellLayerPriceImproved)));
 
    // Keep a single basket direction; never add an opposite-side hedge.
    if(buyN>0)sellReady=false;
    if(sellN>0)buyReady=false;
    if(!buyReady&&!sellReady){
       powerPublishState(index,"D1_OPEN_EXTREME_WAIT",
-          "Waiting for a NEW live M15 extreme | BUY=H4/H1 bullish structure at Low | SELL=H4/H1 bearish structure at High | M15 candle color is not an entry filter"+
+          "Waiting for a NEW live M15 extreme | BUY=H4/H1 bullish structure at Low | SELL=H4/H1 bearish structure at High | BUY needs a RED live M15 candle / SELL needs GREEN"+
           " | every layer requires a new qualifying extreme and adaptive "+IntegerToString(adaptiveWeakeningTicks)+"-tick weakening trail; max five layers"+
           " | live M15 Tick Volume="+(liveTickVolumeAvailable?(string)liveTickVolume:"N/A")+
           " | TV impulse="+tickVolumeImpulseState+" rate="+DoubleToString(liveTickRate,2)+"/s"+
@@ -3540,7 +3550,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
             " TV_impulse=",tickVolumeImpulseState,
             " TV_relief_ticks=",activeTickVolumeRelief,
             " weakening_ticks=",adaptiveWeakeningTicks,
-            " layer_entry_mode=",((side>0?buyN:sellN)>0?"BETTER_PRICE_CROSS_CANDLE_WEAKENING":"FIRST_LAYER_WEAKENING"),
+            " layer_entry_mode=",((side>0?buyAtLiveWick:sellAtLiveWick)?"WICK_TOUCH_AT_LIVE_EXTREME":((side>0?buyN:sellN)>0?"BETTER_PRICE_CROSS_CANDLE_WEAKENING":"FIRST_LAYER_WEAKENING")),
             " latest_layer_entry=",DoubleToString((side>0?latestBuyLayerEntry:latestSellLayerEntry),(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " retcode=",rc);
       powerPublishState(index,"D1_OPEN_EXTREME_ENTRY_SENT",
@@ -3670,11 +3680,11 @@ bool powerClosePosition(ulong ticket,string reason){
       // Retain per-ticket peak and mode state if the broker filled only part of the close.
       if(!remains||remainingVolume<=0.0){
          string suffix=IntegerToString((long)ticket);
-         string keys[33]={"PW_HMODE_","PW_HBAR_","PW_PEAK_","PW_PEAK_NET_","PW_LR_WAS_NEG_",
+         string keys[32]={"PW_HMODE_","PW_HBAR_","PW_PEAK_","PW_PEAK_NET_","PW_LR_WAS_NEG_",
             "PW_LR_PEAK_NET_","PW_RISK_ARM_","PW_RISK_ADVERSE_","PW_RISK_RECOVERY_",
             "PW_RISK_LASTPX_","PW_RISK_REC_TICKS_","PW_A5_ARM_","PW_A5_ADVERSE_COUNT_",
             "PW_A5_LAST_BAR_","PW_A5_COOLDOWN_","PW_LR_ADVERSE_TICKS_","PW_LR_LOG_MS_","PW_NET_LIVE_","PW_NET_HISTORY_WARN_",
-            "PW_LR_PHASE_","PW_LR_ADVERSE_","PW_LR_RB1_","PW_LR_PULLBACK_","PW_LR_RB2_","PW_LR_ADVERSE_BREAK_","PW_LR_M15_EXTREME_CLOSE_",
+            "PW_LR_PHASE_","PW_LR_ADVERSE_","PW_LR_RB1_","PW_LR_PULLBACK_","PW_LR_RB2_","PW_LR_ADVERSE_BREAK_",
             "PW_PROFIT_FLOOR_","PW_TP_ACTIVE_","PW_TP1_PEAK_PRICE_","PW_TP2_PRICE_","PW_TP2_FROZEN_","PW_TP_ACTIVATION_PRICE_","PW_TP2_FROZEN_FLAG_"};
          for(int k=0;k<ArraySize(keys);k++){string key=keys[k]+suffix;if(GlobalVariableCheck(key))GlobalVariableDel(key);}
       }else Print("POWERFULL CLOSE RESIDUAL POSITION symbol=",symbol," ticket=",ticket,
@@ -3739,25 +3749,6 @@ bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,do
       string suffix=IntegerToString((long)ticket);
       string modeKey="PW_HMODE_"+suffix;
       if(!GlobalVariableCheck(modeKey)||(int)GlobalVariableGet(modeKey)!=POWERFULL_MODE_LOSS_RESCUE)continue;
-      // M15 extreme trigger may close this position only when projected net is positive.
-      // If net is not positive yet, clear the one-tick request and continue normal rescue management.
-      string m15EmergencyCloseKey="PW_LR_M15_EXTREME_CLOSE_"+suffix;
-      if(GlobalVariableCheck(m15EmergencyCloseKey)){
-         double m15ExtremeProjectedNet=powerProjectedNet(ticket);
-         if(m15ExtremeProjectedNet>0.0){
-            Print("POWERFULL LOSS_RESCUE M15 EXTREME POSITIVE CLOSE symbol=",symbol,
-               " ticket=",ticket," projected_net=",DoubleToString(m15ExtremeProjectedNet,2),
-               " action=CLOSE_MARKET_ONLY_POSITIVE_NET");
-            if(powerClosePosition(ticket,"LOSS_RESCUE_M15_LIVE_EXTREME_7000_POINTS")){
-               closedAny=true;closedCount++;continue;
-            }
-         }else{
-            Print("POWERFULL LOSS_RESCUE M15 EXTREME WAIT_POSITIVE symbol=",symbol,
-               " ticket=",ticket," projected_net=",DoubleToString(m15ExtremeProjectedNet,2),
-               " action=KEEP_POSITION_AND_CONTINUE_RESCUE");
-            GlobalVariableDel(m15EmergencyCloseKey);
-         }
-      }
 
       bool isBuy=((ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY);
       int side=(isBuy?1:-1);
@@ -4139,8 +4130,6 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
    int m15StructureNow=powerConfirmedSwingStructure(symbol,PERIOD_M15);
    int h1StructureNow=powerConfirmedSwingStructure(symbol,PERIOD_H1);
    int h4StructureNow=powerConfirmedSwingStructure(symbol,PERIOD_H4);
-   MqlRates liveM15[];ArraySetAsSeries(liveM15,true);
-   bool haveM15=(CopyRates(symbol,PERIOD_M15,0,1,liveM15)==1);
    for(int i=PositionsTotal()-1;i>=0;i--){
       ulong ticket=PositionGetTicket(i);
       if(ticket==0||!PositionSelectByTicket(ticket)||PositionGetString(POSITION_SYMBOL)!=symbol||
@@ -4171,24 +4160,6 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
             " adverse_price_distance=",DoubleToString(adverse,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " hard_limit=",DoubleToString(hard,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)));
          powerClosePosition(ticket,"HARD_LOSS_GUARD");continue;
-      }
-
-      // M15 live extreme risk still belongs to LOSS_RESCUE until TP activation.
-      string m15EmergencyCloseKey="PW_LR_M15_EXTREME_CLOSE_"+suffix;
-      if(!tpActive&&haveM15&&liveM15[0].open>0.0){
-         double distancePoints=(isBuy?(liveM15[0].open-liveM15[0].low):
-                                      (liveM15[0].high-liveM15[0].open))/point;
-         bool against=(isBuy?(tick.bid<liveM15[0].open&&distancePoints>=POWERFULL_M15_RESCUE_EXTREME_POINTS):
-                              (tick.bid>liveM15[0].open&&distancePoints>=POWERFULL_M15_RESCUE_EXTREME_POINTS));
-         if(against&&!GlobalVariableCheck(m15EmergencyCloseKey)){
-            GlobalVariableSet(modeKey,(double)POWERFULL_MODE_LOSS_RESCUE);
-            GlobalVariableSet(m15EmergencyCloseKey,1.0);
-            Print("POWERFULL LOSS_RESCUE M15 LIVE EXTREME TRIGGER symbol=",symbol,
-               " ticket=",ticket," side=",(isBuy?"BUY":"SELL"),
-               " distance_points=",DoubleToString(distancePoints,1),
-               " threshold_points=",DoubleToString(POWERFULL_M15_RESCUE_EXTREME_POINTS,1),
-               " action=LOSS_RESCUE_CLOSE_ONLY_IF_PROJECTED_NET_POSITIVE");
-         }
       }
 
       // Legacy $2-$20 and stepped Profit Lock floors are retired. Remove any
