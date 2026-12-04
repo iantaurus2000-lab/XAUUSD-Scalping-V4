@@ -3969,14 +3969,14 @@ void powerUpdateTrailingTPChart(){
     }
 
    // Build 208: live M15 extreme tags (cyan) — the open-to-extreme reference for entries.
-   double m15Low=0.0,m15High=0.0;
-   if(CopyLow(chartSymbol,PERIOD_M15,0,m15Low)==1&&CopyHigh(chartSymbol,PERIOD_M15,0,m15High)==1){
+   double m15Low[],m15High[];
+   if(CopyLow(chartSymbol,PERIOD_M15,m15Low)==1&&CopyHigh(chartSymbol,PERIOD_M15,m15High)==1){
       string m15LowName="RAYYAN_RIGHT_PRICE_M15_LOW";
       string m15HighName="RAYYAN_RIGHT_PRICE_M15_HIGH";
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15LowName;
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15HighName;
-      powerRightChartPriceBox(m15LowName,"M15 LOW "+DoubleToString(m15Low,digits),m15Low,clrDarkCyan);
-      powerRightChartPriceBox(m15HighName,"M15 HIGH "+DoubleToString(m15High,digits),m15High,clrDarkCyan);
+      powerRightChartPriceBox(m15LowName,"M15 LOW "+DoubleToString(m15Low[0],digits),m15Low[0],clrDarkCyan);
+      powerRightChartPriceBox(m15HighName,"M15 HIGH "+DoubleToString(m15High[0],digits),m15High[0],clrDarkCyan);
    }
 
 for(int i=PositionsTotal()-1;i>=0;i--){
