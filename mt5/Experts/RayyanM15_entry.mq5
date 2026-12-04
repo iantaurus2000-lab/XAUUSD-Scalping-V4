@@ -15,8 +15,8 @@ input double StandalonePipSize=0.10; // XAUUSDm 2-digit: 1 PIP = 0.10 price = 10
 input double PowerfullStopLossPips=0.0; // Fixed POWERFULL SL distance in PIP; zero blocks new entries.
 input bool EnableEAReports=true; // ON/OFF: HTML, CSV and entry-candle screenshot reports only.
 input int StandaloneMaxLayers=5; // configurable 1..5; A6 default allows five layers
-input bool EnablePowerfullExtremeOpenEntry=true; // ON/OFF for the replacement live M5 Open-to-extreme market-entry module.
-input int PowerfullMinExtremeDistancePoints=1000; // Activate live extreme weakening trail only after M5 Open-to-extreme distance reaches this many broker points.
+input bool EnablePowerfullExtremeOpenEntry=true; // ON/OFF for the replacement live M15 Open-to-extreme market-entry module.
+input int PowerfullMinExtremeDistancePoints=1000; // Activate live extreme weakening trail only after M15 Open-to-extreme distance reaches this many broker points.
 input int PowerfullWeakeningMinTicks=1; // Minimum adaptive pullback confirmation: one tradable tick.
 input int PowerfullWeakeningMaxTicks=4; // Adaptive weakening is capped at four tradable ticks.
 input double PowerfullWeakeningRangePercent=0.25; // Adaptive pullback uses one quarter of the former 1.0% live-M5-range setting.
@@ -111,6 +111,7 @@ double powerMomentumLastBuyLow[3];
 // Per-M15 candidate trails: each layer must confirm weakening from its own newest extreme.
 datetime powerEntryTrailBar[3];
 double powerEntryTrailBuyLow[3],powerEntryTrailSellHigh[3];
+uint powerEntryOrderFailTick[3][2]; // EL-4 retry cooldown stamps: [index][0]=BUY slot, [index][1]=SELL slot.
 bool powerEntryTrailBuyArmed[3],powerEntryTrailSellArmed[3];
 // Tick-volume relief is attached to its live extreme candidate until that candidate changes.
 int powerEntryTrailBuyTVRelief[3],powerEntryTrailSellTVRelief[3];
@@ -193,7 +194,6 @@ void powerRefreshAnalysisReports();
 void powerWriteAnalysisReport(string targetPath,datetime sessionStart=0);
 void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
                              double candleOpen,double candleHigh,double candleLow,
-                             double askHigh,double askLow,
                              bool hasPreviousTick,double previousBid,double previousAsk);
 void powerClosedDealStats(string symbol,int &wins,int &losses,int &closed);
 double powerAtrPrice(int index);
@@ -3110,7 +3110,6 @@ bool powerBuildPipStopLoss(string symbol,int side,double entryPrice,const MqlTic
 // === BEGIN LOCKED POWERFULL ENTRY RULES: USER AUTHORIZATION REQUIRED FOR ANY CHANGE ===
 void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
                              double candleOpen,double candleHigh,double candleLow,
-                             double askHigh,double askLow,
                              bool hasPreviousTick,double previousBid,double previousAsk){
    if(index<0||index>=ArraySize(powerSymbols))return;
    string symbol=powerSymbols[index];
@@ -3367,6 +3366,11 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // Keep a single basket direction; never add an opposite-side hedge.
    if(buyN>0)sellReady=false;
    if(sellN>0)buyReady=false;
+   // EL-4 (approved): suppress same-side re-attempts for 2000 ms after a rejected
+   // order (broker outage / closed market). Retry eligibility is unchanged; only
+   // the pacing changes. Unsigned tick-count subtraction is wrap-safe.
+   if(buyReady&&(uint)(GetTickCount()-powerEntryOrderFailTick[index][0])<2000)buyReady=false;
+   if(sellReady&&(uint)(GetTickCount()-powerEntryOrderFailTick[index][1])<2000)sellReady=false;
    if(!buyReady&&!sellReady){
       powerPublishState(index,"D1_OPEN_EXTREME_WAIT",
           "Waiting for a NEW live M15 extreme | BUY=H4/H1 bullish structure at Low | SELL=H4/H1 bearish structure at High | BUY needs a RED live M15 candle / SELL needs GREEN"+
@@ -3387,6 +3391,16 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       powerPublishState(index,"BLOCKED_LOT","Configured lot outside broker limits",barTime);
       return;
    }
+   // EL-5 (approved): snap the lot to the broker volume step before sending so an
+   // in-range value like 0.155 on a 0.01 step is not rejected as invalid volume.
+   double normalizedLot=MathFloor(lot/step+0.5)*step;
+   if(normalizedLot>maxLot)normalizedLot=MathFloor((maxLot+1e-8)/step)*step;
+   normalizedLot=NormalizeDouble(normalizedLot,8);
+   if(normalizedLot<minLot-1e-8||normalizedLot>maxLot+1e-8){
+      powerPublishState(index,"BLOCKED_LOT","Configured lot rounds outside the broker volume-step limits",barTime);
+      return;
+   }
+   lot=normalizedLot;
 
    // Market execution at the current quote. Preserve #198 duplicate-price protection.
    double px=(side>0?tick.ask:tick.bid);
@@ -3479,6 +3493,19 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    powerTrade.SetDeviationInPoints(powerCfg[index].deviationPoints);
    powerTrade.SetTypeFillingBySymbol(symbol);
    powerTrade.SetAsyncMode(false);
+   // EL-2 (approved): snapshot existing same-side tickets BEFORE the send so the
+   // post-fill SL verification is deterministic even when POSITION_TIME_MSC ties.
+   ulong preExistingTickets[8];
+   int preExistingCount=0;
+   for(int p=PositionsTotal()-1;p>=0&&preExistingCount<8;p--){
+      ulong st=PositionGetTicket(p);
+      if(st==0||!PositionSelectByTicket(st))continue;
+      if(PositionGetString(POSITION_SYMBOL)!=symbol||
+         (long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
+      ENUM_POSITION_TYPE sside=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      if((side>0&&sside!=POSITION_TYPE_BUY)||(side<0&&sside!=POSITION_TYPE_SELL))continue;
+      preExistingTickets[preExistingCount++]=st;
+   }
    ResetLastError();
    bool sent=(side>0?
       powerTrade.Buy(lot,symbol,0.0,sl,0.0,"D1-OPEN-LOW-BUY"):
@@ -3489,8 +3516,9 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
              rc==TRADE_RETCODE_DONE_PARTIAL)){
       // Verify broker-side SL on the newly opened POWERFULL position.
       ulong verifiedTicket=0;
-      long newestPositionMs=-1;
       double actualSL=0.0;
+      // EL-2 (approved): deterministic identification - the new layer is the
+      // same-side ticket that was NOT in the pre-send snapshot (no clock tiebreak).
       for(int p=PositionsTotal()-1;p>=0;p--){
          ulong pt=PositionGetTicket(p);
          if(pt==0||!PositionSelectByTicket(pt))continue;
@@ -3498,11 +3526,30 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
             (long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
          ENUM_POSITION_TYPE pside=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
          if((side>0&&pside!=POSITION_TYPE_BUY)||(side<0&&pside!=POSITION_TYPE_SELL))continue;
-         long openedMs=PositionGetInteger(POSITION_TIME_MSC);
-         if(openedMs>=newestPositionMs){
-            newestPositionMs=openedMs;
+         bool knownBefore=false;
+         for(int k=0;k<preExistingCount;k++)if(preExistingTickets[k]==pt){knownBefore=true;break;}
+         if(!knownBefore){
             verifiedTicket=pt;
             actualSL=PositionGetDouble(POSITION_SL);
+            break;
+         }
+      }
+      if(verifiedTicket==0){
+         // Fallback (edge: partial fill / snapshot overflow): legacy newest-position logic.
+         long newestPositionMs=-1;
+         for(int p=PositionsTotal()-1;p>=0;p--){
+            ulong pt=PositionGetTicket(p);
+            if(pt==0||!PositionSelectByTicket(pt))continue;
+            if(PositionGetString(POSITION_SYMBOL)!=symbol||
+               (long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
+            ENUM_POSITION_TYPE pside=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+            if((side>0&&pside!=POSITION_TYPE_BUY)||(side<0&&pside!=POSITION_TYPE_SELL))continue;
+            long openedMs=PositionGetInteger(POSITION_TIME_MSC);
+            if(openedMs>=newestPositionMs){
+               newestPositionMs=openedMs;
+               verifiedTicket=pt;
+               actualSL=PositionGetDouble(POSITION_SL);
+            }
          }
       }
       if(verifiedTicket>0&&(actualSL<=0.0||MathAbs(actualSL-sl)>ts*0.5)){
@@ -3561,6 +3608,8 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
          " | H1 structure="+IntegerToString(entryH1Structure)+
          " | adaptive wick weakening="+IntegerToString(adaptiveWeakeningTicks)+" ticks; same-candle layers allowed",barTime);
    }else{
+      // EL-4 (approved): start this side's retry cooldown after a non-fill result.
+      powerEntryOrderFailTick[index][side>0?0:1]=GetTickCount();
       Print("D1 OPEN-EXTREME ENTRY FAILED ",symbol,
             " side=",(side>0?"BUY_AT_LIVE_M15_LOW":"SELL_AT_LIVE_M15_HIGH"),
             " retcode=",rc," desc=",powerTrade.ResultRetcodeDescription());
@@ -4529,7 +4578,7 @@ void managePowerfullSymbol(int index){
          double entryM15High=MathMax(entryM15Rates[0].high,tick.bid);
          double entryM15Low=MathMin(entryM15Rates[0].low,tick.bid);
          powerTryD1ExtremeEntry(index,tick,entryM15BarTime,entryM15Open,entryM15High,entryM15Low,
-                                tick.ask,tick.ask,hasPreviousTick,previousBid,previousAsk);
+                                hasPreviousTick,previousBid,previousAsk);
       }else{
          powerPublishState(index,"M15_ENTRY_HISTORY_WAIT",
             "Waiting for current M15 candle OHLC; existing positions continue to be managed",barTime);
