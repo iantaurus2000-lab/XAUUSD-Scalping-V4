@@ -11,8 +11,7 @@ input bool DemoOnly=true;
 input bool StandaloneD1Mode=true;
 input string StandaloneSymbol="";
 input double StandaloneLot=0.01;
-input double StandalonePipSize=0.10; // XAUUSDm 2-digit: 1 PIP = 0.10 price = 10 points.
-input double PowerfullStopLossPips=0.0; // Fixed POWERFULL SL distance in PIP; zero blocks new entries.
+input double PowerfullStopLossMoney=0.0; // Build 207 (owner directive): fixed POWERFULL SL risk per position in account money; zero blocks new entries.
 input bool EnableEAReports=true; // ON/OFF: HTML, CSV and entry-candle screenshot reports only.
 input int StandaloneMaxLayers=5; // configurable 1..5; A6 default allows five layers
 input bool EnablePowerfullExtremeOpenEntry=true; // ON/OFF for the replacement live M15 Open-to-extreme market-entry module.
@@ -427,7 +426,7 @@ void powerAppendDealRecord(ulong deal){
    if(h==INVALID_HANDLE){Print("POWERFULL REPORT CSV OPEN FAILED err=",GetLastError());return;}
    if(FileSize(h)==0)
       FileWrite(h,"time","deal_ticket","position_id","symbol","entry_type","side","volume","price",
-                "sl_pips_setting","sl_price_distance","actual_sl_price","sl_state",
+                "sl_money_setting","sl_price_distance","actual_sl_price","sl_state",
                 "deal_profit","swap","commission","fee","net","reason","comment");
    FileSeek(h,0,SEEK_END);
    ulong rowStartSize=FileSize(h);
@@ -439,7 +438,7 @@ void powerAppendDealRecord(ulong deal){
       EnumToString(entry),powerReportSide(type),
       DoubleToString(HistoryDealGetDouble(deal,DEAL_VOLUME),8),
       DoubleToString(HistoryDealGetDouble(deal,DEAL_PRICE),digits),
-      DoubleToString(PowerfullStopLossPips,2),
+      DoubleToString(PowerfullStopLossMoney,2),
       (actualSL>0.0?DoubleToString(MathAbs(HistoryDealGetDouble(deal,DEAL_PRICE)-actualSL),digits):""),
       (actualSL>0.0?DoubleToString(actualSL,digits):""),
       slState,DoubleToString(profit,2),DoubleToString(swap,2),
@@ -1474,11 +1473,14 @@ int OnInit(){
          Print("D1 STANDALONE CONFIG ERROR: symbol unavailable: ",directSymbol);
          return(INIT_FAILED);
       }
-      powerCfg[0].enabled=(StandaloneLot>0.0&&PowerfullStopLossPips>0.0&&StandalonePipSize>0.0
+      powerCfg[0].enabled=(StandaloneLot>0.0&&PowerfullStopLossMoney>0.0
           &&StandaloneMaxLayers>=1&&StandaloneMaxLayers<=5);
       powerCfg[0].lot=StandaloneLot;
-      powerCfg[0].pipSize=StandalonePipSize;
-      powerCfg[0].stopPips=PowerfullStopLossPips;
+      // Build 207: PIP inputs removed. Internal PIP is derived as 10 points (XAUUSDm
+      // convention) for legacy geometry only; the legacy PIP stop is retired because
+      // the SL is money-based now (stopPips stays 0; broker SL is always set at entry).
+      powerCfg[0].pipSize=10.0*SymbolInfoDouble(directSymbol,SYMBOL_POINT);
+      powerCfg[0].stopPips=0.0;
       powerCfg[0].lotStep=SymbolInfoDouble(directSymbol,SYMBOL_VOLUME_STEP);
       powerCfg[0].usePointStops=false;
       powerCfg[0].slEntry1Points=0;
@@ -1494,11 +1496,11 @@ int OnInit(){
       double symbolPoint=SymbolInfoDouble(directSymbol,SYMBOL_POINT);
       Print("D1 STANDALONE MODE symbol=",directSymbol," lot=",DoubleToString(StandaloneLot,2),
          " Digits=",symbolDigits," Point=",DoubleToString(symbolPoint,symbolDigits+2),
-         " PIP_SIZE=",DoubleToString(StandalonePipSize,8),
-          " SL_PIPS_per_position=",DoubleToString(PowerfullStopLossPips,2),
+         " PIP_SIZE_derived=",DoubleToString(powerCfg[0].pipSize,8),
+          " SL_MONEY_per_position=",DoubleToString(PowerfullStopLossMoney,2),
           " maxLayers=",StandaloneMaxLayers," enabled=",powerCfg[0].enabled,
           " reports=",(EnableEAReports?"ON":"OFF"),
-          " | SL uses fixed PIP price distance");
+          " | SL uses fixed money risk per position converted to price distance");
    }else{
       for(int i=0;i<ArraySize(powerSymbols);i++){
          if(powerSymbols[i]=="")continue;
@@ -3026,34 +3028,40 @@ bool powerPlacePendingSide(int index,bool buySide,datetime barTime,const MqlTick
    powerPublishState(index,"PENDING_PLACED",EnumToString(type)+" at projected range level; expires at M5 close",barTime);
    return true;
 }
-// Build a fixed PIP-distance SL; PIP size is explicitly configured per symbol.
-bool powerBuildPipStopLoss(string symbol,int side,double entryPrice,const MqlTick &tick,
-                           double requestedPips,double pipSize,double &slPrice,double &slDistance,string &detail){
+// Build 207 (owner directive): money-based SL converted to price distance via broker tick value.
+bool powerBuildMoneyStopLoss(string symbol,int side,double entryPrice,const MqlTick &tick,
+                             double requestedMoney,double lot,double &slPrice,double &slDistance,string &detail){
    slPrice=0.0;slDistance=0.0;detail="";
    double point=SymbolInfoDouble(symbol,SYMBOL_POINT),tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
-   if(point<=0.0||tickSize<=0.0||entryPrice<=0.0||tick.bid<=0.0||tick.ask<tick.bid||
-      !MathIsValidNumber(requestedPips)||requestedPips<=0.0||!MathIsValidNumber(pipSize)||pipSize<=0.0){
-      detail="Invalid PIP input, quote, or broker tick geometry";return false;
+   double tickValue=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_VALUE);
+   if(point<=0.0||tickSize<=0.0||tickValue<=0.0||entryPrice<=0.0||tick.bid<=0.0||tick.ask<tick.bid||
+      !MathIsValidNumber(requestedMoney)||requestedMoney<=0.0||!MathIsValidNumber(lot)||lot<=0.0){
+      detail="Invalid money input, lot, quote, or broker tick geometry";return false;
    }
-   double requestedDistance=requestedPips*pipSize;
-   if(!MathIsValidNumber(requestedDistance)||requestedDistance<=0.0){detail="Requested PIP distance is invalid";return false;}
+   // Build 207: convert account money to price distance with the broker tick value at this lot.
+   double valuePerPrice=(tickValue/tickSize)*lot;
+   if(!MathIsValidNumber(valuePerPrice)||valuePerPrice<=0.0){detail="Broker tick value cannot convert money to price distance";return false;}
+   double requestedDistance=requestedMoney/valuePerPrice;
+   if(!MathIsValidNumber(requestedDistance)||requestedDistance<=0.0){detail="Converted SL price distance is invalid";return false;}
    long distanceTicks=(long)MathFloor(requestedDistance/tickSize+1e-10);
-   if(distanceTicks<1){detail="Requested PIP distance is smaller than one tradable tick";return false;}
+   if(distanceTicks<1){detail="Converted SL price distance is smaller than one tradable tick";return false;}
    slPrice=(side>0?powerFloorToTick(symbol,entryPrice-(double)distanceTicks*tickSize):
                     powerCeilToTick(symbol,entryPrice+(double)distanceTicks*tickSize));
-   if(slPrice<=0.0||!MathIsValidNumber(slPrice)){detail="Could not align PIP stop to broker tick size";return false;}
+   if(slPrice<=0.0||!MathIsValidNumber(slPrice)){detail="Could not align money stop to broker tick size";return false;}
    slDistance=MathAbs(entryPrice-slPrice);
    double tolerance=tickSize*0.01;
-   if(slDistance<=0.0||slDistance>requestedDistance+tolerance){detail="Tick-aligned SL exceeds requested PIP distance";return false;}
+   if(slDistance<=0.0||slDistance>requestedDistance+tolerance){detail="Tick-aligned SL exceeds converted money distance";return false;}
    double minStop=(double)SymbolInfoInteger(symbol,SYMBOL_TRADE_STOPS_LEVEL)*point;
    bool valid=(side>0?slPrice<=tick.bid-minStop+tolerance:slPrice>=tick.ask+minStop-tolerance);
    if(!valid){
-      detail="Requested PIP SL is inside broker minimum stop distance; entry blocked without widening SL. requested="+
-         DoubleToString(requestedPips,2)+" PIP, broker minimum="+
+      detail="Converted SL is inside broker minimum stop distance; entry blocked without widening SL. requested="+
+         DoubleToString(requestedMoney,2)+" money, price distance="+
+         DoubleToString(requestedDistance,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
+         ", broker minimum="+
          DoubleToString(minStop,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+" price";
       slPrice=0.0;slDistance=0.0;return false;
    }
-   detail="SL="+DoubleToString(requestedPips,2)+" PIP | pipSize="+DoubleToString(pipSize,8)+
+   detail="SL="+DoubleToString(requestedMoney,2)+" money | lot="+DoubleToString(lot,2)+
       " | price distance="+DoubleToString(slDistance,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+" | broker stop validated";
    return true;
 }
@@ -3115,10 +3123,10 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
          "; mixed, sideways or unconfirmed structure waits",barTime);
       return;
    }
-   if(!MathIsValidNumber(PowerfullStopLossPips)||PowerfullStopLossPips<=0.0||
-      !MathIsValidNumber(StandalonePipSize)||StandalonePipSize<=0.0){
-      powerPublishState(index,"BLOCKED_SL_PIPS",
-         "Set valid PowerfullStopLossPips and StandalonePipSize in MT5 Inputs; zero PIP disables new POWERFULL entries",barTime);
+   // Build 207 (owner directive): SL is account money per position; PIP inputs removed.
+   if(!MathIsValidNumber(PowerfullStopLossMoney)||PowerfullStopLossMoney<=0.0){
+      powerPublishState(index,"BLOCKED_SL_MONEY",
+         "Set valid PowerfullStopLossMoney (account money per position) in MT5 Inputs; zero disables new POWERFULL entries",barTime);
       return;
    }
 
@@ -3386,12 +3394,13 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       }
    }
    double sl=0.0,slDist=0.0;string slDetail="";
-   if(!powerBuildPipStopLoss(symbol,side,px,tick,PowerfullStopLossPips,StandalonePipSize,
+   // Build 207: money-based SL converted to price distance with the broker tick value.
+   if(!powerBuildMoneyStopLoss(symbol,side,px,tick,PowerfullStopLossMoney,powerCfg[index].lot,
                              sl,slDist,slDetail)){
-      powerPublishState(index,"BLOCKED_SL_PIPS",slDetail,barTime);
+      powerPublishState(index,"BLOCKED_SL_MONEY",slDetail,barTime);
       Print("D1 OPEN-EXTREME SL BLOCK symbol=",symbol," side=",(side>0?"BUY":"SELL"),
-            " requestedPips=",DoubleToString(PowerfullStopLossPips,2),
-            " pipSize=",DoubleToString(StandalonePipSize,8)," reason=",slDetail);
+            " requestedMoney=",DoubleToString(PowerfullStopLossMoney,2),
+            " lot=",DoubleToString(powerCfg[index].lot,2)," reason=",slDetail);
       return;
    }
 
@@ -3545,7 +3554,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
             " M15=",entryM15Direction>0?"GREEN":"RED",
             " M15_structure=",entryM15Structure,
             " H4_structure=",entryH4Structure," H1_structure=",entryH1Structure,
-            " SL_PIPS=",DoubleToString(PowerfullStopLossPips,2),
+            " SL_MONEY=",DoubleToString(PowerfullStopLossMoney,2),
             " SL_price=",DoubleToString(sl,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " TV_rate=",DoubleToString(liveTickRate,2),
             " TV_impulse=",tickVolumeImpulseState,
@@ -3821,7 +3830,7 @@ bool powerManageDynamicTP(int index,ulong ticket,const MqlTick &tick,bool isBuy,
    double executable=(isBuy?tick.bid:tick.ask);
    double tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
    double pipSize=(index>=0&&index<ArraySize(powerCfg)&&powerCfg[index].pipSize>0.0?
-                   powerCfg[index].pipSize:StandalonePipSize);
+                   powerCfg[index].pipSize:10.0*SymbolInfoDouble(symbol,SYMBOL_POINT));
    if(executable<=0.0||entry<=0.0||tickSize<=0.0||pipSize<=0.0)return false;
 
    string peakKey="PW_TP1_PEAK_PRICE_"+suffix;
