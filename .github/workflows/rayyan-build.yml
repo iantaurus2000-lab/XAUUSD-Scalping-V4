@@ -218,6 +218,11 @@ jobs:
           Start-Sleep -Seconds 2
           if (-not (Test-Path $log)) { throw "MetaEditor did not create M15 compile log; exit code $($process.ExitCode)." }
           Get-Content $log
+          # Surface the MetaEditor log on the run page so failures are diagnosable without log-host access.
+          '### MetaEditor compile log' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          Get-Content $log | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           $compileLog = Get-Content $log -Raw
           if ($compileLog -match '(?im)\b[1-9]\d* errors?\b') { throw 'MetaEditor reported compile errors for RayyanM15_entry.' }
           if ($compileLog -match '(?im)\b[1-9]\d* warnings?\b') { throw 'MetaEditor reported compile warnings for RayyanM15_entry.' }
