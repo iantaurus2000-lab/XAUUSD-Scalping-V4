@@ -64,7 +64,6 @@ input int PowerfullFridayCloseHour=21;   // Broker server time.
 input int PowerfullFridayCloseMinute=30;
 #define POWERFULL_MAGIC 4104451
 #define POWERFULL_MODE_TREND_HOLD 1
-#define POWERFULL_MODE_LOSS_RESCUE 2
 #define POWERFULL_HISTORY_LIMIT 105120
 #define POWERFULL_TP2_TRAIL_PRICE_DISTANCE 1.50
 #define POWERFULL_CONFIG_TIMEOUT_MS 300
@@ -188,7 +187,6 @@ int powerLiveCandleDirection(string symbol,ENUM_TIMEFRAMES timeframe);
 void powerRecordTrendContext(ulong deal);
 void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double candleOpen,
                           bool candleJustChanged,bool hasPreviousTick,double previousBid,double previousAsk);
-bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,double previousBid,double previousAsk);
 void powerUpdateTrailingTPChart();
 void powerRefreshAnalysisReports();
 void powerWriteAnalysisReport(string targetPath,datetime sessionStart=0);
@@ -198,7 +196,6 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
 void powerClosedDealStats(string symbol,int &wins,int &losses,int &closed);
 double powerAtrPrice(int index);
 double powerProjectedNet(ulong ticket);
-bool powerPriceForNetTarget(ulong ticket,double targetNet,double &targetPrice);
 bool powerClosePosition(ulong ticket,string reason);
 string powerShortSymbol(string symbol);
 datetime powerOrderBarFromComment(string comment);
@@ -285,7 +282,7 @@ void powerSessionWriteOpenPositions(string folder){
       double peakNet=(GlobalVariableCheck(peakNetKey)?GlobalVariableGet(peakNetKey):0.0);
       double peakPrice=(GlobalVariableCheck(peakPriceKey)?GlobalVariableGet(peakPriceKey):PositionGetDouble(POSITION_PRICE_OPEN));
       int mode=(GlobalVariableCheck(modeKey)?(int)GlobalVariableGet(modeKey):0);
-      string modeText=(mode==POWERFULL_MODE_LOSS_RESCUE?"LOSS_RESCUE":(mode==POWERFULL_MODE_TREND_HOLD?"TREND_HOLD":"INITIALIZING"));
+      string modeText=(mode==POWERFULL_MODE_TREND_HOLD?"TREND_HOLD":"INITIALIZING");
       FileWrite(h,(string)ticket,(string)pid,symbol,(side==POSITION_TYPE_BUY?"BUY":"SELL"),
          DoubleToString(PositionGetDouble(POSITION_VOLUME),2),DoubleToString(PositionGetDouble(POSITION_PRICE_OPEN),digits),
          DoubleToString(PositionGetDouble(POSITION_SL),digits),DoubleToString(PositionGetDouble(POSITION_PROFIT),2),
@@ -302,7 +299,7 @@ void powerSessionWriteSummary(string folder,datetime started,datetime ended,long
       "<h1>RAYYAN POWERFULL Test Session</h1><p>Session ID: "+powerSessionStamp(started)+"_"+(string)sequence+
       "</p><p>Start: "+TimeToString(started,TIME_DATE|TIME_SECONDS)+
       "</p><p>Algo Trading OFF: "+(ended>0?TimeToString(ended,TIME_DATE|TIME_SECONDS):"ACTIVE")+
-      "</p><p>See LOSS_ANALYSIS.html, LOSS_RECORDER.csv, ENTRY_CANDLE_LOG.csv, TREND_CONTEXT_LOG.csv, OPEN_POSITIONS.csv and LOSS_RESCUE_MONITOR_V2.csv.</p>"+
+      "</p><p>See LOSS_ANALYSIS.html, LOSS_RECORDER.csv, ENTRY_CANDLE_LOG.csv, TREND_CONTEXT_LOG.csv and OPEN_POSITIONS.csv.</p>"+
       "<p>Late closing deals remain assigned to their original position session.</p></body></html>";
    FileWriteString(h,html); FileClose(h);
    int a=FileOpen(folder+"\\LOSS_ANALYSIS.html",FILE_WRITE|FILE_TXT|FILE_ANSI);
@@ -377,50 +374,6 @@ void powerSessionRefresh(){
 }
 string powerSessionLossPath(ulong positionId){return powerSessionPath(positionId,"LOSS_RECORDER.csv");}
 string powerSessionCandlePath(ulong positionId){return powerSessionPath(positionId,"ENTRY_CANDLE_LOG.csv");}
-void powerWriteLossRescueLog(ulong ticket,string symbol,bool isBuy,double net,double peakNet,
-                             double peakPrice,double executable,double pullbackTicks,
-                             int adverseTicks,string eventName){
-   if(!EnableEAReports||ticket==0||!PositionSelectByTicket(ticket))return;
-   ulong positionId=(ulong)PositionGetInteger(POSITION_IDENTIFIER);
-   // Never mix an unassigned/pre-session position into the active session report.
-   string folder=powerSessionFolderForPosition(positionId);
-   if(folder=="")return;
-   FolderCreate(folder);
-   string filePath=folder+"\\LOSS_RESCUE_MONITOR_V2.csv";
-   bool monitorFileExists=FileIsExist(filePath);
-   int h=FileOpen(filePath,FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,';');
-   // FILE_WRITE truncates an existing file. Use it only to create a new log;
-   // never fall back to it when an existing monitor file cannot be opened.
-   if(h==INVALID_HANDLE&&!monitorFileExists)
-      h=FileOpen(filePath,FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,';');
-   if(h==INVALID_HANDLE){
-      Print("POWERFULL LOSS_RESCUE LOG OPEN FAILED path=",filePath," err=",GetLastError());
-      return;
-   }
-   if(FileSize(h)==0)
-      FileWrite(h,"time","symbol","ticket","position_id","side","volume","entry_price",
-         "market_price","projected_net","peak_net_tracked","giveback_from_peak",
-         "peak_pullback_ticks","adverse_tick_count","mode","event");
-   FileSeek(h,0,SEEK_END);
-   int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
-   double volume=PositionGetDouble(POSITION_VOLUME);
-   double entry=PositionGetDouble(POSITION_PRICE_OPEN);
-   int mode=(int)GlobalVariableGet("PW_HMODE_"+IntegerToString((long)ticket));
-   FileWrite(h,TimeToString(TimeCurrent(),TIME_DATE|TIME_SECONDS),symbol,(string)ticket,(string)positionId,
-      (isBuy?"BUY":"SELL"),DoubleToString(volume,2),DoubleToString(entry,digits),
-      DoubleToString(executable,digits),DoubleToString(net,2),DoubleToString(peakNet,2),
-      DoubleToString(peakNet-net,2),DoubleToString(pullbackTicks,1),(string)adverseTicks,
-      (mode==POWERFULL_MODE_LOSS_RESCUE?"LOSS_RESCUE":"TREND_HOLD"),eventName);
-   FileClose(h);
-   powerExpertLog("LOSS_RESCUE_MONITOR","ticket="+(string)ticket+" symbol="+symbol+
-      " side="+(isBuy?"BUY":"SELL")+" event="+eventName+
-      " net="+DoubleToString(net,2)+" peak_net="+DoubleToString(peakNet,2)+
-      " giveback="+DoubleToString(peakNet-net,2)+
-      " price="+DoubleToString(executable,digits)+
-      " pullback_ticks="+DoubleToString(pullbackTicks,1)+
-      " adverse_ticks="+(string)adverseTicks);
-}
-
 string powerReportSide(ENUM_DEAL_TYPE type){
    if(type==DEAL_TYPE_BUY)return "BUY";
    if(type==DEAL_TYPE_SELL)return "SELL";
@@ -591,7 +544,6 @@ void powerWriteAnalysisReport(string targetPath,datetime sessionStart){
       "<div class='card'>Best Position Net<div class='value'>"+(haveClosed?DoubleToString(bestTrade,2):"0.00")+"</div></div>"+
       "<div class='card'>Worst Position Net<div class='value'>"+(haveClosed?DoubleToString(worstTrade,2):"0.00")+"</div></div></div>"+
       "<p>Trend structure at entry and final position outcome: TREND_CONTEXT_LOG.csv (observation only)</p>"+
-      "<p>Per-ticket projected net, peak net and live rescue decision: LOSS_RESCUE_MONITOR_V2.csv</p>"+
       "<div class='tablewrap'><table><thead><tr><th>Time</th><th>Position ID</th><th>Symbol</th><th>Deal</th><th>Side</th>"+
       "<th>Volume</th><th>Price</th><th>Gross</th><th>Swap</th><th>Commission</th><th>Fee</th><th>Net/Deal</th><th>Reason</th></tr></thead><tbody>"+
       rows+"</tbody></table></div></body></html>";
@@ -3737,7 +3689,7 @@ bool powerClosePosition(ulong ticket,string reason){
             "PW_PROFIT_FLOOR_","PW_TP_ACTIVE_","PW_TP1_PEAK_PRICE_","PW_TP2_PRICE_","PW_TP2_FROZEN_","PW_TP_ACTIVATION_PRICE_","PW_TP2_FROZEN_FLAG_"};
          for(int k=0;k<ArraySize(keys);k++){string key=keys[k]+suffix;if(GlobalVariableCheck(key))GlobalVariableDel(key);}
       }else Print("POWERFULL CLOSE RESIDUAL POSITION symbol=",symbol," ticket=",ticket,
-         " remaining_volume=",DoubleToString(remainingVolume,8)," action=keep_peak_and_rescue_state");
+         " remaining_volume=",DoubleToString(remainingVolume,8)," action=keep_peak_and_tp_state");
       return true;
    }
    powerExpertLog("CLOSE_FAILED","ticket="+(string)ticket+" symbol="+symbol+" reason="+reason+
@@ -3781,197 +3733,6 @@ bool powerA6StructureBreak(string symbol,ENUM_TIMEFRAMES tf,bool isBuy,int lookb
    }
    return (isBuy?lastClose<boundary:lastClose>boundary);
 }
-bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,double previousBid,double previousAsk){
-   if(index<0||index>=ArraySize(powerSymbols))return false;
-   string symbol=powerSymbols[index];
-   double tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
-   if(tickSize<=0.0)return false;
-   int m5Structure=powerConfirmedSwingStructure(symbol,PERIOD_M5);
-   bool closedAny=false;
-   int closedCount=0;
-   uint nowMs=GetTickCount();
-   for(int i=PositionsTotal()-1;i>=0;i--){
-      ulong ticket=PositionGetTicket(i);
-      if(ticket==0||!PositionSelectByTicket(ticket)||
-         PositionGetString(POSITION_SYMBOL)!=symbol||
-         (long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
-      string suffix=IntegerToString((long)ticket);
-      string modeKey="PW_HMODE_"+suffix;
-      if(!GlobalVariableCheck(modeKey)||(int)GlobalVariableGet(modeKey)!=POWERFULL_MODE_LOSS_RESCUE)continue;
-
-      bool isBuy=((ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY);
-      int side=(isBuy?1:-1);
-      double executable=(isBuy?tick.bid:tick.ask);
-      double entry=PositionGetDouble(POSITION_PRICE_OPEN);
-      bool m5Break=powerA6StructureBreak(symbol,PERIOD_M5,isBuy,12);
-      int m15Structure=powerConfirmedSwingStructure(symbol,PERIOD_M15);
-      bool m15Break=powerA6StructureBreak(symbol,PERIOD_M15,isBuy,8);
-      // Additional emergency/activation paths read H1 and H4 independently.
-      int h1Structure=powerConfirmedSwingStructure(symbol,PERIOD_H1);
-      int h4Structure=powerConfirmedSwingStructure(symbol,PERIOD_H4);
-      // Preserve the original Early Exit confirmation exactly as it was.
-      bool rescueTrendStillAgainst=((m15Structure==-side||m15Break)&&m5Break);
-      // "Not supporting" includes an opposing or neutral confirmed structure.
-      bool m5NotSupporting=(m5Structure!=side||m5Break);
-      bool m15NotSupporting=(m15Structure!=side||m15Break);
-      bool h1NotSupporting=(h1Structure!=side);
-      bool h4NotSupporting=(h4Structure!=side);
-
-      // Recovery gate: price must be outside the peak-to-entry/open zone,
-      // projected net must be positive, and both closed M5 and M15 structures
-      // must confirm the original position direction.
-      string peakPriceKey="PW_PEAK_"+suffix;
-      double peakPrice=(GlobalVariableCheck(peakPriceKey)?GlobalVariableGet(peakPriceKey):entry);
-      double recoveryTolerance=tickSize*0.1;
-      // Include the exact Open Entry boundary in the peak-to-entry rescue zone.
-      bool recoveryLossZone=(isBuy?
-         (executable<peakPrice-recoveryTolerance&&executable>=entry):
-         (executable>peakPrice+recoveryTolerance&&executable<=entry));
-      bool outsideRecoveryLossZone=!recoveryLossZone;
-      double rescueNet=powerProjectedNet(ticket);
-      int recoveryM5=powerConfirmedSwingStructure(symbol,PERIOD_M5);
-      int recoveryM15=powerConfirmedSwingStructure(symbol,PERIOD_M15);
-      string wasNegativeKey="PW_LR_WAS_NEG_"+suffix;
-      if(rescueNet<=0.0&&!GlobalVariableCheck(wasNegativeKey))
-         GlobalVariableSet(wasNegativeKey,1.0);
-
-      string rescuePeakNetKey="PW_PEAK_NET_"+suffix;
-      double rescuePeakNet=(GlobalVariableCheck(rescuePeakNetKey)?
-         GlobalVariableGet(rescuePeakNetKey):MathMax(0.0,rescueNet));
-
-      // LOSS_RESCUE owns every layer until its own net profit reaches +$3
-      // and H4/H1/M15 confirmed structures all support the open direction.
-      // The activation price is solved per ticket with OrderCalcProfit, so lot
-      // size and broker contract specifications are handled automatically.
-      double activationPrice=0.0;
-      bool activationPriceReady=powerPriceForNetTarget(ticket,3.0,activationPrice);
-      bool activationPriceReached=(activationPriceReady&&
-         (isBuy?tick.bid>=activationPrice:tick.ask<=activationPrice));
-      bool activationStructureAligned=(recoveryM15==side&&h1Structure==side&&h4Structure==side);
-      if(rescueNet>=3.0&&rescuePeakNet>=3.0&&activationPriceReached&&activationStructureAligned){
-         GlobalVariableSet("PW_TP_ACTIVE_"+suffix,1.0);
-         GlobalVariableSet("PW_TP1_PEAK_PRICE_"+suffix,executable);
-         GlobalVariableSet("PW_TP_ACTIVATION_PRICE_"+suffix,activationPrice);
-         GlobalVariableSet("PW_TP2_PRICE_"+suffix,
-            executable+(isBuy?1.0:-1.0)*POWERFULL_TP2_TRAIL_PRICE_DISTANCE);
-         GlobalVariableSet(modeKey,(double)POWERFULL_MODE_TREND_HOLD);
-         string activationKeys[7]={"PW_LR_PHASE_","PW_LR_ADVERSE_","PW_LR_RB1_",
-            "PW_LR_PULLBACK_","PW_LR_RB2_","PW_LR_ADVERSE_BREAK_","PW_LR_WAS_NEG_"};
-         for(int k=0;k<ArraySize(activationKeys);k++){
-            string activationKey=activationKeys[k]+suffix;
-            if(GlobalVariableCheck(activationKey))GlobalVariableDel(activationKey);
-         }
-         Print("POWERFULL TP1 TP2 ACTIVATED symbol=",symbol," ticket=",ticket,
-            " side=",(isBuy?"BUY":"SELL")," volume=",DoubleToString(PositionGetDouble(POSITION_VOLUME),2),
-            " net_profit=",DoubleToString(rescueNet,2)," activation_net=3.00",
-            " activation_price=",DoubleToString(activationPrice,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-            " m15_structure=",recoveryM15," h1_structure=",h1Structure," h4_structure=",h4Structure,
-            " action=ENABLE_DYNAMIC_TP1_35PCT_TP2_1_5_PIP");
-         continue;
-      }
-
-      // No recovery path may bypass the +$3 per-layer and H4/H1/M15 gate.
-      // LOSS_RESCUE remains responsible until that exact activation condition is met.
-
-      string phaseKey="PW_LR_PHASE_"+suffix;
-      string adverseKey="PW_LR_ADVERSE_"+suffix;
-      string rebound1Key="PW_LR_RB1_"+suffix;
-      string pullbackKey="PW_LR_PULLBACK_"+suffix;
-      string rebound2Key="PW_LR_RB2_"+suffix;
-      string adverseBreakKey="PW_LR_ADVERSE_BREAK_"+suffix;
-      int phase=(GlobalVariableCheck(phaseKey)?(int)GlobalVariableGet(phaseKey):0);
-      double adverseExtreme=(GlobalVariableCheck(adverseKey)?GlobalVariableGet(adverseKey):executable);
-      double rebound1=(GlobalVariableCheck(rebound1Key)?GlobalVariableGet(rebound1Key):0.0);
-      double pullback=(GlobalVariableCheck(pullbackKey)?GlobalVariableGet(pullbackKey):0.0);
-      double rebound2=(GlobalVariableCheck(rebound2Key)?GlobalVariableGet(rebound2Key):0.0);
-
-      // A negative-net rescue may close early only when M5 and M15 confirm
-      // structural failure. A failed second rebound alone is not a loss-close.
-      // Broker SL and the hard-loss guard remain the final loss protections.
-      bool newAdverse=(isBuy?executable<adverseExtreme-tickSize:executable>adverseExtreme+tickSize);
-      if(newAdverse){
-         adverseExtreme=executable;
-         GlobalVariableSet(adverseKey,adverseExtreme);
-         GlobalVariableSet(adverseBreakKey,1.0);
-      }
-      bool adverseExtensionPending=(GlobalVariableCheck(adverseBreakKey)&&GlobalVariableGet(adverseBreakKey)>=0.5);
-      if(adverseExtensionPending&&rescueNet>0.0&&rescueTrendStillAgainst){
-         Print("POWERFULL LOSS_RESCUE EARLY EXIT symbol=",symbol," ticket=",ticket,
-            " new_adverse_extreme=",DoubleToString(adverseExtreme,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-            " m5_break=true m15_structure=",m15Structure,
-            " projected_net=",DoubleToString(rescueNet,2),
-            " action=CLOSE_CONFIRMED_MTF_FAILURE");
-         if(powerClosePosition(ticket,"LOSS_RESCUE_CONFIRMED_MTF_FAILURE")){
-            closedAny=true;closedCount++;continue;
-         }
-      }
-
-      // LOSS_RESCUE remains armed until positive-net M5+M15 recovery, a
-      // confirmed multi-timeframe failure, Profit Lock, or broker SL protection.
-
-      // Per-ticket two-rebound sequence: adverse extreme -> rebound 1 ->
-      // pullback boundary -> rebound 2. No fixed USD or percentage target.
-      if(phase==0){
-         if(isBuy?executable>=adverseExtreme+tickSize*2.0:executable<=adverseExtreme-tickSize*2.0){
-            rebound1=executable;phase=1;
-            GlobalVariableSet(rebound1Key,rebound1);
-            GlobalVariableSet(phaseKey,(double)phase);
-         }
-      }else if(phase==1){
-         if(isBuy&&executable>rebound1){rebound1=executable;GlobalVariableSet(rebound1Key,rebound1);}
-         if(!isBuy&&executable<rebound1){rebound1=executable;GlobalVariableSet(rebound1Key,rebound1);}
-         if(isBuy?executable<=rebound1-tickSize*2.0:executable>=rebound1+tickSize*2.0){
-            pullback=executable;phase=2;
-            GlobalVariableSet(pullbackKey,pullback);
-            GlobalVariableSet(phaseKey,(double)phase);
-         }
-      }else if(phase==2){
-         if(isBuy&&executable<pullback){pullback=executable;GlobalVariableSet(pullbackKey,pullback);}
-         if(!isBuy&&executable>pullback){pullback=executable;GlobalVariableSet(pullbackKey,pullback);}
-         if(isBuy?executable>=pullback+tickSize*2.0:executable<=pullback-tickSize*2.0){
-            rebound2=executable;phase=3;
-            GlobalVariableSet(rebound2Key,rebound2);
-            GlobalVariableSet(phaseKey,(double)phase);
-         }
-      }else if(phase==3){
-         if(isBuy&&executable>rebound2){rebound2=executable;GlobalVariableSet(rebound2Key,rebound2);}
-         if(!isBuy&&executable<rebound2){rebound2=executable;GlobalVariableSet(rebound2Key,rebound2);}
-         bool failedSecondRebound=(isBuy?executable<pullback-tickSize:executable>pullback+tickSize);
-         if(failedSecondRebound&&rescueNet>0.0){
-            Print("POWERFULL LOSS_RESCUE SECOND REBOUND FAILED symbol=",symbol," ticket=",ticket,
-               " rebound1=",DoubleToString(rebound1,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-               " pullback_boundary=",DoubleToString(pullback,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-               " rebound2_peak=",DoubleToString(rebound2,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-               " action=CLOSE_ON_PULLBACK_BREAK_POSITIVE_NET_ONLY");
-            if(powerClosePosition(ticket,"LOSS_RESCUE_SECOND_REBOUND_FAILED_POSITIVE_NET")){
-               closedAny=true;closedCount++;continue;
-            }
-         }
-      }
-
-      string logKey="PW_LR_LOG_MS_"+suffix;
-      bool logDue=(!GlobalVariableCheck(logKey)||
-                   (uint)(nowMs-(uint)GlobalVariableGet(logKey))>=1000);
-      if(logDue){
-         double net=powerProjectedNet(ticket);
-         double peakNet=(GlobalVariableCheck("PW_PEAK_NET_"+suffix)?GlobalVariableGet("PW_PEAK_NET_"+suffix):MathMax(0.0,net));
-         Print("POWERFULL LOSS_RESCUE STRUCTURE symbol=",symbol," ticket=",ticket,
-            " phase=",phase," adverse=",DoubleToString(adverseExtreme,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-            " rebound1=",DoubleToString(rebound1,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-            " pullback=",DoubleToString(pullback,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-            " rebound2=",DoubleToString(rebound2,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
-            " m5_structure=",m5Structure," m5_break=",m5Break,
-            " entry_open=",DoubleToString(entry,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)));
-         powerWriteLossRescueLog(ticket,symbol,isBuy,net,peakNet,adverseExtreme,executable,
-            (isBuy?(adverseExtreme-executable):(executable-adverseExtreme))/tickSize,0,
-            "REBOUND_PHASE_"+IntegerToString(phase));
-         GlobalVariableSet(logKey,(double)nowMs);
-      }
-   }
-   if(closedAny)Print("POWERFULL LOSS_RESCUE CLOSED COUNT symbol=",symbol," count=",closedCount);
-   return closedAny;
-}
-
 // Confirmed market structure: two closed candles on each side of a swing pivot.
 // Returns +1 for HH+HL, -1 for LH+LL, 0 when structure is mixed/not confirmed.
 int powerConfirmedSwingStructure(string symbol,ENUM_TIMEFRAMES tf){
@@ -4046,43 +3807,6 @@ int powerCachedConsensusStructure(int index,string symbol){
 }
 
 
-
-bool powerPriceForNetTarget(ulong ticket,double targetNet,double &targetPrice){
-   targetPrice=0.0;
-   if(ticket==0||!PositionSelectByTicket(ticket))return false;
-   string symbol=PositionGetString(POSITION_SYMBOL);
-   bool isBuy=((ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY);
-   ENUM_ORDER_TYPE orderType=(isBuy?ORDER_TYPE_BUY:ORDER_TYPE_SELL);
-   double volume=PositionGetDouble(POSITION_VOLUME);
-   double entry=PositionGetDouble(POSITION_PRICE_OPEN);
-   MqlTick quote;
-   double tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
-   int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
-   if(volume<=0.0||entry<=0.0||tickSize<=0.0||!SymbolInfoTick(symbol,quote))return false;
-   double executable=(isBuy?quote.bid:quote.ask);
-   double currentNet=powerProjectedNet(ticket),currentProfit=0.0;
-   if(currentNet<=0.0||!OrderCalcProfit(orderType,symbol,volume,entry,executable,currentProfit))return false;
-   double requiredProfit=currentProfit+(targetNet-currentNet);
-   if(requiredProfit<=0.0){targetPrice=entry;return true;}
-   double lowDistance=0.0,highDistance=tickSize,probeProfit=0.0;
-   bool bracketed=false;
-   for(int i=0;i<48;i++){
-      double probePrice=entry+(isBuy?1.0:-1.0)*highDistance;
-      if(probePrice<=0.0||!OrderCalcProfit(orderType,symbol,volume,entry,probePrice,probeProfit))return false;
-      if(probeProfit>=requiredProfit){bracketed=true;break;}
-      highDistance*=2.0;
-   }
-   if(!bracketed)return false;
-   for(int i=0;i<56;i++){
-      double mid=(lowDistance+highDistance)*0.5;
-      double probePrice=entry+(isBuy?1.0:-1.0)*mid;
-      if(!OrderCalcProfit(orderType,symbol,volume,entry,probePrice,probeProfit))return false;
-      if(probeProfit>=requiredProfit)highDistance=mid;
-      else lowDistance=mid;
-   }
-   targetPrice=NormalizeDouble(MathRound((entry+(isBuy?1.0:-1.0)*highDistance)/tickSize)*tickSize,digits);
-   return (targetPrice>0.0);
-}
 
 bool powerManageDynamicTP(int index,ulong ticket,const MqlTick &tick,bool isBuy,double entry,
                           int m15Structure,int h1Structure,int h4Structure,
@@ -4216,18 +3940,52 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
       string oldFloorKey="PW_PROFIT_FLOOR_"+suffix;
       if(GlobalVariableCheck(oldFloorKey))GlobalVariableDel(oldFloorKey);
 
-      if(tpActive){
-         GlobalVariableSet(modeKey,(double)POWERFULL_MODE_TREND_HOLD);
-         powerManageDynamicTP(index,ticket,tick,isBuy,entry,m15StructureNow,h1StructureNow,h4StructureNow,
-                              hasPreviousTick,previousBid,previousAsk);
-         continue;
+      // Build 204 (owner directive, option C): defensive structure exit. When the
+      // confirmed M15 structure no longer supports this position, price has
+      // reversed from its favourable peak, and the projected net is STILL
+      // positive, close now. Once the net turns negative this rule stays out;
+      // the broker SL and HARD LOSS GUARD remain the final loss protections.
+      if(currentNet>0.0){
+         bool defensiveM15NotSupporting=(m15StructureNow!=(isBuy?1:-1)||
+            powerA6StructureBreak(symbol,PERIOD_M15,isBuy,8));
+         double defensivePeak=GlobalVariableCheck("PW_TP1_PEAK_PRICE_"+suffix)?
+            GlobalVariableGet("PW_TP1_PEAK_PRICE_"+suffix):entry;
+         bool defensiveReversed=(isBuy?(executable<defensivePeak-ts*0.1):
+            (executable>defensivePeak+ts*0.1));
+         if(defensiveM15NotSupporting&&defensiveReversed){
+            Print("POWERFULL DEFENSIVE STRUCTURE EXIT symbol=",symbol," ticket=",ticket,
+                  " side=",(isBuy?"BUY":"SELL"),
+                  " projected_net=",DoubleToString(currentNet,2),
+                  " m15_structure=",m15StructureNow,
+                  " peak=",DoubleToString(defensivePeak,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
+                  " action=CLOSE_ONLY_WHILE_NET_POSITIVE");
+            powerClosePosition(ticket,"DEFENSIVE_M15_STRUCTURE_FAILURE_POSITIVE_NET");
+            continue;
+         }
       }
 
-      // Until this individual layer reaches +$3 net and H4/H1/M15 confirm the
-      // same direction, LOSS_RESCUE retains exclusive management ownership.
-      GlobalVariableSet(modeKey,(double)POWERFULL_MODE_LOSS_RESCUE);
+      // Build 204 (owner directive): LOSS_RESCUE and the +$3 activation gate are
+      // removed. Every layer enters TREND_HOLD immediately after the fill; TP1/TP2
+      // are managed by powerManageDynamicTP and only act once price has moved in
+      // the position's favour.
+      if(!tpActive){
+         GlobalVariableSet("PW_TP_ACTIVE_"+suffix,1.0);
+         string legacyRescueKeys[8]={"PW_LR_PHASE_","PW_LR_ADVERSE_","PW_LR_RB1_",
+            "PW_LR_PULLBACK_","PW_LR_RB2_","PW_LR_ADVERSE_BREAK_","PW_LR_WAS_NEG_",
+            "PW_LR_LOG_MS_"};
+         for(int k=0;k<ArraySize(legacyRescueKeys);k++){
+            string legacyKey=legacyRescueKeys[k]+suffix;
+            if(GlobalVariableCheck(legacyKey))GlobalVariableDel(legacyKey);
+         }
+         Print("POWERFULL TREND_HOLD ACTIVATED symbol=",symbol," ticket=",ticket,
+               " side=",(isBuy?"BUY":"SELL"),
+               " projected_net=",DoubleToString(currentNet,2),
+               " mode=TREND_HOLD_FROM_FILL"," tp=TP1_35PCT_PEAK_RETRACEMENT+TP2_1.50_TRAIL");
+      }
+      GlobalVariableSet(modeKey,(double)POWERFULL_MODE_TREND_HOLD);
+      powerManageDynamicTP(index,ticket,tick,isBuy,entry,m15StructureNow,h1StructureNow,h4StructureNow,
+                           hasPreviousTick,previousBid,previousAsk);
    }
-   powerManageLossRescue(index,tick,hasPreviousTick,previousBid,previousAsk);
 }
 
 void powerUpdateTrailingTPChart(){

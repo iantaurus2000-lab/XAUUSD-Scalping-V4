@@ -133,3 +133,11 @@ Setelah keputusan: satu commit per item yang disetujui (hanya `RayyanM15_entry.m
   - EL-4: cooldown retry 2000 ms per sisi setelah order ditolak; kelayakan retry tidak berubah, hanya iramanya.
   - EL-5: lot dibulatkan ke `SYMBOL_VOLUME_STEP` broker sebelum kirim; hasil di luar min/max → `BLOCKED_LOT` (fail-closed).
   - EL-7: komentar basi "M5" di baris 18–19 dikoreksi menjadi M15. Baris 22 dibiarkan (teks historis setting lama, di luar scope yang disetujui).
+
+## 7. Perubahan Manajemen #204 (perintah pemilik, 2026-12-04)
+
+- **LOSS_RESCUE DIHAPUS total** dari `RayyanM15_entry.mq5`: mekanisme, fase rebound, early exit, CSV monitor, dan gerbang aktivasi +$3 beserta penyelesaian harganya.
+- **"Profit lock $3–$20"**: gerbang +$3 hilang bersama LOSS_RESCUE; floor bertingkat $2–$20 memang sudah diredaksi build sebelumnya (sisa field config pasif tanpa efek). Tidak ada profit lock yang tersisa.
+- **TREND_HOLD aktif langsung** setelah layer terisi (tanpa gate). TP1 (retrace 35% dari puncak) dan TP2 (trail $1.50 + beku/close saat momentum M15 melemah dan struktur gagal) langsung dinilai — baru bertindak jika harga sudah bergerak searah posisi.
+- **Close defensif baru (pemilik memilih opsi C):** struktur M15 terkonfirmasi tidak mendukung posisi + harga berbalik dari puncak yang menguntungkan + projected net MASIH positif → close saat itu juga. Jika net sudah negatif → aturan ini tidak bekerja; broker SL dan HARD LOSS GUARD tetap proteksi kerugian terakhir.
+- **Logika entry TIDAK berubah**: slice `powerTryD1ExtremeEntry`…`powerClosedDealStats` identik byte-dengan-#203. Weekend close, broker SL, HARD LOSS GUARD, dan TP1/TP2 internal tidak diubah.
