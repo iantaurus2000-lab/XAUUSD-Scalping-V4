@@ -150,3 +150,23 @@ Setelah keputusan: satu commit per item yang disetujui (hanya `RayyanM15_entry.m
 - Log entry & status kini juga menampilkan nilai struktur M15 (audit).
 - Catatan infrastruktur: sandbox di-reprovision antar-giliran sehingga histori git lokal sempat reset ke base; dipulihkan dengan `git reset --soft` ke branch remote (tidak ada pekerjaan hilang; remote RAYYAN & arena utuh).
 - Build **#205**.
+
+## 9. Penghapusan Aturan 1000 Point #206
+
+Owner directive 2026-12-04: minimal jarak Open→extreme 1000 point
+dihapus total. Layer 1 sekarang kualifikasi dengan extreme live M15 apa
+pun (membuat low/high baru dibanding open) + konfirmasi weakening /
+wick-touch — tanpa syarat jarak dari open.
+
+- Input `PowerfullMinExtremeDistancePoints` (1000) dihapus; turunannya
+  `minExtremePoints`, `minExtremeDistance`, `buyExtremeDistanceReached`,
+  `sellExtremeDistanceReached` dihapus semua.
+- Jalur trail (normal) & jalur wick ≤0.5-tick: syarat jarak open→extreme
+  untuk layer 1 dihapus; layer 2+ TETAP wajib harga lebih baik (memperbaik
+  extreme).
+- Semua gerbang lain TIDAK berubah: gate struktur M15+H1+H4 (#205), warna
+  candle live, weakening/wick-touch, duplicate guard, cap 5 layer, mirror
+  buy/sell, dan manajemen posisi #204.
+- Konsekuensi: entry jauh lebih sering (candle baru 100 poin pun sudah
+  lolos syarat jarak) — filter utamanya kini struktur 3-TF + warna candle
+  + konfirmasi reversal, bukan jarak.
