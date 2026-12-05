@@ -321,3 +321,16 @@ menjadi referensi tampilan saja; level TP2 confirmation tetap memakai
 powerLatestSwingLevels yang tidak diubah.
 
 Logika entry tidak tersentuh; slice entry identik; brace 523/523.
+
+## 17. Fix Kompilasi Label S/R #214
+
+Build #213 gagal di job "Compile MQL5 EAs" (log artifact tidak dapat diunduh
+- blob storage di luar proxy; diinvestigasi dari diff). Tersangka utama:
+label teks S/R memakai properti OBJPROP_BACKGROUND/OBJPROP_BGCOLOR yang
+bukan properti OBJ_TEXT valid. Fix #214: label S/R memakai set properti yang
+SAMA seperti TP label yang sudah terbukti kompilasi (OBJPROP_COLOR +
+OBJPROP_BACK), tanpa BGCOLOR; arithmetic datetime disederhanakan
+(datetime + int seconds). Isi S/R (rebuild recent extremes) tidak berubah.
+
+PELAJARAN: jangan memakai properti objek MQL5 yang belum dipakai di kode ini;
+selalu cermin pola objek serupa yang sudah terbukti kompilasi (TP labels).
