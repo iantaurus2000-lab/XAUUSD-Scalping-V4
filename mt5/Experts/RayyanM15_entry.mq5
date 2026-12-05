@@ -1109,9 +1109,6 @@ string powerDashboardFormatMoney(double value){
    }
    return (neg?"-":"")+grouped+"."+(cents<10?"0":"")+IntegerToString(cents);
 }
-void powerDashboardDivider(string name,int x,int y,int w){
-   powerDashboardBox(name,x,y,w,1,C'226,232,240',C'226,232,240');
-}
 void powerDashboardRefresh(bool force=false){
    if(!StandaloneD1Mode)return;
    uint now=GetTickCount();
@@ -1128,19 +1125,22 @@ void powerDashboardRefresh(bool force=false){
    double winrate=(closed>0?100.0*(double)wins/(double)closed:0.0);
    int quoteDigits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
 
-   // Build 212 (owner directive): mockup-style control panel, white card, big type.
+   // Build 213: mockup v3 — section cards, SEJAJAR M15/H1/H4, no stale overlap.
    color bull=C'22,163,94',bear=C'220,60,60',neutral=C'148,163,184';
    color panel=C'255,255,255',edge=C'203,210,222',ink=C'15,23,42',mute=C'100,116,139';
    color slate=C'51,65,85',slateText=C'241,245,249',emptyFill=C'241,245,249',emptyText=C'148,163,184';
+   color cardFill=C'248,250,252',cardEdge=C'226,232,240';
 
-   // --- stale cleanup: everything the previous panel drew, removed once per refresh.
+   // --- stale cleanup: every name drawn by PREVIOUS builds is deleted once.
    string legacyTf[3]={"M15","H1","H4"};
    string legacySfx[11]={"CARD","TITLE","DIR","WAIT","OPEN","OPENMARK","WICK","BODY","TV","VOLBG","VOL"};
    for(int t=0;t<3;t++)for(int s=0;s<11;s++)ObjectDelete(0,RAYYAN_DASH_PREFIX+"MTF_"+legacyTf[t]+"_"+legacySfx[s]);
    string legacyNames[]={"MTFHEAD","TRENDHEAD","STATHEAD","WINRATEBOX","WINBOX","LOSSBOX","WINRATE","WINRATEVAL",
       "WINS","WINSVAL","LOSSES","LOSSESVAL","ENTRYBOX","CLOSEDBOX","ENTRIES","ENTRIESVAL","CLOSED","CLOSEDVAL",
       "PROFITBOX","LOSSVALBOX","PROFIT","PROFITVAL","LOSS","LOSSVAL","OPENHEAD","LAYERS_TOP_RIGHT",
-      "FLOATBOX","FLOATHEAD","FLOATVALUE","PEAKHEAD","PEAKVALUE","RUNCARD","RUNHEAD","STRUCTURE","M5RING","M5CLOCK","REFRESH"};
+      "FLOATBOX","FLOATHEAD","FLOATVALUE","PEAKHEAD","PEAKVALUE","RUNCARD","RUNHEAD","STRUCTURE",
+      "M5RING","M5CLOCK","REFRESH","QUOTE","SPREAD","STATUSBOX","STATUS","SYMBOL",
+      "DIV1","DIV2","DIV3","DIV4","DIV5"};
    for(int n=0;n<ArraySize(legacyNames);n++)ObjectDelete(0,RAYYAN_DASH_PREFIX+legacyNames[n]);
    for(int j=0;j<5;j++){
       ObjectDelete(0,RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(j));
@@ -1149,15 +1149,21 @@ void powerDashboardRefresh(bool force=false){
       ObjectDelete(0,RAYYAN_DASH_PREFIX+"RUNBAR"+IntegerToString(j));
       ObjectDelete(0,RAYYAN_DASH_PREFIX+"RUNTXT"+IntegerToString(j));
    }
+   for(int c=0;c<3;c++){
+      ObjectDelete(0,RAYYAN_DASH_PREFIX+"MSCARD"+IntegerToString(c));
+      ObjectDelete(0,RAYYAN_DASH_PREFIX+"MSTF"+IntegerToString(c));
+      ObjectDelete(0,RAYYAN_DASH_PREFIX+"MSVAL"+IntegerToString(c));
+      ObjectDelete(0,RAYYAN_DASH_PREFIX+"MSDOT"+IntegerToString(c));
+   }
 
-   // --- live quote line (symbol, price, spread)
+   // --- live quote line (symbol, bid, spread in price units) — drawn ONCE here.
    MqlTick dashTick={0};
    bool haveDashTick=SymbolInfoTick(symbol,dashTick)&&dashTick.bid>0.0&&dashTick.ask>=dashTick.bid;
    double spreadPrice=(haveDashTick?dashTick.ask-dashTick.bid:0.0);
    string subText=symbol+" · "+(haveDashTick?DoubleToString(dashTick.bid,quoteDigits):"WAITING")+
                   " • Spread "+DoubleToString(spreadPrice,quoteDigits);
 
-   // --- positions: layer rows (opened ascending) + floating P/L
+   // --- positions: layer rows (oldest first) + floating P/L
    double floatingNet=0.0;
    bool layerBuy[5]; double layerEntry[5],layerSl[5]; datetime layerTime[5]; int layerCount=0;
    for(int p=PositionsTotal()-1;p>=0;p--){
@@ -1193,72 +1199,78 @@ void powerDashboardRefresh(bool force=false){
    // --- session stats window (session if active, otherwise broker day)
    double sessRange=0.0,sessHigh=0.0,sessLow=0.0;
    powerDashboardSessionRange(symbol,sessRange,sessHigh,sessLow);
+   int statDigits=(quoteDigits>2?2:quoteDigits);
 
    int h4Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H4);
    int h1Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H1);
    int m15Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_M15);
 
    // ================= panel =================
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,502,panel,edge);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,510,panel,edge);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483600);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN / POWERFULL",20,26,ink,15);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"LIVEBOX",234,25,64,20,(algoOn?C'228,246,236':C'254,242,226'),(algoOn?C'34,197,94':C'217,119,6'));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LIVE",(algoOn?"LIVE":"OFF"),(algoOn?251:252),28,(algoOn?C'22,163,94':C'180,83,9'),9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SUB",subText,20,47,mute,8);
-   powerDashboardDivider(RAYYAN_DASH_PREFIX+"DIV1",20,66,266);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN / POWERFULL",19,25,ink,14);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"LIVEBOX",238,24,62,20,(algoOn?C'228,246,236':C'254,242,226'),(algoOn?C'34,197,94':C'217,119,6'));
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LIVE",(algoOn?"LIVE":"OFF"),(algoOn?254:255),27,(algoOn?C'22,163,94':C'180,83,9'),9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SUB",subText,19,46,mute,8);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"MKTHEAD","MARKET STRUCTURE",20,74,mute,8);
+   // --- Section A: MARKET STRUCTURE (3 SEJAJAR cells)
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTA",14,64,278,76,cardFill,cardEdge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"MKTHEAD","MARKET STRUCTURE",22,69,mute,7);
    string tfNames[3]={"M15","H1","H4"};
    int swings[3]={m15Swing,h1Swing,h4Swing};
    for(int r=0;r<3;r++){
       int sv=swings[r];
       color sc=(sv>0?bull:(sv<0?bear:neutral));
       string stext=(sv>0?"Bullish":(sv<0?"Bearish":"Neutral"));
-      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSDOT"+IntegerToString(r),"●",20,90+r*22,sc,9);
-      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSTF"+IntegerToString(r),tfNames[r],36,90+r*22,ink,10);
-      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSVAL"+IntegerToString(r),stext,120,90+r*22,sc,10);
+      int cellX=22+r*88;
+      powerDashboardBox(RAYYAN_DASH_PREFIX+"MSCARD"+IntegerToString(r),cellX,82,80,52,panel,cardEdge);
+      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSTF"+IntegerToString(r),tfNames[r],cellX+29,87,mute,8);
+      int txtPad=(80-(int)(StringLen(stext)*6.6))/2;
+      if(txtPad<4)txtPad=4;
+      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSVAL"+IntegerToString(r),stext,cellX+txtPad,106,sc,10);
    }
-   powerDashboardDivider(RAYYAN_DASH_PREFIX+"DIV2",20,160,266);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS",20,168,mute,8);
+   // --- Section B: RUNNING LAYERS
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTB",14,148,278,182,cardFill,cardEdge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS",22,154,mute,7);
    for(int s=0;s<5;s++){
-      int barY=184+s*31;
+      int barY=170+s*31;
       string barName=RAYYAN_DASH_PREFIX+"RUNBAR"+IntegerToString(s);
       string txtName=RAYYAN_DASH_PREFIX+"RUNTXT"+IntegerToString(s);
       if(s<layerCount){
-         powerDashboardBox(barName,19,barY,264,26,slate,slate);
+         powerDashboardBox(barName,22,barY,260,26,slate,slate);
          powerDashboardLabel(txtName,"L"+IntegerToString(s+1)+" → Entry "+DoubleToString(layerEntry[s],quoteDigits)+
-            " | SL "+(layerSl[s]>0.0?DoubleToString(layerSl[s],quoteDigits):"-"),28,barY+5,slateText,9);
+            " | SL "+(layerSl[s]>0.0?DoubleToString(layerSl[s],quoteDigits):"-"),30,barY+5,slateText,9);
       }else{
-         powerDashboardBox(barName,19,barY,264,26,emptyFill,emptyFill);
-         powerDashboardLabel(txtName,"L"+IntegerToString(s+1)+" → —",28,barY+5,emptyText,9);
+         powerDashboardBox(barName,22,barY,260,26,emptyFill,emptyFill);
+         powerDashboardLabel(txtName,"L"+IntegerToString(s+1)+" → —",30,barY+5,emptyText,9);
       }
    }
-   powerDashboardDivider(RAYYAN_DASH_PREFIX+"DIV3",20,346,266);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEL","WINRATE",22,355,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEV",DoubleToString(winrate,2)+"%",22,370,(closed>0?bull:ink),13);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINL","WIN",140,355,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINV",IntegerToString(wins),140,370,bull,13);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSL","LOSS",225,355,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSV",IntegerToString(losses),225,370,bear,13);
-   powerDashboardDivider(RAYYAN_DASH_PREFIX+"DIV4",20,394,266);
+   // --- Section C: WINRATE / WIN / LOSS
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTC",14,338,278,52,cardFill,cardEdge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEL","WINRATE",24,344,mute,7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEV",DoubleToString(winrate,2)+"%",24,360,(closed>0?bull:ink),12);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINL","WIN",142,344,mute,7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINV",IntegerToString(wins),142,360,bull,12);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSL","LOSS",226,344,mute,7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSV",IntegerToString(losses),226,360,bear,12);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITL","TOTAL PROFIT",22,403,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITV",(totalProfit>0.0?"+":"")+powerDashboardFormatMoney(totalProfit),22,419,bull,13);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGAL","TOTAL LOSS",170,403,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGV","-"+powerDashboardFormatMoney(MathAbs(totalLoss)),170,419,bear,13);
-   powerDashboardDivider(RAYYAN_DASH_PREFIX+"DIV5",20,441,266);
+   // --- Section D: TOTAL PROFIT / TOTAL LOSS
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTD",14,398,278,52,cardFill,cardEdge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITL","TOTAL PROFIT",24,404,mute,7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITV",(totalProfit>0.0?"+":"")+powerDashboardFormatMoney(totalProfit),24,420,bull,12);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGAL","TOTAL LOSS",170,404,mute,7);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGV","-"+powerDashboardFormatMoney(MathAbs(totalLoss)),170,420,bear,12);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSLEFT","Session Stats:",20,450,mute,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSLEFT","Session Stats:",19,460,mute,8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSVAL",
-      "Range "+DoubleToString(sessRange,2)+" • High "+DoubleToString(sessHigh,quoteDigits)+" • Low "+DoubleToString(sessLow,quoteDigits),
-      100,450,ink,8);
-
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHLEFT","Floating P/L:",20,474,mute,9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHVAL",floatText,20,491,(floatingNet>0?bull:(floatingNet<0?bear:ink)),14);
+      "Range "+DoubleToString(sessRange,statDigits)+" • High "+DoubleToString(sessHigh,statDigits)+" • Low "+DoubleToString(sessLow,statDigits),
+      92,460,ink,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHLEFT","Floating P/L:",19,479,mute,9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHVAL",floatText,19,495,(floatingNet>0?bull:(floatingNet<0?bear:ink)),14);
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5RING");
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5CLOCK");
@@ -1365,7 +1377,8 @@ void OnDeinit(const int r){
    ObjectDelete(0,"RAYYAN8_SR_SUPPORT");
    for(int srObj=ObjectsTotal(0,0,-1)-1;srObj>=0;srObj--){
       string srObjName=ObjectName(0,srObj,0,-1);
-      if(StringFind(srObjName,"RAYYAN_DYNAMIC_SR_")==0)ObjectDelete(0,srObjName);
+      if(StringFind(srObjName,"RAYYAN_DYNAMIC_SR_")==0||StringFind(srObjName,"RAYYAN_SR2_")==0||
+         StringFind(srObjName,"RAYYAN8_SR_")==0)ObjectDelete(0,srObjName);
    }
    for(int i=0;i<ArraySize(powerAtrHandles);i++){
       if(powerAtrHandles[i]!=INVALID_HANDLE){
@@ -3818,6 +3831,15 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
    }
 }
 
+bool powerRecentExtremeLevels(string symbol,ENUM_TIMEFRAMES tf,int bars,double &support,double &resistance){
+   support=0.0;resistance=0.0;
+   int hiShift=iHighest(symbol,tf,MODE_HIGH,bars,1);
+   int loShift=iLowest(symbol,tf,MODE_LOW,bars,1);
+   if(hiShift<0||loShift<0)return false;
+   resistance=iHigh(symbol,tf,hiShift);
+   support=iLow(symbol,tf,loShift);
+   return (support>0.0&&resistance>0.0&&resistance>=support);
+}
 void powerUpdateTrailingTPChart(){
    // Per-layer virtual TP1/TP2 chart guides. These lines mirror the exact
    // per-ticket levels used by powerManageDynamicTP; they are not broker TPs.
@@ -3833,38 +3855,74 @@ void powerUpdateTrailingTPChart(){
    ObjectDelete(0,"RAYYAN_RIGHT_PRICE_CURRENT");
    if(tickSize<=0.0)tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_POINT);
 
-    // Dynamic S/R levels remain TP2 confirmation references only; display is presentation-only.
-    // Draw continuous horizontal levels and filled, right-edge price boxes.
+    // Build 213 (owner directive): S/R rebuilt from scratch. Legacy fractal
+    // objects and any previous SR2 objects are purged once; levels are TF recent
+    // extremes, so the lines ALWAYS sit inside the visible price range.
+    static bool srLegacyPurged=false;
+    if(!srLegacyPurged){
+       for(int sj=ObjectsTotal(0,0,-1)-1;sj>=0;sj--){
+          string srLegacy=ObjectName(0,sj,0,-1);
+          if(StringFind(srLegacy,"RAYYAN_DYNAMIC_SR_")==0||StringFind(srLegacy,"RAYYAN8_SR_")==0||
+             StringFind(srLegacy,"RAYYAN_SR2_")==0)ObjectDelete(0,srLegacy);
+       }
+       srLegacyPurged=true;
+    }
     ENUM_TIMEFRAMES srTfs[3]={PERIOD_M15,PERIOD_H1,PERIOD_H4};
     string srTfNames[3]={"M15","H1","H4"};
-    string srKinds[2]={"SUPPORT","RESISTANCE"};
-    color srColors[2]={clrDodgerBlue,clrOrangeRed};
+    int srBars[3]={96,120,60};                       // M15 ~1 day, H1 ~5 days, H4 ~10 days
+    color supColor=C'37,99,235',resColor=C'234,88,12'; // blue-600 / orange-600 (visible on white)
+    datetime srFirstVisible=iTime(chartSymbol,PERIOD_CURRENT,(int)ChartGetInteger(0,CHART_FIRST_VISIBLE_BAR,0));
+    if(srFirstVisible<=0)srFirstVisible=TimeCurrent()-PeriodSeconds(PERIOD_CURRENT)*40;
     for(int st=0;st<3;st++){
-       double srSupport=0.0,srResistance=0.0,srClose=0.0;
-       bool srReady=powerLatestSwingLevels(chartSymbol,srTfs[st],srSupport,srResistance,srClose);
-       double srPrices[2]={srSupport,srResistance};
-       for(int sk=0;sk<2;sk++){
-          string srName="RAYYAN_DYNAMIC_SR_"+srTfNames[st]+"_"+srKinds[sk];
-          string srOldLabel=srName+"_LABEL";
-          string srBoxName=srName+"_RIGHT";
-          if(!srReady||srPrices[sk]<=0.0){
-             ObjectDelete(0,srName);ObjectDelete(0,srOldLabel);
-             ObjectDelete(0,srBoxName+"_BOX");ObjectDelete(0,srBoxName+"_TEXT");
-             continue;
-          }
-          if(ObjectFind(0,srName)<0)ObjectCreate(0,srName,OBJ_HLINE,0,0,srPrices[sk]);
-          ObjectSetDouble(0,srName,OBJPROP_PRICE,srPrices[sk]);
-          ObjectSetInteger(0,srName,OBJPROP_COLOR,srColors[sk]);
-          ObjectSetInteger(0,srName,OBJPROP_STYLE,STYLE_SOLID);
-          ObjectSetInteger(0,srName,OBJPROP_WIDTH,1);
-          ObjectSetInteger(0,srName,OBJPROP_BACK,true);
-          ObjectSetInteger(0,srName,OBJPROP_SELECTABLE,false);
-          ObjectSetInteger(0,srName,OBJPROP_HIDDEN,false);
-          ObjectDelete(0,srOldLabel);
-          // Build 211: S/R boxes removed per owner directive; the S/R lines remain.
-          // Delete any stale boxes every refresh so existing charts clean up after update.
-          ObjectDelete(0,srBoxName+"_BOX");ObjectDelete(0,srBoxName+"_TEXT");
-       }
+       double srSupport=0.0,srResistance=0.0;
+       bool srReady=powerRecentExtremeLevels(chartSymbol,srTfs[st],srBars[st],srSupport,srResistance);
+       string srBase="RAYYAN_SR2_"+srTfNames[st]+"_";
+       string supName=srBase+"S",resName=srBase+"R";
+       string supTxtName=srBase+"S_TXT",resTxtName=srBase+"R_TXT";
+       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=supName;
+       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=resName;
+       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=supTxtName;
+       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=resTxtName;
+       if(!srReady){ObjectDelete(0,supName);ObjectDelete(0,resName);ObjectDelete(0,supTxtName);ObjectDelete(0,resTxtName);continue;}
+       if(ObjectFind(0,supName)<0)ObjectCreate(0,supName,OBJ_HLINE,0,0,srSupport);
+       ObjectSetDouble(0,supName,OBJPROP_PRICE,srSupport);
+       ObjectSetInteger(0,supName,OBJPROP_COLOR,supColor);
+       ObjectSetInteger(0,supName,OBJPROP_STYLE,STYLE_SOLID);
+       ObjectSetInteger(0,supName,OBJPROP_WIDTH,2);
+       ObjectSetInteger(0,supName,OBJPROP_BACK,true);
+       ObjectSetInteger(0,supName,OBJPROP_SELECTABLE,false);
+       ObjectSetInteger(0,supName,OBJPROP_HIDDEN,false);
+       if(ObjectFind(0,resName)<0)ObjectCreate(0,resName,OBJ_HLINE,0,0,srResistance);
+       ObjectSetDouble(0,resName,OBJPROP_PRICE,srResistance);
+       ObjectSetInteger(0,resName,OBJPROP_COLOR,resColor);
+       ObjectSetInteger(0,resName,OBJPROP_STYLE,STYLE_SOLID);
+       ObjectSetInteger(0,resName,OBJPROP_WIDTH,2);
+       ObjectSetInteger(0,resName,OBJPROP_BACK,true);
+       ObjectSetInteger(0,resName,OBJPROP_SELECTABLE,false);
+       ObjectSetInteger(0,resName,OBJPROP_HIDDEN,false);
+       datetime srTxtTime=srFirstVisible+(datetime)(PeriodSeconds(PERIOD_CURRENT)*2);
+       if(ObjectFind(0,supTxtName)<0)ObjectCreate(0,supTxtName,OBJ_TEXT,0,srTxtTime,srSupport);
+       ObjectMove(0,supTxtName,0,srTxtTime,srSupport);
+       ObjectSetInteger(0,supTxtName,OBJPROP_ANCHOR,ANCHOR_LEFT);
+       ObjectSetInteger(0,supTxtName,OBJPROP_FONTSIZE,8);
+       ObjectSetString(0,supTxtName,OBJPROP_FONT,"Arial Bold");
+       ObjectSetInteger(0,supTxtName,OBJPROP_COLOR,clrWhite);
+       ObjectSetInteger(0,supTxtName,OBJPROP_BACKGROUND,true);
+       ObjectSetInteger(0,supTxtName,OBJPROP_BGCOLOR,supColor);
+       ObjectSetInteger(0,supTxtName,OBJPROP_SELECTABLE,false);
+       ObjectSetInteger(0,supTxtName,OBJPROP_HIDDEN,false);
+       ObjectSetString(0,supTxtName,OBJPROP_TEXT," "+srTfNames[st]+" SUPPORT "+DoubleToString(srSupport,digits)+" ");
+       if(ObjectFind(0,resTxtName)<0)ObjectCreate(0,resTxtName,OBJ_TEXT,0,srTxtTime,srResistance);
+       ObjectMove(0,resTxtName,0,srTxtTime,srResistance);
+       ObjectSetInteger(0,resTxtName,OBJPROP_ANCHOR,ANCHOR_LEFT);
+       ObjectSetInteger(0,resTxtName,OBJPROP_FONTSIZE,8);
+       ObjectSetString(0,resTxtName,OBJPROP_FONT,"Arial Bold");
+       ObjectSetInteger(0,resTxtName,OBJPROP_COLOR,clrWhite);
+       ObjectSetInteger(0,resTxtName,OBJPROP_BACKGROUND,true);
+       ObjectSetInteger(0,resTxtName,OBJPROP_BGCOLOR,resColor);
+       ObjectSetInteger(0,resTxtName,OBJPROP_SELECTABLE,false);
+       ObjectSetInteger(0,resTxtName,OBJPROP_HIDDEN,false);
+       ObjectSetString(0,resTxtName,OBJPROP_TEXT," "+srTfNames[st]+" RESISTANCE "+DoubleToString(srResistance,digits)+" ");
     }
 
    // Build 208: live M15 extreme tags (cyan) — the open-to-extreme reference for entries.

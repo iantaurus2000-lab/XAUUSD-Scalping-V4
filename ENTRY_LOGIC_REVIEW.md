@@ -288,3 +288,36 @@ tambahan Winrate/Win/Loss dan Total Profit/Total Loss.
   kotak TOTAL ENTRY / CLOSED TRADES, kotak PEAK, harga besar terpisah.
 - Garis & tag di chart tidak berubah dari #211. Logika entry tidak tersentuh;
   slice entry identik dengan #211; brace 523/523.
+
+## 16. Rebuild S/R + Panel v3 #213
+
+Owner directive 2026-12-05 (double complaint): panel terlapis & M15/H1/H4
+harus SEJAJAR; panel diberi kotak per bagian; S/R tidak tampil berwarna
+meski 3 kali revisi.
+
+Akar masalah "terlapis": build #212 meng-create-if-missing label/kotak baru
+tapi lupa ObjectDelete objek lama (QUOTE/SPREAD/STATUSBOX/STATUS/SYMBOL dari
+build #208-211) yang masih menempel di chart — harga tampil 2x di atas dan
+badge LIVE menimpa judul. #213 menambah purge nama-nama tersebut (sekali per
+refresh) + simbol lama dihapus.
+
+Panel v3: struktur M15/H1/H4 SEJAJAR 3 kartu (label TF kecil + teks
+Bullish/Bearish/Neutral berwarna arah); setiap bagian diberi kartu tipis
+(MARKET STRUCTURE / RUNNING LAYERS / WINRATE+WIN+LOSS / TOTAL PROFIT+LOSS);
+tinggi BG 502→510; badge LIVE digeser (x=238) dan judul 14pt agar tidak
+tumpang tindih; baris harga tunggal (simbol · bid · spread aktual).
+
+S/R total rebuild: level = extreme tertinggi-terendah N bar terakhir
+(M15 96, H1 120, H4 60; start=1, extreme live M15 dikecualikan? tidak -
+start=1 berarti bar terakhir UTUH; bar live ikut untuk M15/H1/H4 termasuk live bar current TF? start=1 skips current bar),
+sehingga garis SELALU berada di dalam range harga yang tampil (fractal 100
+bar sebelumnya bisa di luar range → "tidak tampil"). Objek lama
+(RAYYAN_DYNAMIC_SR_*, RAYYAN8_SR_*, RAYYAN_SR2_*) dipurge sekali di refresh
+dan di OnDeinit; garis baru width 2 solid, SUPPORT biru-600 C'37,99,235' /
+RESISTANCE oranye-600 C'234,88,12', label kecil ON-LINE putih-di-atas-warna
+("M15 SUPPORT 1752.30"), anchored ke tepi kiri area visible. Kotak nilai di
+tepi kanan chart TIDAK dikembalikan (owner directive #211). Garis S/R
+menjadi referensi tampilan saja; level TP2 confirmation tetap memakai
+powerLatestSwingLevels yang tidak diubah.
+
+Logika entry tidak tersentuh; slice entry identik; brace 523/523.
