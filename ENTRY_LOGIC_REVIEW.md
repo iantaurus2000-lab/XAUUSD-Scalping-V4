@@ -250,3 +250,16 @@ kontrol".
   panel BG dipangkas 690 → 604 agar tidak ada ruang kosong.
 - Garis tag full-width (#209) tidak berubah. Logika entry/manajemen tidak
   tersentuh; slice entry identik dengan #207.
+
+## 14. Penghapusan Kotak Nilai Support/Resistance #211
+
+Owner directive 2026-12-05 (screenshot): "support dan resisten ada kotak
+nilai di hapus saja".
+
+- Kotak nilai S/R di tepi kanan chart (`RAYYAN_DYNAMIC_SR_*_RIGHT_BOX/_TEXT`)
+  tidak lagi digambar. Garis S/R (M15/H1/H4, SUPPORT biru / RESISTANCE merah)
+  tetap seperti semula — hanya kotak tulisan di kanan yang hilang.
+- Refresh chart menghapus kotak lama secara paksa di setiap siklus, jadi chart
+  yang sudah menempel EA akan membersihkan kotaknya sendiri setelah update.
+- Kotak M15 LOW/HIGH, ENTRY dan SL tidak disentuh (owner hanya menyebut S/R).
+- Logika entry tidak tersentuh.
