@@ -352,3 +352,33 @@ dibuat lebih tegas (kesan 3D).
 - S/R tetap garis + label ON-LINE (#214); TIDAK ada kotak/tag nilai S/R di
   tepi kanan (owner pilih B); garis entry/SL/TP & tag posisi tidak berubah.
 - Logika entry tidak tersentuh; slice identik; brace 526/526.
+
+## 19. Chart Hitam + S/R Bersih Total + Panel Hitam #216
+
+Owner directive 2026-12-05 (screenshot BTCUSDm H1): kembalikan chart MT5
+hitam seperti semula; garis S/R masih menampilkan kotak nilai dan berkedip
+(error) — hapus dulu lalu buat ulang bersih; panel kontrol dibuat mockup
+hitam.
+
+Root cause "berkedip": label ON-LINE S/R (SR2_*_TXT) diikat ke tepi kiri
+area visible sehingga berpindah-pindah setiap chart bergeser = mata melihat
+kedip; selain itu M15 LOW/HIGH right-edge boxes masih tersisa. Fix:
+- S/R kini HANYA garis (M15 96 / H1 120 / H4 60 bar utuh, extreme
+  tertinggi/terendah) — tidak ada label ON-LINE, tidak ada kotak nilai,
+  tidak ada objek lain selain HLINE. Warna untuk background hitam:
+  SUPPORT biru C'59,130,246', RESISTANCE oranye C'251,146,60', width 2.
+- Purge legacy tetap bekerja: RAYYAN_DYNAMIC_SR_*, RAYYAN_SR2_* (termasuk
+  *_TXT), RAYYAN8_SR_* dihapus sekali saat EA attach + di OnDeinit.
+- M15 LOW/HIGH: kotak nilai dihapus (RAYYAN_RIGHT_PRICE_M15_LOW/HIGH_BOX/
+  _TEXT tidak terdaftar lagi di keepNames sehingga trailing sweep menghapus
+  objek lama); garis cyan full-width C'34,211,238' tetap.
+- Chart: background C'0,0,0' (klasik MT5), grid C'38,38,38', foreground
+  C'150,150,150', candle bull C'0,214,96' / bear C'244,70,70'.
+- Panel: mockup hitam — BG C'16,18,23', teks off-white C'236,239,244',
+  mute C'158,168,184', kartu bagian lebih terang C'24,27,34' dengan tepi
+  tegas C'58,64,78' (highlight atas C'52,57,70' / bayangan bawah hitam),
+  baris layer fill C'40,52,75', badge LIVE hijau-tint gelap / OFF amber
+  gelap, emboss judul bagian pakai bayangan hitam.
+- Kotak nilai milik POSISI (ENTRY/SL) dan TP1/TP2 tidak berubah — hanya
+  elemen non-posisi yang dibersihkan.
+- Logika entry tidak tersentuh; slice identik; brace 526/526.
