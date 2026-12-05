@@ -1119,9 +1119,9 @@ void powerDashboardLabelShadow(string name,string value,int x,int y,color clr,co
    powerDashboardLabel(name,value,x,y,clr,size);
 }
 void powerDashboardCard(string name,int x,int y,int w,int h){
-   powerDashboardBox(name,x,y,w,h,C'245,248,251',C'170,183,205');
-   powerDashboardBox(name+"_HL",x+1,y+1,w-2,2,C'255,255,255',C'255,255,255');
-   powerDashboardBox(name+"_SH",x+1,y+h-3,w-2,2,C'198,208,222',C'198,208,222');
+   powerDashboardBox(name,x,y,w,h,C'24,27,34',C'58,64,78');
+   powerDashboardBox(name+"_HL",x+1,y+1,w-2,2,C'52,57,70',C'52,57,70');
+   powerDashboardBox(name+"_SH",x+1,y+h-3,w-2,2,C'0,0,0',C'0,0,0');
 }
 void powerDashboardRefresh(bool force=false){
    if(!StandaloneD1Mode)return;
@@ -1141,9 +1141,10 @@ void powerDashboardRefresh(bool force=false){
 
    // Build 215: mockup B — big price under LIVE badge, embossed small caps, 3D section cards.
    color bull=C'22,163,94',bear=C'220,60,60',neutral=C'148,163,184';
-   color panel=C'255,255,255',edge=C'203,210,222',ink=C'15,23,42';
-   color mute=C'71,85,105',muteSoft=C'100,116,139';
-   color slate=C'51,65,85',slateText=C'241,245,249',emptyFill=C'241,245,249',emptyText=C'148,163,184';
+   // Build 216 (owner directive): black panel mockup.
+   color panel=C'16,18,23',edge=C'48,53,64',ink=C'236,239,244';
+   color mute=C'158,168,184',muteSoft=C'120,128,145';
+   color slate=C'40,52,75',slateText=C'232,238,247',emptyFill=C'26,30,38',emptyText=C'110,120,138';
 
    // --- stale cleanup: every name drawn by PREVIOUS builds is deleted once.
    string legacyTf[3]={"M15","H1","H4"};
@@ -1224,15 +1225,15 @@ void powerDashboardRefresh(bool force=false){
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483600);
 
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN / POWERFULL",19,25,ink,15);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"LIVEBOX",238,22,62,20,(algoOn?C'228,246,236':C'254,242,226'),(algoOn?C'34,197,94':C'217,119,6'));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LIVE",(algoOn?"LIVE":"OFF"),(algoOn?254:255),24,(algoOn?C'22,163,94':C'180,83,9'),9);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"LIVEBOX",238,22,62,20,(algoOn?C'16,46,32':C'46,36,16'),(algoOn?C'34,197,94':C'217,119,6'));
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LIVE",(algoOn?"LIVE":"OFF"),(algoOn?254:255),24,(algoOn?C'74,222,128':C'251,191,36'),9);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SUB",symbol,19,49,mute,9);
    powerDashboardLabelRight(RAYYAN_DASH_PREFIX+"PRICE",priceText,292,41,ink,17);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SPREAD","Spread "+DoubleToString(spreadPrice,quoteDigits),19,68,mute,9);
 
    // --- Section A: MARKET STRUCTURE (3 SEJAJAR cells)
    powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTA",14,88,278,74);
-   powerDashboardLabelShadow(RAYYAN_DASH_PREFIX+"MKTHEAD","MARKET STRUCTURE",22,94,mute,C'255,255,255',8);
+   powerDashboardLabelShadow(RAYYAN_DASH_PREFIX+"MKTHEAD","MARKET STRUCTURE",22,94,mute,C'0,0,0',8);
    string tfNames[3]={"M15","H1","H4"};
    int swings[3]={m15Swing,h1Swing,h4Swing};
    for(int r=0;r<3;r++){
@@ -1240,7 +1241,7 @@ void powerDashboardRefresh(bool force=false){
       color sc=(sv>0?bull:(sv<0?bear:neutral));
       string stext=(sv>0?"Bullish":(sv<0?"Bearish":"Neutral"));
       int cellX=22+r*88;
-      powerDashboardBox(RAYYAN_DASH_PREFIX+"MSCARD"+IntegerToString(r),cellX,108,80,46,panel,C'226,232,240');
+      powerDashboardBox(RAYYAN_DASH_PREFIX+"MSCARD"+IntegerToString(r),cellX,108,80,46,C'24,27,34',C'58,64,78');
       powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSTF"+IntegerToString(r),tfNames[r],cellX+31,113,mute,8);
       int txtPad=(80-(int)(StringLen(stext)*6.6))/2;
       if(txtPad<4)txtPad=4;
@@ -1249,7 +1250,7 @@ void powerDashboardRefresh(bool force=false){
 
    // --- Section B: RUNNING LAYERS
    powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTB",14,170,278,186);
-   powerDashboardLabelShadow(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS",22,176,mute,C'255,255,255',8);
+   powerDashboardLabelShadow(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS",22,176,mute,C'0,0,0',8);
    for(int s=0;s<5;s++){
       int barY=192+s*31;
       string barName=RAYYAN_DASH_PREFIX+"RUNBAR"+IntegerToString(s);
@@ -1354,13 +1355,14 @@ int OnInit(){
    // Match Android CandleChartView exactly: bull RGB(34,197,94), bear RGB(239,68,68).
    ChartSetInteger(0,CHART_MODE,CHART_CANDLES);
    // Build 208 (owner directive): light theme — white chart background, light grid and axis text.
-   ChartSetInteger(0,CHART_COLOR_BACKGROUND,C'255,255,255');
-   ChartSetInteger(0,CHART_COLOR_FOREGROUND,C'96,108,126');
-   ChartSetInteger(0,CHART_COLOR_GRID,C'228,233,240');
-   ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,C'34,197,94');
-   ChartSetInteger(0,CHART_COLOR_CANDLE_BEAR,C'239,68,68');
-   ChartSetInteger(0,CHART_COLOR_CHART_UP,C'34,197,94');
-   ChartSetInteger(0,CHART_COLOR_CHART_DOWN,C'239,68,68');
+   // Build 216 (owner directive): MT5 classic black chart background.
+   ChartSetInteger(0,CHART_COLOR_BACKGROUND,C'0,0,0');
+   ChartSetInteger(0,CHART_COLOR_FOREGROUND,C'150,150,150');
+   ChartSetInteger(0,CHART_COLOR_GRID,C'38,38,38');
+   ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,C'0,214,96');
+   ChartSetInteger(0,CHART_COLOR_CANDLE_BEAR,C'244,70,70');
+   ChartSetInteger(0,CHART_COLOR_CHART_UP,C'0,214,96');
+   ChartSetInteger(0,CHART_COLOR_CHART_DOWN,C'244,70,70');
    ChartSetInteger(0,CHART_FOREGROUND,false);
    // Hide historical deal arrows and connecting trade-history lines on this chart.
    // Keep CHART_SHOW_TRADE_LEVELS unchanged so live positions and their SL/TP remain visible.
@@ -3885,20 +3887,15 @@ void powerUpdateTrailingTPChart(){
     ENUM_TIMEFRAMES srTfs[3]={PERIOD_M15,PERIOD_H1,PERIOD_H4};
     string srTfNames[3]={"M15","H1","H4"};
     int srBars[3]={96,120,60};                       // M15 ~1 day, H1 ~5 days, H4 ~10 days
-    color supColor=C'37,99,235',resColor=C'234,88,12'; // blue-600 / orange-600 (visible on white)
-    datetime srFirstVisible=iTime(chartSymbol,PERIOD_CURRENT,(int)ChartGetInteger(0,CHART_FIRST_VISIBLE_BAR,0));
-    if(srFirstVisible<=0)srFirstVisible=TimeCurrent()-PeriodSeconds(PERIOD_CURRENT)*40;
+    color supColor=C'59,130,246',resColor=C'251,146,60'; // blue-500 / orange-400 (visible on black)
     for(int st=0;st<3;st++){
        double srSupport=0.0,srResistance=0.0;
        bool srReady=powerRecentExtremeLevels(chartSymbol,srTfs[st],srBars[st],srSupport,srResistance);
        string srBase="RAYYAN_SR2_"+srTfNames[st]+"_";
        string supName=srBase+"S",resName=srBase+"R";
-       string supTxtName=srBase+"S_TXT",resTxtName=srBase+"R_TXT";
        ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=supName;
        ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=resName;
-       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=supTxtName;
-       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=resTxtName;
-       if(!srReady){ObjectDelete(0,supName);ObjectDelete(0,resName);ObjectDelete(0,supTxtName);ObjectDelete(0,resTxtName);continue;}
+       if(!srReady){ObjectDelete(0,supName);ObjectDelete(0,resName);continue;}
        if(ObjectFind(0,supName)<0)ObjectCreate(0,supName,OBJ_HLINE,0,0,srSupport);
        ObjectSetDouble(0,supName,OBJPROP_PRICE,srSupport);
        ObjectSetInteger(0,supName,OBJPROP_COLOR,supColor);
@@ -3915,45 +3912,18 @@ void powerUpdateTrailingTPChart(){
        ObjectSetInteger(0,resName,OBJPROP_BACK,true);
        ObjectSetInteger(0,resName,OBJPROP_SELECTABLE,false);
        ObjectSetInteger(0,resName,OBJPROP_HIDDEN,false);
-       datetime srTxtTime=srFirstVisible+PeriodSeconds(PERIOD_CURRENT)*2;
-       if(ObjectFind(0,supTxtName)<0)ObjectCreate(0,supTxtName,OBJ_TEXT,0,srTxtTime,srSupport);
-       ObjectMove(0,supTxtName,0,srTxtTime,srSupport);
-       ObjectSetInteger(0,supTxtName,OBJPROP_ANCHOR,ANCHOR_LEFT);
-       ObjectSetInteger(0,supTxtName,OBJPROP_FONTSIZE,8);
-       ObjectSetString(0,supTxtName,OBJPROP_FONT,"Arial Bold");
-       ObjectSetInteger(0,supTxtName,OBJPROP_COLOR,supColor);
-       ObjectSetInteger(0,supTxtName,OBJPROP_BACK,false);
-       ObjectSetInteger(0,supTxtName,OBJPROP_SELECTABLE,false);
-       ObjectSetInteger(0,supTxtName,OBJPROP_HIDDEN,false);
-       ObjectSetString(0,supTxtName,OBJPROP_TEXT," "+srTfNames[st]+" SUPPORT "+DoubleToString(srSupport,digits)+" ");
-       if(ObjectFind(0,resTxtName)<0)ObjectCreate(0,resTxtName,OBJ_TEXT,0,srTxtTime,srResistance);
-       ObjectMove(0,resTxtName,0,srTxtTime,srResistance);
-       ObjectSetInteger(0,resTxtName,OBJPROP_ANCHOR,ANCHOR_LEFT);
-       ObjectSetInteger(0,resTxtName,OBJPROP_FONTSIZE,8);
-       ObjectSetString(0,resTxtName,OBJPROP_FONT,"Arial Bold");
-       ObjectSetInteger(0,resTxtName,OBJPROP_COLOR,resColor);
-       ObjectSetInteger(0,resTxtName,OBJPROP_BACK,false);
-       ObjectSetInteger(0,resTxtName,OBJPROP_SELECTABLE,false);
-       ObjectSetInteger(0,resTxtName,OBJPROP_HIDDEN,false);
-       ObjectSetString(0,resTxtName,OBJPROP_TEXT," "+srTfNames[st]+" RESISTANCE "+DoubleToString(srResistance,digits)+" ");
-    }
+       }
 
    // Build 208: live M15 extreme tags (cyan) — the open-to-extreme reference for entries.
    double m15Low[],m15High[];
    if(CopyLow(chartSymbol,PERIOD_M15,0,1,m15Low)==1&&CopyHigh(chartSymbol,PERIOD_M15,0,1,m15High)==1){
-      string m15LowName="RAYYAN_RIGHT_PRICE_M15_LOW";
-      string m15HighName="RAYYAN_RIGHT_PRICE_M15_HIGH";
-      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15LowName;
-      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15HighName;
-      powerRightChartPriceBox(m15LowName,"M15 LOW "+DoubleToString(m15Low[0],digits),m15Low[0],clrDarkCyan);
-      powerRightChartPriceBox(m15HighName,"M15 HIGH "+DoubleToString(m15High[0],digits),m15High[0],clrDarkCyan);
-      // Build 209: full-width cyan lines for the live M15 extremes.
-      string m15LowLineName=m15LowName+"_LINE";
-      string m15HighLineName=m15HighName+"_LINE";
+      // Build 216 (owner directive): M15 LOW/HIGH value boxes removed; the cyan lines remain.
+      string m15LowLineName="RAYYAN_RIGHT_PRICE_M15_LOW_LINE";
+      string m15HighLineName="RAYYAN_RIGHT_PRICE_M15_HIGH_LINE";
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15LowLineName;
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15HighLineName;
-      powerDrawTagLine(m15LowLineName,m15Low[0],clrDarkCyan);
-      powerDrawTagLine(m15HighLineName,m15High[0],clrDarkCyan);
+      powerDrawTagLine(m15LowLineName,m15Low[0],C'34,211,238');
+      powerDrawTagLine(m15HighLineName,m15High[0],C'34,211,238');
    }
 
 for(int i=PositionsTotal()-1;i>=0;i--){
