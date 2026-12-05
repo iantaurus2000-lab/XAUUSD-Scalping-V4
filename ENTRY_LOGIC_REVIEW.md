@@ -334,3 +334,21 @@ OBJPROP_BACK), tanpa BGCOLOR; arithmetic datetime disederhanakan
 
 PELAJARAN: jangan memakai properti objek MQL5 yang belum dipakai di kode ini;
 selalu cermin pola objek serupa yang sudah terbukti kompilasi (TP labels).
+
+## 18. Panel Mockup B #215 (owner directive)
+
+Owner: tampilan ikut mockup (tanpa tag S/R tepi kanan), harga realtime dipindah
+di BAWAH badge LIVE dan diperbesar, teks kecil dibuat bold, kartu per bagian
+dibuat lebih tegas (kesan 3D).
+
+- Harga realtime 17pt bold (halograf kanan panel) tepat di bawah badge LIVE;
+  simbol + spread di kiri baris yang sama; semua teks kecil dinaikkan ke 8pt
+  Arial Bold dan warna mute lebih gelap (C'71,85,105'); judul bagian
+  (MARKET STRUCTURE / RUNNING LAYERS) diberi emboss (duplikasi label +1,+1
+  putih lalu teks gelap di atas).
+- Kartu bagian dibuat terangkat: fill C'245,248,251', tepi tegas
+  C'170,183,205', garis highlight putih di tepi atas + bayangan C'198,208,222'
+  di tepi bawah; tinggi panel 502→530.
+- S/R tetap garis + label ON-LINE (#214); TIDAK ada kotak/tag nilai S/R di
+  tepi kanan (owner pilih B); garis entry/SL/TP & tag posisi tidak berubah.
+- Logika entry tidak tersentuh; slice identik; brace 526/526.
