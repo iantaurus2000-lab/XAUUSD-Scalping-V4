@@ -263,3 +263,28 @@ nilai di hapus saja".
   yang sudah menempel EA akan membersihkan kotaknya sendiri setelah update.
 - Kotak M15 LOW/HIGH, ENTRY dan SL tidak disentuh (owner hanya menyebut S/R).
 - Logika entry tidak tersentuh.
+
+## 15. Panel Kontrol Gaya Mockup #212
+
+Owner directive 2026-12-05 (lampiran mockup + konfirmasi): panel kontrol
+diganti ke tampilan mockup — kartu putih, tipografi besar, badge LIVE — dengan
+tambahan Winrate/Win/Loss dan Total Profit/Total Loss.
+
+- Judul besar "RAYYAN / POWERFULL" + badge LIVE/OFF (mengikuti status Algo
+  Trading); baris kedua: simbol · harga bid live · spread aktual broker.
+- MARKET STRUCTURE ringkas 3 baris (M15/H1/H4: Bullish/Bearish/Neutral, titik
+  warna mengikuti arah struktur swing terkonfirmasi). Versi detail 4 baris
+  (impuls/konsolidasi/entry state) tidak dikembalikan; hanya ringkas seperti
+  permintaan owner.
+- RUNNING LAYERS: 5 baris slate gelap "L# → Entry … | SL …" (slot kosong bar
+  abu terang). L1 = posisi paling lama terbuka (urutan layer EA).
+- Session Stats: Range • High • Low (jendela sesi bila aktif, selain itu hari
+  broker berjalan; cache 30 detik, sumber data M15 live).
+- Floating P/L besar + persentase terhadap saldo akun (profit floating memakai
+  field Profit MT5 yang sama dengan tab Trade).
+- TAMBAHAN sesuai permintaan owner: WINRATE / WIN / LOSS dan TOTAL PROFIT /
+  TOTAL LOSS (statistik sesi, panel di atas divider).
+- Dibuang dari panel lama (bukan bagian dari mockup): kartu candle M15/H1/H4,
+  kotak TOTAL ENTRY / CLOSED TRADES, kotak PEAK, harga besar terpisah.
+- Garis & tag di chart tidak berubah dari #211. Logika entry tidak tersentuh;
+  slice entry identik dengan #211; brace 523/523.

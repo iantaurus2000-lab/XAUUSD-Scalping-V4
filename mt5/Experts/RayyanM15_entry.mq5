@@ -1011,81 +1011,6 @@ int powerLiveCandleDirection(string symbol,ENUM_TIMEFRAMES timeframe){
    if(current[0].close<current[0].open)return -1;
    return 0;
 }
-long powerDashboardCurrentTickVolume(string symbol,ENUM_TIMEFRAMES timeframe){
-   MqlRates current[];
-   ArraySetAsSeries(current,true);
-   if(CopyRates(symbol,timeframe,0,1,current)!=1)return 0;
-   return current[0].tick_volume;
-}
-void powerDashboardCandleCard(string symbol,ENUM_TIMEFRAMES timeframe,string tfName,
-                               int x,int y,long maxVolume,color bull,color bear,color neutral,
-                               color card,color edge){
-   string base=RAYYAN_DASH_PREFIX+"MTF_"+tfName+"_";
-   powerDashboardBox(base+"CARD",x,y,94,84,card,edge);
-   MqlRates current[];
-   ArraySetAsSeries(current,true);
-   if(CopyRates(symbol,timeframe,0,1,current)!=1){
-      powerDashboardLabel(base+"TITLE",tfName,x+7,y+3,neutral,8);
-      powerDashboardLabel(base+"WAIT","WAIT DATA",x+12,y+35,neutral,7);
-      ObjectDelete(0,base+"DIR"); ObjectDelete(0,base+"OPEN"); ObjectDelete(0,base+"WICK");
-      ObjectDelete(0,base+"BODY"); ObjectDelete(0,base+"VOLBG");
-      ObjectDelete(0,base+"VOL");
-      return;
-   }
-
-   double candleOpen=current[0].open;
-   double candleClose=current[0].close;
-   double candleHigh=current[0].high;
-   double candleLow=current[0].low;
-   double point=SymbolInfoDouble(symbol,SYMBOL_POINT);
-   if(point<=0.0)point=0.00001;
-   double rawRange=candleHigh-candleLow;
-   if(rawRange<point)rawRange=point*10.0;
-   // Auto-fit the complete wick range with padding, so long candles never clip.
-   double padding=MathMax(rawRange*0.18,point*2.0);
-   double scaleLow=candleLow-padding;
-   double scaleHigh=candleHigh+padding;
-   double scaleRange=scaleHigh-scaleLow;
-   if(scaleRange<=0.0)scaleRange=point*10.0;
-
-   int plotTop=y+22;
-   int plotBottom=y+54;
-   int plotHeight=plotBottom-plotTop;
-   int yHigh=plotBottom-(int)MathRound((candleHigh-scaleLow)/scaleRange*plotHeight);
-   int yLow=plotBottom-(int)MathRound((candleLow-scaleLow)/scaleRange*plotHeight);
-   int yOpen=plotBottom-(int)MathRound((candleOpen-scaleLow)/scaleRange*plotHeight);
-   int yClose=plotBottom-(int)MathRound((candleClose-scaleLow)/scaleRange*plotHeight);
-   yHigh=(int)MathMax(plotTop,MathMin(plotBottom,yHigh));
-   yLow=(int)MathMax(plotTop,MathMin(plotBottom,yLow));
-   yOpen=(int)MathMax(plotTop,MathMin(plotBottom,yOpen));
-   yClose=(int)MathMax(plotTop,MathMin(plotBottom,yClose));
-
-   int direction=(candleClose>candleOpen?1:(candleClose<candleOpen?-1:0));
-   color candleColor=(direction>0?bull:(direction<0?bear:neutral));
-   // Timeframe and live candle direction share one horizontal header row.
-   // This frees vertical room for a taller, easier-to-read candle plot.
-   powerDashboardLabel(base+"TITLE",tfName,x+6,y+6,candleColor,8);
-   string directionText=(direction>0?"↑ BULLISH":(direction<0?"↓ BEARISH":"— DOJI"));
-   powerDashboardLabel(base+"DIR",directionText,x+28,y+6,candleColor,7);
-
-   // The horizontal OPEN guide is colored by the live candle direction.
-   powerDashboardBox(base+"OPEN",x+17,yOpen,56,1,candleColor,candleColor);
-   powerDashboardLabel(base+"OPENMARK","O",x+7,yOpen-5,candleColor,6);
-
-   int wickTop=(int)MathMin(yHigh,yLow);
-   int wickHeight=(int)MathMax(1,MathAbs(yLow-yHigh)+1);
-   powerDashboardBox(base+"WICK",x+44,wickTop,2,wickHeight,candleColor,candleColor);
-   int bodyTop=(int)MathMin(yOpen,yClose);
-   int bodyHeight=(int)MathMax(2,MathAbs(yClose-yOpen));
-   powerDashboardBox(base+"BODY",x+39,bodyTop,12,bodyHeight,candleColor,candleColor);
-
-   long tickVolume=current[0].tick_volume;
-   powerDashboardLabel(base+"TV","TV "+(string)tickVolume,x+7,y+56,C'100,116,139',7);
-   powerDashboardBox(base+"VOLBG",x+19,y+70,52,6,C'48,59,75',C'48,59,75');
-   int volumeWidth=(maxVolume>0?(int)MathRound(52.0*(double)tickVolume/(double)maxVolume):1);
-   volumeWidth=(int)MathMax(1,MathMin(52,volumeWidth));
-   powerDashboardBox(base+"VOL",x+19,y+70,volumeWidth,6,candleColor,candleColor);
-}
 void powerDashboardDelete(){
    ObjectsDeleteAll(0,RAYYAN_DASH_PREFIX);
 }
@@ -1137,27 +1062,6 @@ string powerDashboardDirectionText(int direction){
    if(direction<0)return "↓ BEARISH";
    return "— NEUTRAL";
 }
-void powerDashboardOpenPositions(string symbol,color bull,color bear,color neutral){
-   int row=0;
-   for(int i=PositionsTotal()-1;i>=0&&row<5;i--){
-      ulong ticket=PositionGetTicket(i);
-      if(ticket==0)continue;
-      if((long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
-      if(PositionGetString(POSITION_SYMBOL)!=symbol)continue;
-      ENUM_POSITION_TYPE side=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
-      double volume=PositionGetDouble(POSITION_VOLUME);
-      double entry=PositionGetDouble(POSITION_PRICE_OPEN);
-      double net=PositionGetDouble(POSITION_PROFIT); // Match MT5 Trade-tab Profit column exactly.
-      string sideText=(side==POSITION_TYPE_BUY?"↑ BUY":"↓ SELL");
-      string line=sideText+"  "+DoubleToString(volume,2)+"  @ "+DoubleToString(entry,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
-                  "   "+(net>=0?"+":"")+DoubleToString(net,2);
-      color lineColor=(net>0?bull:(net<0?bear:neutral));
-      powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(row),line,27,397+row*15,lineColor,8);
-      row++;
-   }
-   for(int j=row;j<5;j++)ObjectDelete(0,RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(j));
-   if(row==0)powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPEN0","No open POWERFULL positions",27,397,neutral,8);
-}
 int powerDashboardCachedSwingStructure(string symbol,ENUM_TIMEFRAMES tf){
    int symbolIndex=-1;
    for(int i=0;i<ArraySize(powerSymbols);i++)if(powerSymbols[i]==symbol){symbolIndex=i;break;}
@@ -1172,6 +1076,42 @@ int powerDashboardCachedSwingStructure(string symbol,ENUM_TIMEFRAMES tf){
    }
    return powerDashboardStructureValue[symbolIndex][tfIndex];
 }
+void powerDashboardSessionRange(string symbol,double &range,double &hi,double &lo){
+   static double cRange=0.0,cHigh=0.0,cLow=0.0;
+   static datetime cKey=0;
+   static uint cMs=0;
+   datetime window=((powerSessionActive&&powerSessionStart>0)?powerSessionStart:iTime(symbol,PERIOD_D1,0));
+   if(window<=0)window=TimeCurrent()-86400;
+   uint nowMs=GetTickCount();
+   if(cMs>0&&cKey==window&&(uint)(nowMs-cMs)<30000){range=cRange;hi=cHigh;lo=cLow;return;}
+   int bars=(int)((TimeCurrent()-window)/PeriodSeconds(PERIOD_M15))+1;
+   bars=MathMin(MathMax(bars,1),960);
+   int hiShift=iHighest(symbol,PERIOD_M15,MODE_HIGH,bars,0);
+   int loShift=iLowest(symbol,PERIOD_M15,MODE_LOW,bars,0);
+   cHigh=(hiShift>=0?iHigh(symbol,PERIOD_M15,hiShift):0.0);
+   cLow=(loShift>=0?iLow(symbol,PERIOD_M15,loShift):0.0);
+   cRange=((cHigh>0.0&&cLow>0.0)?cHigh-cLow:0.0);
+   cKey=window;cMs=nowMs;range=cRange;hi=cHigh;lo=cLow;
+}
+string powerDashboardFormatMoney(double value){
+   bool neg=(value<0.0);
+   double absValue=MathAbs(value);
+   long whole=(long)MathFloor(absValue+1e-10);
+   int cents=(int)MathRound((absValue-(double)whole)*100.0);
+   if(cents>=100){whole+=1;cents-=100;}
+   string wholeText=IntegerToString(whole);
+   int length=StringLen(wholeText);
+   string grouped="";
+   for(int g=0;g<length;g++){
+      grouped+=StringSubstr(wholeText,g,1);
+      int remaining=length-g-1;
+      if(remaining>0&&remaining%3==0)grouped+=",";
+   }
+   return (neg?"-":"")+grouped+"."+(cents<10?"0":"")+IntegerToString(cents);
+}
+void powerDashboardDivider(string name,int x,int y,int w){
+   powerDashboardBox(name,x,y,w,1,C'226,232,240',C'226,232,240');
+}
 void powerDashboardRefresh(bool force=false){
    if(!StandaloneD1Mode)return;
    uint now=GetTickCount();
@@ -1183,178 +1123,149 @@ void powerDashboardRefresh(bool force=false){
    int entries=0,wins=0,losses=0;
    double totalProfit=0.0,totalLoss=0.0;
    // Session statistics are independent of the Algo Trading switch.
-   // Turning automation OFF must not blank already recorded session results.
    powerDashboardStats(symbol,entries,wins,losses,totalProfit,totalLoss);
    int closed=wins+losses;
    double winrate=(closed>0?100.0*(double)wins/(double)closed:0.0);
-
-   // M15/H1/H4 direction is shown on each actual forming candle card.
-   color bull=C'22,163,94',bear=C'220,60,60',neutral=C'120,132,150';
-   // Build 208 (owner directive): light-theme control panel — white cards, thin gray edges, dark slate text.
-   color panel=C'255,255,255',card=C'246,248,251',edge=C'214,221,230';
-   color textDark=C'30,41,59',textMute=C'100,116,139';
-   color statusColor=(algoOn?bull:C'180,120,20');
-
-   // Solid foreground panel masks all chart candles and objects behind the dashboard.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,604,panel,C'203,210,222');
-   ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
-   ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483647);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN  /  POWERFULL",19,27,textDark,11);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SYMBOL",symbol,19,47,textMute,8);
-   MqlTick dashTick={0}; string quoteText="PRICE WAITING";
    int quoteDigits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
-   int m15Direction=powerLiveCandleDirection(symbol,PERIOD_M15);
-   color quoteColor=(m15Direction>0?bull:(m15Direction<0?bear:neutral));
-   bool haveDashTick=SymbolInfoTick(symbol,dashTick)&&dashTick.bid>0.0&&dashTick.ask>=dashTick.bid;
-   // Always display the newest executable-side market quote (Bid), not a cached candle close.
-   // Its color follows the live direction of the current M15 candle.
-   if(haveDashTick)quoteText=DoubleToString(dashTick.bid,quoteDigits);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"QUOTE",quoteText,202,59,quoteColor,15);
-   // Actual live spread is display-only: current Ask minus current Bid in broker points.
-   double spreadPoints=0.0;
-   string spreadText="SPREAD WAITING";
-   double pointSize=SymbolInfoDouble(symbol,SYMBOL_POINT);
-   if(haveDashTick&&pointSize>0.0){
-      spreadPoints=(dashTick.ask-dashTick.bid)/pointSize;
-      spreadText="SPREAD  "+DoubleToString(spreadPoints,1)+" pts";
+
+   // Build 212 (owner directive): mockup-style control panel, white card, big type.
+   color bull=C'22,163,94',bear=C'220,60,60',neutral=C'148,163,184';
+   color panel=C'255,255,255',edge=C'203,210,222',ink=C'15,23,42',mute=C'100,116,139';
+   color slate=C'51,65,85',slateText=C'241,245,249',emptyFill=C'241,245,249',emptyText=C'148,163,184';
+
+   // --- stale cleanup: everything the previous panel drew, removed once per refresh.
+   string legacyTf[3]={"M15","H1","H4"};
+   string legacySfx[11]={"CARD","TITLE","DIR","WAIT","OPEN","OPENMARK","WICK","BODY","TV","VOLBG","VOL"};
+   for(int t=0;t<3;t++)for(int s=0;s<11;s++)ObjectDelete(0,RAYYAN_DASH_PREFIX+"MTF_"+legacyTf[t]+"_"+legacySfx[s]);
+   string legacyNames[]={"MTFHEAD","TRENDHEAD","STATHEAD","WINRATEBOX","WINBOX","LOSSBOX","WINRATE","WINRATEVAL",
+      "WINS","WINSVAL","LOSSES","LOSSESVAL","ENTRYBOX","CLOSEDBOX","ENTRIES","ENTRIESVAL","CLOSED","CLOSEDVAL",
+      "PROFITBOX","LOSSVALBOX","PROFIT","PROFITVAL","LOSS","LOSSVAL","OPENHEAD","LAYERS_TOP_RIGHT",
+      "FLOATBOX","FLOATHEAD","FLOATVALUE","PEAKHEAD","PEAKVALUE","RUNCARD","RUNHEAD","STRUCTURE","M5RING","M5CLOCK","REFRESH"};
+   for(int n=0;n<ArraySize(legacyNames);n++)ObjectDelete(0,RAYYAN_DASH_PREFIX+legacyNames[n]);
+   for(int j=0;j<5;j++){
+      ObjectDelete(0,RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(j));
+      ObjectDelete(0,RAYYAN_DASH_PREFIX+"RUNROW"+IntegerToString(j));
+      ObjectDelete(0,RAYYAN_DASH_PREFIX+"RUNROW"+IntegerToString(j)+"_DOT");
+      ObjectDelete(0,RAYYAN_DASH_PREFIX+"RUNBAR"+IntegerToString(j));
+      ObjectDelete(0,RAYYAN_DASH_PREFIX+"RUNTXT"+IntegerToString(j));
    }
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SPREAD",spreadText,202,78,textMute,8);
-   ObjectSetString(0,RAYYAN_DASH_PREFIX+"QUOTE",OBJPROP_FONT,"Arial Bold");
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"STATUSBOX",202,25,100,27,
-      (algoOn?C'220,245,232':C'252,240,218'),statusColor);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STATUS",(algoOn?"●  ALGO ON":"●  ALGO OFF"),211,32,statusColor,9);
 
-   // Replace the old direction tiles with the actual M15/H1/H4 forming candles.
-   ObjectDelete(0,RAYYAN_DASH_PREFIX+"TRENDHEAD");
-   ObjectDelete(0,RAYYAN_DASH_PREFIX+"M15BOX"); ObjectDelete(0,RAYYAN_DASH_PREFIX+"H1BOX"); ObjectDelete(0,RAYYAN_DASH_PREFIX+"H4BOX");
-   ObjectDelete(0,RAYYAN_DASH_PREFIX+"M15"); ObjectDelete(0,RAYYAN_DASH_PREFIX+"H1"); ObjectDelete(0,RAYYAN_DASH_PREFIX+"H4");
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"MTFHEAD","LIVE ACTUAL CANDLES",19,80,textMute,8);
-   long volumeM15=powerDashboardCurrentTickVolume(symbol,PERIOD_M15);
-   long volumeH1=powerDashboardCurrentTickVolume(symbol,PERIOD_H1);
-   long volumeH4=powerDashboardCurrentTickVolume(symbol,PERIOD_H4);
-   long maxLiveVolume=volumeM15;
-   if(volumeH1>maxLiveVolume)maxLiveVolume=volumeH1;
-   if(volumeH4>maxLiveVolume)maxLiveVolume=volumeH4;
-   powerDashboardCandleCard(symbol,PERIOD_M15,"M15",15,94,maxLiveVolume,bull,bear,neutral,card,edge);
-   powerDashboardCandleCard(symbol,PERIOD_H1,"H1",110,94,maxLiveVolume,bull,bear,neutral,card,edge);
-   powerDashboardCandleCard(symbol,PERIOD_H4,"H4",205,94,maxLiveVolume,bull,bear,neutral,card,edge);
+   // --- live quote line (symbol, price, spread)
+   MqlTick dashTick={0};
+   bool haveDashTick=SymbolInfoTick(symbol,dashTick)&&dashTick.bid>0.0&&dashTick.ask>=dashTick.bid;
+   double spreadPrice=(haveDashTick?dashTick.ask-dashTick.bid:0.0);
+   string subText=symbol+" · "+(haveDashTick?DoubleToString(dashTick.bid,quoteDigits):"WAITING")+
+                  " • Spread "+DoubleToString(spreadPrice,quoteDigits);
 
-   int h4Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H4);
-   int h1Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H1);
-   int m15Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_M15);
-   string structureSummary="SWING H4 "+(h4Swing>0?"BULLISH":(h4Swing<0?"BEARISH":"MIXED"))+
-      " | H1 "+(h1Swing>0?"BULLISH":(h1Swing<0?"BEARISH":"MIXED"))+
-      " | M15 "+(m15Swing>0?"BULLISH":(m15Swing<0?"BEARISH":"MIXED"));
-   ObjectDelete(0,RAYYAN_DASH_PREFIX+"STRUCTURE"); // Full structure readout is relocated to the bottom status panel.
-
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"STATHEAD","SESSION PERFORMANCE",19,190,textMute,8);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"WINRATEBOX",18,205,138,51,card,edge);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"WINBOX",164,205,65,51,card,edge);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"LOSSBOX",237,205,63,51,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATE","WINRATE",27,213,textMute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEVAL",DoubleToString(winrate,2)+"%",27,228,(closed>0?bull:neutral),14);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINS","WIN",174,213,textMute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINSVAL",IntegerToString(wins),174,229,bull,13);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSES","LOSS",246,213,textMute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSESVAL",IntegerToString(losses),246,229,bear,13);
-
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"ENTRYBOX",18,265,138,43,card,edge);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"CLOSEDBOX",164,265,136,43,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRIES","TOTAL ENTRY",27,272,textMute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"ENTRIESVAL",IntegerToString(entries),27,286,textDark,12);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"CLOSED","CLOSED TRADES",173,272,textMute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"CLOSEDVAL",IntegerToString(closed),173,286,textDark,12);
-
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"PROFITBOX",18,317,138,43,C'226,244,235',C'150,195,170');
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"LOSSVALBOX",164,317,136,43,C'251,233,236',C'205,150,160');
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFIT","TOTAL PROFIT",27,324,C'60,110,85',9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITVAL",DoubleToString(totalProfit,2),27,338,bull,13);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSS","TOTAL LOSS",173,324,C'150,80,90',9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSVAL",DoubleToString(totalLoss,2),173,338,bear,13);
-
-   ObjectDelete(0,RAYYAN_DASH_PREFIX+"REFRESH");
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"OPENHEAD","RUNNING ENTRY  /  OPEN POSITIONS",19,373,textMute,8);
-   powerDashboardOpenPositions(symbol,bull,bear,neutral);
-
-   // Live floating P/L and layer count are read directly from MT5 positions.
-   int openLayers=0;
-   double floatingNet=0.0,peakFloatingNet=0.0;
+   // --- positions: layer rows (opened ascending) + floating P/L
+   double floatingNet=0.0;
+   bool layerBuy[5]; double layerEntry[5],layerSl[5]; datetime layerTime[5]; int layerCount=0;
    for(int p=PositionsTotal()-1;p>=0;p--){
       ulong ticket=PositionGetTicket(p);
       if(ticket==0)continue;
       if((long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
       if(PositionGetString(POSITION_SYMBOL)!=symbol)continue;
-      openLayers++;
-      // Dashboard values are read live; refresh throttle is 50 ms on ticks and 100 ms on timer.
-      // Swap/commission remain separate from the MT5 Profit field and report net.
       floatingNet+=PositionGetDouble(POSITION_PROFIT); // Exact MT5 Trade-tab Profit field.
-      string peakKey="PW_PEAK_NET_"+IntegerToString((long)ticket);
-      if(GlobalVariableCheck(peakKey))peakFloatingNet+=GlobalVariableGet(peakKey);
-   }
-   string layerName=RAYYAN_DASH_PREFIX+"LAYERS_TOP_RIGHT";
-   if(ObjectFind(0,layerName)<0)ObjectCreate(0,layerName,OBJ_LABEL,0,0,0);
-   ObjectSetInteger(0,layerName,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
-   ObjectSetInteger(0,layerName,OBJPROP_XDISTANCE,18);
-   ObjectSetInteger(0,layerName,OBJPROP_YDISTANCE,18);
-   ObjectSetInteger(0,layerName,OBJPROP_COLOR,textDark);
-   ObjectSetInteger(0,layerName,OBJPROP_FONTSIZE,12);
-   ObjectSetInteger(0,layerName,OBJPROP_ZORDER,10050);
-   ObjectSetInteger(0,layerName,OBJPROP_BACK,false);
-   ObjectSetString(0,layerName,OBJPROP_FONT,"Arial Bold");
-   ObjectSetString(0,layerName,OBJPROP_TEXT,"OPEN LAYERS  "+IntegerToString(openLayers)+"/"+IntegerToString(MathMax(1,StandaloneMaxLayers)));
-   ObjectSetInteger(0,layerName,OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,layerName,OBJPROP_HIDDEN,true);
-
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"FLOATBOX",18,478,282,42,
-      (floatingNet>=0?C'226,244,235':C'251,233,236'),(floatingNet>=0?C'150,195,170':C'205,150,160'));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATHEAD","LIVE FLOAT P/L (MT5)",27,481,textMute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FLOATVALUE",
-      (floatingNet>=0?"+":"")+DoubleToString(floatingNet,2),27,493,
-      (floatingNet>0?bull:(floatingNet<0?bear:neutral)),17);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKHEAD","SUM OF TICKET PEAKS",182,481,textMute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PEAKVALUE",
-      (peakFloatingNet>=0?"+":"")+DoubleToString(peakFloatingNet,2),182,495,
-      (peakFloatingNet>0?bull:(peakFloatingNet<0?bear:neutral)),13);
-
-   // Build 210 (owner directive): MARKET STRUCTURE block removed from the control panel.
-   // Build 209 (owner directive): running entry card for the five allowed layers, mockup style.
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"RUNCARD",14,528,282,86,card,edge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS  /  5 SLOT",22,535,textMute,8);
-   bool runSide[5];double runEntry[5],runSl[5];int runCount=0;
-   for(int p=PositionsTotal()-1;p>=0&&runCount<5;p--){
-      ulong ticket=PositionGetTicket(p);
-      if(ticket==0)continue;
-      if((long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
-      if(PositionGetString(POSITION_SYMBOL)!=symbol)continue;
-      runSide[runCount]=((ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY);
-      runEntry[runCount]=PositionGetDouble(POSITION_PRICE_OPEN);
-      runSl[runCount]=PositionGetDouble(POSITION_SL);
-      runCount++;
-   }
-   int runDigits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
-   for(int s=0;s<5;s++){
-      string rowName=RAYYAN_DASH_PREFIX+"RUNROW"+IntegerToString(s);
-      string dotName=RAYYAN_DASH_PREFIX+"RUNROW"+IntegerToString(s)+"_DOT";
-      if(s<runCount){
-         powerDashboardLabel(dotName,"●",22,549+s*13,(runSide[s]?bull:bear),9);
-         powerDashboardLabel(rowName,
-            (runSide[s]?"↑ BUY":"↓ SELL")+"   L"+IntegerToString(s+1)+"   "+DoubleToString(runEntry[s],runDigits)+
-            "   SL "+(runSl[s]>0.0?DoubleToString(runSl[s],runDigits):"-"),
-            34,549+s*13,textDark,9);
-      }else{
-         powerDashboardLabel(dotName,"●",22,549+s*13,neutral,9);
-         powerDashboardLabel(rowName,"L"+IntegerToString(s+1)+"   -",34,549+s*13,textMute,9);
+      if(layerCount<5){
+         ENUM_POSITION_TYPE side=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+         layerBuy[layerCount]=(side==POSITION_TYPE_BUY);
+         layerEntry[layerCount]=PositionGetDouble(POSITION_PRICE_OPEN);
+         layerSl[layerCount]=PositionGetDouble(POSITION_SL);
+         layerTime[layerCount]=(datetime)PositionGetInteger(POSITION_TIME);
+         layerCount++;
       }
    }
+   // Oldest layer first: L1 = first position opened this symbol, matching the EA layer order.
+   for(int a=1;a<layerCount;a++){
+      bool qb=layerBuy[a]; double qe=layerEntry[a],qs=layerSl[a]; datetime qt=layerTime[a];
+      int b=a-1;
+      while(b>=0&&layerTime[b]>qt){
+         layerBuy[b+1]=layerBuy[b]; layerEntry[b+1]=layerEntry[b]; layerSl[b+1]=layerSl[b]; layerTime[b+1]=layerTime[b];
+         b--;
+      }
+      layerBuy[b+1]=qb; layerEntry[b+1]=qe; layerSl[b+1]=qs; layerTime[b+1]=qt;
+   }
+   double balance=AccountInfoDouble(ACCOUNT_BALANCE);
+   double floatingPct=(balance>0.0?100.0*floatingNet/balance:0.0);
+   string floatText=(floatingNet>=0?"+":"-")+powerDashboardFormatMoney(floatingNet)+" USD   "+
+                    (floatingNet>=0?"▲ +":"▼ ")+DoubleToString(MathAbs(floatingPct),2)+"%";
 
+   // --- session stats window (session if active, otherwise broker day)
+   double sessRange=0.0,sessHigh=0.0,sessLow=0.0;
+   powerDashboardSessionRange(symbol,sessRange,sessHigh,sessLow);
 
-   // The three live candle cards are displayed at the top of the dashboard.
+   int h4Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H4);
+   int h1Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H1);
+   int m15Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_M15);
+
+   // ================= panel =================
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,502,panel,edge);
+   ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
+   ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483600);
+
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN / POWERFULL",20,26,ink,15);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"LIVEBOX",234,25,64,20,(algoOn?C'228,246,236':C'254,242,226'),(algoOn?C'34,197,94':C'217,119,6'));
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LIVE",(algoOn?"LIVE":"OFF"),(algoOn?251:252),28,(algoOn?C'22,163,94':C'180,83,9'),9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SUB",subText,20,47,mute,8);
+   powerDashboardDivider(RAYYAN_DASH_PREFIX+"DIV1",20,66,266);
+
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"MKTHEAD","MARKET STRUCTURE",20,74,mute,8);
+   string tfNames[3]={"M15","H1","H4"};
+   int swings[3]={m15Swing,h1Swing,h4Swing};
+   for(int r=0;r<3;r++){
+      int sv=swings[r];
+      color sc=(sv>0?bull:(sv<0?bear:neutral));
+      string stext=(sv>0?"Bullish":(sv<0?"Bearish":"Neutral"));
+      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSDOT"+IntegerToString(r),"●",20,90+r*22,sc,9);
+      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSTF"+IntegerToString(r),tfNames[r],36,90+r*22,ink,10);
+      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSVAL"+IntegerToString(r),stext,120,90+r*22,sc,10);
+   }
+   powerDashboardDivider(RAYYAN_DASH_PREFIX+"DIV2",20,160,266);
+
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS",20,168,mute,8);
+   for(int s=0;s<5;s++){
+      int barY=184+s*31;
+      string barName=RAYYAN_DASH_PREFIX+"RUNBAR"+IntegerToString(s);
+      string txtName=RAYYAN_DASH_PREFIX+"RUNTXT"+IntegerToString(s);
+      if(s<layerCount){
+         powerDashboardBox(barName,19,barY,264,26,slate,slate);
+         powerDashboardLabel(txtName,"L"+IntegerToString(s+1)+" → Entry "+DoubleToString(layerEntry[s],quoteDigits)+
+            " | SL "+(layerSl[s]>0.0?DoubleToString(layerSl[s],quoteDigits):"-"),28,barY+5,slateText,9);
+      }else{
+         powerDashboardBox(barName,19,barY,264,26,emptyFill,emptyFill);
+         powerDashboardLabel(txtName,"L"+IntegerToString(s+1)+" → —",28,barY+5,emptyText,9);
+      }
+   }
+   powerDashboardDivider(RAYYAN_DASH_PREFIX+"DIV3",20,346,266);
+
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEL","WINRATE",22,355,mute,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEV",DoubleToString(winrate,2)+"%",22,370,(closed>0?bull:ink),13);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINL","WIN",140,355,mute,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINV",IntegerToString(wins),140,370,bull,13);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSL","LOSS",225,355,mute,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSV",IntegerToString(losses),225,370,bear,13);
+   powerDashboardDivider(RAYYAN_DASH_PREFIX+"DIV4",20,394,266);
+
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITL","TOTAL PROFIT",22,403,mute,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITV",(totalProfit>0.0?"+":"")+powerDashboardFormatMoney(totalProfit),22,419,bull,13);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGAL","TOTAL LOSS",170,403,mute,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGV","-"+powerDashboardFormatMoney(MathAbs(totalLoss)),170,419,bear,13);
+   powerDashboardDivider(RAYYAN_DASH_PREFIX+"DIV5",20,441,266);
+
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSLEFT","Session Stats:",20,450,mute,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSVAL",
+      "Range "+DoubleToString(sessRange,2)+" • High "+DoubleToString(sessHigh,quoteDigits)+" • Low "+DoubleToString(sessLow,quoteDigits),
+      100,450,ink,8);
+
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHLEFT","Floating P/L:",20,474,mute,9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHVAL",floatText,20,491,(floatingNet>0?bull:(floatingNet<0?bear:ink)),14);
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5RING");
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5CLOCK");
    powerDashboardNeedsRefresh=false;
    ChartRedraw(0);
 }
+
 void removeLegacyHarmonicFiboObjects(){
    for(int i=ObjectsTotal(0,0,-1)-1;i>=0;i--){
       string objectName=ObjectName(0,i,0,-1);
