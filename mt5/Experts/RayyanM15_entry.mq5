@@ -984,6 +984,7 @@ void powerDashboardLabel(string name,string value,int x,int y,color clr,int size
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
 }
 void powerDashboardBox(string name,int x,int y,int w,int h,color fill,color edge){
+   // Build 217: explicit layer stack — BG 10000, cards/boxes 10040, accent stripes 10045, labels 10050.
    if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_RECTANGLE_LABEL,0,0,0);
    ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
    ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
@@ -992,7 +993,7 @@ void powerDashboardBox(string name,int x,int y,int w,int h,color fill,color edge
    ObjectSetInteger(0,name,OBJPROP_YSIZE,h);
    ObjectSetInteger(0,name,OBJPROP_BGCOLOR,fill);
    ObjectSetInteger(0,name,OBJPROP_COLOR,edge);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,2147483647);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,10040);
    ObjectSetInteger(0,name,OBJPROP_BORDER_COLOR,edge);
    ObjectSetInteger(0,name,OBJPROP_BORDER_TYPE,BORDER_FLAT);
    ObjectSetInteger(0,name,OBJPROP_BACK,false);
@@ -1118,10 +1119,12 @@ void powerDashboardLabelShadow(string name,string value,int x,int y,color clr,co
    powerDashboardLabel(name+"_EMB",value,x+1,y+1,shadow,size);
    powerDashboardLabel(name,value,x,y,clr,size);
 }
-void powerDashboardCard(string name,int x,int y,int w,int h){
-   powerDashboardBox(name,x,y,w,h,C'24,27,34',C'58,64,78');
-   powerDashboardBox(name+"_HL",x+1,y+1,w-2,2,C'52,57,70',C'52,57,70');
+void powerDashboardCard(string name,int x,int y,int w,int h,color fill,color edge,color accent){
+   powerDashboardBox(name,x,y,w,h,fill,edge);
+   powerDashboardBox(name+"_HL",x+1,y+1,w-2,2,C'120,132,158',C'120,132,158');
    powerDashboardBox(name+"_SH",x+1,y+h-3,w-2,2,C'0,0,0',C'0,0,0');
+   powerDashboardBox(name+"_ACC",x+1,y+6,3,h-12,accent,accent);
+   ObjectSetInteger(0,name+"_ACC",OBJPROP_ZORDER,10045);
 }
 void powerDashboardRefresh(bool force=false){
    if(!StandaloneD1Mode)return;
@@ -1141,10 +1144,15 @@ void powerDashboardRefresh(bool force=false){
 
    // Build 215: mockup B — big price under LIVE badge, embossed small caps, 3D section cards.
    color bull=C'22,163,94',bear=C'220,60,60',neutral=C'148,163,184';
-   // Build 216 (owner directive): black panel mockup.
-   color panel=C'16,18,23',edge=C'48,53,64',ink=C'236,239,244';
-   color mute=C'158,168,184',muteSoft=C'120,128,145';
-   color slate=C'40,52,75',slateText=C'232,238,247',emptyFill=C'26,30,38',emptyText=C'110,120,138';
+   // Build 217 (owner directive): comfortable black panel; a different accent colour per section card.
+   color panel=C'30,34,44',edge=C'78,88,112',ink=C'240,243,248';
+   color mute=C'166,175,196',muteSoft=C'128,137,160';
+   color slate=C'41,53,70',slateText=C'235,240,248',emptyFill=C'34,39,52',emptyText=C'140,150,170';
+   color sectAFill=C'35,44,64',sectAEdge=C'76,94,132',sectAAcc=C'96,165,250',sectAHead=C'147,197,253';
+   color sectBFill=C'30,46,52',sectBEdge=C'66,102,112',sectBAcc=C'45,212,191',sectBHead=C'94,234,212';
+   color sectCFill=C'31,46,38',sectCEdge=C'66,100,78',sectCAcc=C'74,222,128',sectCHead=C'134,239,172';
+   color sectDFill=C'46,41,30',sectDEdge=C'116,98,66',sectDAcc=C'251,191,36',sectDHead=C'252,211,77';
+   color bullSoft=C'74,222,128',bearSoft=C'248,113,113',neutralSoft=C'150,160,180';
 
    // --- stale cleanup: every name drawn by PREVIOUS builds is deleted once.
    string legacyTf[3]={"M15","H1","H4"};
@@ -1222,7 +1230,7 @@ void powerDashboardRefresh(bool force=false){
    // ================= panel =================
    powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,530,panel,edge);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
-   ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,2147483600);
+   ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,10000);
 
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN / POWERFULL",19,25,ink,15);
    powerDashboardBox(RAYYAN_DASH_PREFIX+"LIVEBOX",238,22,62,20,(algoOn?C'16,46,32':C'46,36,16'),(algoOn?C'34,197,94':C'217,119,6'));
@@ -1232,16 +1240,16 @@ void powerDashboardRefresh(bool force=false){
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SPREAD","Spread "+DoubleToString(spreadPrice,quoteDigits),19,68,mute,9);
 
    // --- Section A: MARKET STRUCTURE (3 SEJAJAR cells)
-   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTA",14,88,278,74);
-   powerDashboardLabelShadow(RAYYAN_DASH_PREFIX+"MKTHEAD","MARKET STRUCTURE",22,94,mute,C'0,0,0',8);
+   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTA",14,88,278,74,sectAFill,sectAEdge,sectAAcc);
+   powerDashboardLabelShadow(RAYYAN_DASH_PREFIX+"MKTHEAD","MARKET STRUCTURE",22,94,sectAHead,C'0,0,0',8);
    string tfNames[3]={"M15","H1","H4"};
    int swings[3]={m15Swing,h1Swing,h4Swing};
    for(int r=0;r<3;r++){
       int sv=swings[r];
-      color sc=(sv>0?bull:(sv<0?bear:neutral));
+      color sc=(sv>0?bullSoft:(sv<0?bearSoft:neutralSoft));
       string stext=(sv>0?"Bullish":(sv<0?"Bearish":"Neutral"));
       int cellX=22+r*88;
-      powerDashboardBox(RAYYAN_DASH_PREFIX+"MSCARD"+IntegerToString(r),cellX,108,80,46,C'24,27,34',C'58,64,78');
+      powerDashboardBox(RAYYAN_DASH_PREFIX+"MSCARD"+IntegerToString(r),cellX,108,80,46,C'26,33,48',C'76,94,132');
       powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSTF"+IntegerToString(r),tfNames[r],cellX+31,113,mute,8);
       int txtPad=(80-(int)(StringLen(stext)*6.6))/2;
       if(txtPad<4)txtPad=4;
@@ -1249,8 +1257,8 @@ void powerDashboardRefresh(bool force=false){
    }
 
    // --- Section B: RUNNING LAYERS
-   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTB",14,170,278,186);
-   powerDashboardLabelShadow(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS",22,176,mute,C'0,0,0',8);
+   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTB",14,170,278,186,sectBFill,sectBEdge,sectBAcc);
+   powerDashboardLabelShadow(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS",22,176,sectBHead,C'0,0,0',8);
    for(int s=0;s<5;s++){
       int barY=192+s*31;
       string barName=RAYYAN_DASH_PREFIX+"RUNBAR"+IntegerToString(s);
@@ -1266,25 +1274,25 @@ void powerDashboardRefresh(bool force=false){
    }
 
    // --- Section C: WINRATE / WIN / LOSS
-   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTC",14,364,278,54);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEL","WINRATE",24,370,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEV",DoubleToString(winrate,2)+"%",24,386,(closed>0?bull:ink),12);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINL","WIN",142,370,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINV",IntegerToString(wins),142,386,bull,12);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSL","LOSS",226,370,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSV",IntegerToString(losses),226,386,bear,12);
+   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTC",14,364,278,54,sectCFill,sectCEdge,sectCAcc);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEL","WINRATE",24,370,sectCHead,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEV",DoubleToString(winrate,2)+"%",24,386,(closed>0?bullSoft:ink),12);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINL","WIN",142,370,sectCHead,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINV",IntegerToString(wins),142,386,bullSoft,12);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSL","LOSS",226,370,sectCHead,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSV",IntegerToString(losses),226,386,bearSoft,12);
 
    // --- Section D: TOTAL PROFIT / TOTAL LOSS
-   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTD",14,426,278,54);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITL","TOTAL PROFIT",24,432,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITV",(totalProfit>0.0?"+":"")+powerDashboardFormatMoney(totalProfit),24,448,bull,12);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGAL","TOTAL LOSS",170,432,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGV","-"+powerDashboardFormatMoney(MathAbs(totalLoss)),170,448,bear,12);
+   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTD",14,426,278,54,sectDFill,sectDEdge,sectDAcc);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITL","TOTAL PROFIT",24,432,sectDHead,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITV",(totalProfit>0.0?"+":"")+powerDashboardFormatMoney(totalProfit),24,448,bullSoft,12);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGAL","TOTAL LOSS",170,432,sectDHead,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGV","-"+powerDashboardFormatMoney(MathAbs(totalLoss)),170,448,bearSoft,12);
 
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSLEFT","Session Stats:",19,490,mute,8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSVAL",
       "Range "+DoubleToString(sessRange,statDigits)+" • High "+DoubleToString(sessHigh,statDigits)+" • Low "+DoubleToString(sessLow,statDigits),
-      92,490,ink,8);
+      98,490,ink,8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHLEFT","Floating P/L:",19,507,mute,9);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHVAL",floatText,19,524,(floatingNet>0?bull:(floatingNet<0?bear:ink)),14);
 
@@ -1355,14 +1363,14 @@ int OnInit(){
    // Match Android CandleChartView exactly: bull RGB(34,197,94), bear RGB(239,68,68).
    ChartSetInteger(0,CHART_MODE,CHART_CANDLES);
    // Build 208 (owner directive): light theme — white chart background, light grid and axis text.
-   // Build 216 (owner directive): MT5 classic black chart background.
-   ChartSetInteger(0,CHART_COLOR_BACKGROUND,C'0,0,0');
-   ChartSetInteger(0,CHART_COLOR_FOREGROUND,C'150,150,150');
-   ChartSetInteger(0,CHART_COLOR_GRID,C'38,38,38');
-   ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,C'0,214,96');
-   ChartSetInteger(0,CHART_COLOR_CANDLE_BEAR,C'244,70,70');
-   ChartSetInteger(0,CHART_COLOR_CHART_UP,C'0,214,96');
-   ChartSetInteger(0,CHART_COLOR_CHART_DOWN,C'244,70,70');
+   // Build 217 (owner directive): back to the MT5 default chart scheme (white background).
+   ChartSetInteger(0,CHART_COLOR_BACKGROUND,C'255,255,255');
+   ChartSetInteger(0,CHART_COLOR_FOREGROUND,C'96,108,126');
+   ChartSetInteger(0,CHART_COLOR_GRID,C'228,233,240');
+   ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,C'34,197,94');
+   ChartSetInteger(0,CHART_COLOR_CANDLE_BEAR,C'239,68,68');
+   ChartSetInteger(0,CHART_COLOR_CHART_UP,C'34,197,94');
+   ChartSetInteger(0,CHART_COLOR_CHART_DOWN,C'239,68,68');
    ChartSetInteger(0,CHART_FOREGROUND,false);
    // Hide historical deal arrows and connecting trade-history lines on this chart.
    // Keep CHART_SHOW_TRADE_LEVELS unchanged so live positions and their SL/TP remain visible.
@@ -3887,7 +3895,7 @@ void powerUpdateTrailingTPChart(){
     ENUM_TIMEFRAMES srTfs[3]={PERIOD_M15,PERIOD_H1,PERIOD_H4};
     string srTfNames[3]={"M15","H1","H4"};
     int srBars[3]={96,120,60};                       // M15 ~1 day, H1 ~5 days, H4 ~10 days
-    color supColor=C'59,130,246',resColor=C'251,146,60'; // blue-500 / orange-400 (visible on black)
+    color supColor=C'37,99,235',resColor=C'234,88,12'; // blue-600 / orange-600 (visible on white)
     for(int st=0;st<3;st++){
        double srSupport=0.0,srResistance=0.0;
        bool srReady=powerRecentExtremeLevels(chartSymbol,srTfs[st],srBars[st],srSupport,srResistance);
@@ -3901,7 +3909,8 @@ void powerUpdateTrailingTPChart(){
        ObjectSetInteger(0,supName,OBJPROP_COLOR,supColor);
        ObjectSetInteger(0,supName,OBJPROP_STYLE,STYLE_SOLID);
        ObjectSetInteger(0,supName,OBJPROP_WIDTH,2);
-       ObjectSetInteger(0,supName,OBJPROP_BACK,true);
+       ObjectSetInteger(0,supName,OBJPROP_BACK,false);
+       ObjectSetInteger(0,supName,OBJPROP_ZORDER,5000);
        ObjectSetInteger(0,supName,OBJPROP_SELECTABLE,false);
        ObjectSetInteger(0,supName,OBJPROP_HIDDEN,false);
        if(ObjectFind(0,resName)<0)ObjectCreate(0,resName,OBJ_HLINE,0,0,srResistance);
@@ -3909,7 +3918,8 @@ void powerUpdateTrailingTPChart(){
        ObjectSetInteger(0,resName,OBJPROP_COLOR,resColor);
        ObjectSetInteger(0,resName,OBJPROP_STYLE,STYLE_SOLID);
        ObjectSetInteger(0,resName,OBJPROP_WIDTH,2);
-       ObjectSetInteger(0,resName,OBJPROP_BACK,true);
+       ObjectSetInteger(0,resName,OBJPROP_BACK,false);
+       ObjectSetInteger(0,resName,OBJPROP_ZORDER,5000);
        ObjectSetInteger(0,resName,OBJPROP_SELECTABLE,false);
        ObjectSetInteger(0,resName,OBJPROP_HIDDEN,false);
        }
@@ -3922,8 +3932,8 @@ void powerUpdateTrailingTPChart(){
       string m15HighLineName="RAYYAN_RIGHT_PRICE_M15_HIGH_LINE";
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15LowLineName;
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15HighLineName;
-      powerDrawTagLine(m15LowLineName,m15Low[0],C'34,211,238');
-      powerDrawTagLine(m15HighLineName,m15High[0],C'34,211,238');
+      powerDrawTagLine(m15LowLineName,m15Low[0],C'8,145,178');
+      powerDrawTagLine(m15HighLineName,m15High[0],C'8,145,178');
    }
 
 for(int i=PositionsTotal()-1;i>=0;i--){
