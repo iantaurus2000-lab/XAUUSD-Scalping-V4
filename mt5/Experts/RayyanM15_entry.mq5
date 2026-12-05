@@ -3950,9 +3950,9 @@ void powerUpdateTrailingTPChart(){
           ObjectSetInteger(0,srName,OBJPROP_SELECTABLE,false);
           ObjectSetInteger(0,srName,OBJPROP_HIDDEN,false);
           ObjectDelete(0,srOldLabel);
-          powerRightChartPriceBox(srBoxName,
-             srTfNames[st]+" "+srKinds[sk]+" "+DoubleToString(srPrices[sk],digits),
-             srPrices[sk],srColors[sk]);
+          // Build 211: S/R boxes removed per owner directive; the S/R lines remain.
+          // Delete any stale boxes every refresh so existing charts clean up after update.
+          ObjectDelete(0,srBoxName+"_BOX");ObjectDelete(0,srBoxName+"_TEXT");
        }
     }
 
