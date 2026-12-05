@@ -382,3 +382,32 @@ kedip; selain itu M15 LOW/HIGH right-edge boxes masih tersisa. Fix:
 - Kotak nilai milik POSISI (ENTRY/SL) dan TP1/TP2 tidak berubah — hanya
   elemen non-posisi yang dibersihkan.
 - Logika entry tidak tersentuh; slice identik; brace 526/526.
+
+## 20. Kartu Kosong WINRATE/PROFIT + S/R di Lapisan Bawah + Panel Hitam Nyaman #217
+
+Owner directive 2026-12-05 (screenshot BTCUSDm H1, panel nyaris tak terlihat):
+
+Root cause kartu WINRATE/WIN/LOSS & TOTAL PROFIT/LOSS kosong total: label teks
+dibuat dengan zorder 10050 tetapi SELURUH rectangle-label dashboard diberi
+zorder INT_MAX (BG INT_MAX-16, kartu INT_MAX) sehingga kotak digambar DI ATAS
+teks; untuk objek tertentu (mis. bar layer) MT5 tidak meng-cover sehingga
+kebetulan terlihat — inkonsistensi inilah penyebab teks "menghilang".
+Fix: tumpukan layer eksplisit — BG zorder 10000, semua kotak/kartu 10040,
+strip aksen 10045, semua label 10050.
+
+Slot lain:
+- S/R garis dipindahkan ke depan (OBJPROP_BACK=false, ZORDER 5000) dan warna
+  background putih (blue-600/orange-600) sehingga "tampilkan ke atas agar
+  terlihat" di sisi kanan = TERPENUHI; garis M15 extreme jadi cyan gelap
+  C'8,145,178'.
+- Chart dikembalikan ke skema default MT5 (background putih, candle
+  hijau/merah) sesuai permintaan "background mt5 default".
+- Panel hitam lebih enak dipandang: BG C'30,34,44' (bukan hitam pekat),
+  teks off-white, dan SETIAP kartu bagian punya warna aksen sendiri —
+  STRUCTURE biru C'96,165,250', RUNNING LAYERS teal C'45,212,191',
+  WINRATE/WIN/LOSS hijau C'74,222,128', TOTAL PROFIT/LOSS amber
+  C'251,191,36' — header bagian memakai warna aksen masing-masing + strip
+  aksen 3px di tepi kiri kartu. Sel empty bars & teksnya dipercerah agar
+  terbaca.
+- Session Stats tidak lagi menempel (nilai digeser x=98).
+- Slice entry identik; brace 526/526.
