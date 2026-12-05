@@ -308,10 +308,10 @@ tinggi BG 502→510; badge LIVE digeser (x=238) dan judul 14pt agar tidak
 tumpang tindih; baris harga tunggal (simbol · bid · spread aktual).
 
 S/R total rebuild: level = extreme tertinggi-terendah N bar terakhir
-(M15 96, H1 120, H4 60; start=1, extreme live M15 dikecualikan? tidak -
-start=1 berarti bar terakhir UTUH; bar live ikut untuk M15/H1/H4 termasuk live bar current TF? start=1 skips current bar),
+(M15 96, H1 120, H4 60 bar; scan start=1 sehingga bar yang masih
+berjalan dilewati dan hanya bar utuh yang dipakai),
 sehingga garis SELALU berada di dalam range harga yang tampil (fractal 100
-bar sebelumnya bisa di luar range → "tidak tampil"). Objek lama
+bar sebelumnya bisa jauh di luar range → "garis tidak muncul"). Objek lama
 (RAYYAN_DYNAMIC_SR_*, RAYYAN8_SR_*, RAYYAN_SR2_*) dipurge sekali di refresh
 dan di OnDeinit; garis baru width 2 solid, SUPPORT biru-600 C'37,99,235' /
 RESISTANCE oranye-600 C'234,88,12', label kecil ON-LINE putih-di-atas-warna
