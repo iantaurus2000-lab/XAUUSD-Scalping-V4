@@ -726,3 +726,34 @@ mt5 yang bewarna hitam."
   Panel dibangun ulang NANTI di tahap berikutnya (owner: 'tunggu perintah saya').
 
 Build bump 230 -> 231. Slice entry IDENTIK; braces 489/489.
+
+## 36. Build 232 — palet screenshot + tag posisi interaktif — 2026-12-06
+
+Permintaan owner + jawaban ask_user:
+1. Candle CUSTOM merah & hijau (setelah bg hitam default MT5):
+   CHART_COLOR_CANDLE_BULL/CHART_COLOR_CHART_UP = C'35,195,167' (#23C3A7 teal),
+   CHART_COLOR_CANDLE_BEAR/CHART_COLOR_CHART_DOWN = C'242,67,74' (#F2434A merah).
+2. Garis S/R + tag harga berwarna di skala kanan (ikut screenshot):
+   support M15(solid)/H1(dash)/H4 tetap; warna support C'47,107,255' #2F6BFF,
+   resistance C'255,139,0' #FF8B00. Tag harga = kotak solid warna garis +
+   teks Arial Black 8pt (putih di biru/teal gelap, navy di oranye/teal).
+3. Garis posisi SATU PALET (BUY=SELL): Entry C'47,107,255' (#2F6BFF),
+   TP1/TP2 C'35,195,167' (#23C3A7; TP1 dash, TP2 solid), SL C'255,139,0'.
+4. Tag KANAN FULL seperti screenshot:
+   a. Kotak harga di ujung kanan (semua garis S/R + Entry/SL/TP1/TP2),
+      lebar dinamis (Arial Black 8pt), teks putih/navy.
+   b. Info box di kiri kotak harga: "ENTRY/SL/TP1/TP2 <layerTag>  <lot>  <P/L>"
+      P/L: Entry = P/L float posisi (profit+swap); SL/TP = proyeksi P/L pada
+      level tsb ((level-entry)*SYMBOL_TRADE_CONTRACT_SIZE*vol*dir).
+   c. Tombol × (OBJ_BUTTON) -> OnChartEvent CHARTEVENT_OBJECT_CLICK ->
+      powerClosePosition(ticket,"CHART_X_BUTTON").
+   d. De-collision vertikal: ryStackRightBoxes() mengelompokkan objek per base
+      (_BOX/_TEXT/_IBOX/_LBL/_BTN), mengurutkan by Y dan memberi gap min 23px
+      dengan clamp di bawah chart — tag tidak menumpuk walau 5 layer aktif.
+5. BUG FIX PENTING: prune stale di powerUpdateTrailingTPChart membandingkan
+   objectName ("..._BOX") dengan keepNames (base) -> kotak harga SELALU
+   TERHAPUS tiap refresh (tag tidak pernah tampil). Kini suffix dinormalisasi
+   sebelum dibandingkan (_IBOX/_LBL/_BTN/_BOX/_TEXT).
+6. Candles shadow ikut warna bull/bear; candle line tidak di-override lagi di tempat lain.
+
+Build bump 231 -> 232. Slice entry IDENTIK; braces 511/511.
