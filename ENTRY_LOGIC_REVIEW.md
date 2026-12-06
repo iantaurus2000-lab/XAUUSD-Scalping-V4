@@ -602,3 +602,9 @@ Jika setelah #224 masih terlihat tertindih, kirim screenshot baru.
 
 Build di-bump 223 -> 224. Slice entry IDENTIK (byte compare vs HEAD).
 Braces 520/520.
+
+## 29. Winrate overlap nudge #225 — 2026-12-06
+
+Dari pratinjau #224: angka winrate 16px (y=153) menabrak judul kartu WINRATE
+(baked asset, ~y=151). Koord Y digeser: angka 153->159, WIN/LOSS 162->166.
+Tidak ada perubahan lain; slice entry IDENTIK; braces 520/520.
