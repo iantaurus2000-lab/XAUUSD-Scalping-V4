@@ -866,20 +866,20 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 
 #define RY2_PANEL_PREFIX "RY2_P_"
 #define RY2_SR_PREFIX "RY2_SR_"
-#resource "Images\\prolight\\header.png"
-#resource "Images\\prolight\\pill_live.png"
-#resource "Images\\prolight\\pill_off.png"
-#resource "Images\\prolight\\card_structure.png"
-#resource "Images\\prolight\\card_winrate.png"
-#resource "Images\\prolight\\card_profit.png"
-#resource "Images\\prolight\\card_session.png"
-#resource "Images\\prolight\\card_layers.png"
-#resource "Images\\prolight\\cell_m15.png"
-#resource "Images\\prolight\\cell_h1.png"
-#resource "Images\\prolight\\cell_h4.png"
-#resource "Images\\prolight\\row_fill.png"
-#resource "Images\\prolight\\row_empty.png"
-#resource "Images\\prolight\\panel_bg.png"
+#resource "Images/prolight/header.png"
+#resource "Images/prolight/pill_live.png"
+#resource "Images/prolight/pill_off.png"
+#resource "Images/prolight/card_structure.png"
+#resource "Images/prolight/card_winrate.png"
+#resource "Images/prolight/card_profit.png"
+#resource "Images/prolight/card_session.png"
+#resource "Images/prolight/card_layers.png"
+#resource "Images/prolight/cell_m15.png"
+#resource "Images/prolight/cell_h1.png"
+#resource "Images/prolight/cell_h4.png"
+#resource "Images/prolight/row_fill.png"
+#resource "Images/prolight/row_empty.png"
+#resource "Images/prolight/panel_bg.png"
 uint ryPanelLastMs=0;
 bool ryPanelNeedsRefresh=true;
 datetime ryPanelStructureBar[3];
@@ -1134,20 +1134,20 @@ void ryPanelRefresh(bool force=false){
    int m15Swing=ryPanelSwing(symbol,PERIOD_M15,0);
    color navy=C'16,24,40',gray=C'102,112,133',gray2=C'152,162,179';
    color green=C'22,163,74',redTxt=C'239,68,68',bearSoft=C'248,113,113',amber=C'217,119,6',bullGreen=C'22,163,74';
-   ry2Bitmap("RY2B_BG","::Images\\prolight\\panel_bg.png",4,2);
+   ry2Bitmap("RY2B_BG","::Images/prolight/panel_bg.png",4,2);
    // ===== bitmap chrome (cards, pill, header) — dibuat sekali, tidak digambar ulang tiap detik
-   ry2Bitmap("RY2B_HEADER","::Images\\prolight\\header.png",26,10);
-   ry2Bitmap("RY2B_PILL",(algoOn?"::Images\\prolight\\pill_live.png":"::Images\\prolight\\pill_off.png"),230,6);
-   ry2Bitmap("RY2B_CA","::Images\\prolight\\card_structure.png",2,52);
-   ry2Bitmap("RY2B_CB","::Images\\prolight\\card_winrate.png",2,122);
-   ry2Bitmap("RY2B_CC","::Images\\prolight\\card_profit.png",2,170);
-   ry2Bitmap("RY2B_CD","::Images\\prolight\\card_session.png",2,242);
-   ry2Bitmap("RY2B_CE","::Images\\prolight\\card_layers.png",2,322);
-   ry2Bitmap("RY2B_CELL0","::Images\\prolight\\cell_m15.png",28,100);
-   ry2Bitmap("RY2B_CELL1","::Images\\prolight\\cell_h1.png",124,100);
-   ry2Bitmap("RY2B_CELL2","::Images\\prolight\\cell_h4.png",220,100);
+   ry2Bitmap("RY2B_HEADER","::Images/prolight/header.png",26,10);
+   ry2Bitmap("RY2B_PILL",(algoOn?"::Images/prolight/pill_live.png":"::Images/prolight/pill_off.png"),230,6);
+   ry2Bitmap("RY2B_CA","::Images/prolight/card_structure.png",2,52);
+   ry2Bitmap("RY2B_CB","::Images/prolight/card_winrate.png",2,122);
+   ry2Bitmap("RY2B_CC","::Images/prolight/card_profit.png",2,170);
+   ry2Bitmap("RY2B_CD","::Images/prolight/card_session.png",2,242);
+   ry2Bitmap("RY2B_CE","::Images/prolight/card_layers.png",2,322);
+   ry2Bitmap("RY2B_CELL0","::Images/prolight/cell_m15.png",28,100);
+   ry2Bitmap("RY2B_CELL1","::Images/prolight/cell_h1.png",124,100);
+   ry2Bitmap("RY2B_CELL2","::Images/prolight/cell_h4.png",220,100);
    for(int rs=0;rs<5;rs++)
-      ry2Bitmap("RY2B_ROW"+IntegerToString(rs),(rs<layerCount?"::Images\\prolight\\row_fill.png":"::Images\\prolight\\row_empty.png"),30,382+rs*26);
+      ry2Bitmap("RY2B_ROW"+IntegerToString(rs),(rs<layerCount?"::Images/prolight/row_fill.png":"::Images/prolight/row_empty.png"),30,382+rs*26);
    // ===== dynamic text
    ry2Label("RY2B_T_SYM",symbol,26,34,gray,9);
    ry2Label("RY2B_T_PX",priceText,24,48,navy,20,true);
