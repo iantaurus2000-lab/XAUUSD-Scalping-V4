@@ -871,3 +871,43 @@ Perbaikan utama #237:
 - Floating & TICKET PEAK tetap 1 kotak 2 sel; TICKET PEAK tetap GV (reset per ALGO ON).
 - LOCKED entry slice IDENTIK vs RAYYAN; braces 565/565.
 Build bump 236 -> 237.
+
+## 42. Build 238 — Panel kontrol RESTORE build 201 (asli riwayat obrolan pertama) — 2026-12-06
+
+Owner feedback (screenshot #237): panel kembali dibuat kolom/outline kosong — teks tidak
+terbaca, kotak putih, data hilang. Perintah owner: "saya ingin kamu kembalikan panel kontrol
+sebelumnya riwayat obrolan pertama kali." Provenance jujur: panel pertama ditemukan lewat
+git history (`git log -S "LIVE ACTUAL CANDLES"`) = commit `9369ed8` = **build 201**
+(diekstrak ke /tmp/ea201.mq5; heading: "RAYYAN  /  POWERFULL" · "LIVE ACTUAL CANDLES" ·
+"SESSION PERFORMANCE" · "RUNNING ENTRY  /  OPEN POSITIONS" · "LIVE FLOAT P/L (MT5)" ·
+"SUM OF TICKET PEAKS" · "MARKET STRUCTURE  /  ENTRY STATUS").
+
+Yang DIPULIHKAN (fungsi powerDashboard* build 201, verbatim dari 9369ed8):
+- RAYYAN_DASH_*: BG 306x690 solid + TITLE/SYMBOL/QUOTE/SPREAD + pill ALGO ON/OFF
+  (TerminalInfoInteger(TERMINAL_TRADE_ALLOWED)), LIVE ACTUAL CANDLES (kartu candle aktual
+  M15/H1/H4 dari CopyRates: wick/body/open-line + arah + TV tick volume vs maks live),
+  SESSION PERFORMANCE (WINRATE/WIN/LOSS dari deal sesi, magic EA, cache 1s/sesi),
+  TOTAL ENTRY / CLOSED TRADES, TOTAL PROFIT / TOTAL LOSS, RUNNING ENTRY (posisi live MT5,
+  max 5 baris), LIVE FLOAT P/L (MT5) + SUM OF TICKET PEAKS (GV PW_PEAK_NET_<ticket>),
+  kartu MARKET STRUCTURE / ENTRY STATUS di kanan panel (swing H4/H1/M15 + status entry live),
+  OPEN LAYERS n/5 di kanan-atas. Semua data live MT5, tanpa bitmap.
+- Globals statistik (powerDashboardStatsCalcMs/Session/Entries/Wins/Losses/Profit/Loss),
+  powerDashboardNeedsRefresh, struktur cache (powerDashboardStructureBar/Value), forward
+  declarations, invalidation statistik di OnTradeTransaction (deal POWERFULL baru) dan di
+  dua titik reset sesi (zero powerDashboardStatsCalcMs bersama powerStatsCalcMs).
+- ZORDER 10050 (label) / 2147483647 (kotak) = di atas garis chart — persis perilaku build 201.
+- Object purge RAYYAN_DASH_* di OnInit/OnDeinit sudah ada sejak lama — dipertahankan.
+  Purge RY2B_/RY2_P_ lama dipertahankan (membersihkan sisa artefak build #236/#237 di chart user).
+
+Yang TIDAK ikut dipulihkan / tidak diubah (batasan owner: HANYA panel kontrol; chart & garis terkunci):
+- Chart & garis (LOCKED) tidak disentuh; slice entry LOCKED **IDENTIK byte vs RAYYAN** (diverifikasi).
+- Pengaturan warna chart build 201 (CHART_COLOR_*) TIDAK dipulihkan (chart kini MT5-default, terkunci).
+- powerRightChartPriceLabel build 201 TIDAK dipulihkan (hanya dipakai powerPublishState build 201;
+  RAYYAN memakai tag harga kanan sendiri sejak build 234).
+- powerAlgoTradingEnabled / powerLiveCandleDirection build 201 IDENTIK dengan yang sudah ada di EA —
+  tidak digandakan (diverifikasi identik).
+- Build #236 (bitmap) dan #237 (native redesign) DITOLAK owner; keduanya bukan basis desain —
+  hanya digantikan blok panelnya; chart/garis/locked slice tidak disentuh.
+- Panel 201 dipanggil seperti aslinya: powerDashboardRefresh(powerDashboardNeedsRefresh)
+  dari OnTimer/OnInit path — refresh 100 ms, bukan di jalur tick transaksi.
+Build bump 237 -> 238.
