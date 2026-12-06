@@ -202,6 +202,7 @@ jobs:
       - name: Compile M15 EA only
         shell: pwsh
         run: |
+          try {
           New-Item -ItemType Directory -Force -Path build\ea | Out-Null
           $mt5Root = $env:MT5ROOT
           if (-not $mt5Root -or -not (Test-Path (Join-Path $mt5Root 'MQL5\Include\Trade\Trade.mqh'))) {
@@ -216,12 +217,15 @@ jobs:
           $assetDst = Join-Path $experts 'prolight'
           New-Item -ItemType Directory -Force -Path $assetDst | Out-Null
           Copy-Item (Join-Path $assetSrc '*.png') $assetDst -Force
-          Write-Host "Copied prolight panel assets to $assetDst"
+          $copied = (Get-ChildItem $assetDst -File | Measure-Object).Count
+          Write-Host "::notice::prolight assets copied to ${assetDst}: $copied png"
           $log = Join-Path $env:RUNNER_TEMP 'RayyanM15_entry-compile.log'
           Remove-Item $log -Force -ErrorAction SilentlyContinue
           $args = "/compile:`"$terminalSource`" /log:`"$log`""
+          Write-Host "::notice::launching MetaEditor: $env:METAEDITOR"
           $process = Start-Process -FilePath $env:METAEDITOR -ArgumentList $args -PassThru -Wait
           Start-Sleep -Seconds 2
+          Write-Host "::notice::MetaEditor exit code: $($process.ExitCode)"
           if (-not (Test-Path $log)) { throw "MetaEditor did not create M15 compile log; exit code $($process.ExitCode)." }
           Get-Content $log
           # Surface the MetaEditor log on the run page so failures are diagnosable without log-host access.
@@ -241,6 +245,15 @@ jobs:
           Copy-Item $binary 'build\ea\RayyanM15_entry.ex5' -Force
           Copy-Item $source 'build\ea\RayyanM15_entry.mq5' -Force
           Copy-Item $log 'build\ea\RayyanM15_entry.log' -Force
+          } catch {
+            $ex = $_.Exception
+            $ln = $_.InvocationInfo.ScriptLineNumber
+            $msg = ($ex.Message -replace "`r?`n", ' | ')
+            Write-Host "::error::COMPILE STEP EXCEPTION at line ${ln}: $msg"
+            Write-Host "::error::MT5ROOT=$env:MT5ROOT METAEDITOR=$env:METAEDITOR"
+            if ($experts) { Get-ChildItem $experts -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "::error::DIR $($_.FullName)" } }
+            throw
+          }
 
       - name: Create concise RAYYAN_REPORT and EA package
         shell: pwsh
