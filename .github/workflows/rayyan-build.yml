@@ -13,6 +13,7 @@ on:
       - 'mt5/Experts/RayyanD1Standalone.mq5'
       - 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'
       - 'mt5/Experts/RayyanM15_entry.mq5'
+      - 'mt5/Resources/**'
       - '.github/workflows/rayyan-build.yml'
       - 'app/rayyan4-debug.keystore.b64'
   workflow_dispatch:
@@ -20,7 +21,7 @@ on:
       ea_build_number:
         description: 'Nomor revisi EA (bukan nomor run GitHub Actions)'
         required: true
-        default: '221'
+        default: '222'
         type: string
 
 permissions:
@@ -211,6 +212,11 @@ jobs:
           $source = (Resolve-Path 'mt5/Experts/RayyanM15_entry.mq5').Path
           $terminalSource = Join-Path $experts 'RayyanM15_entry.mq5'
           Copy-Item $source $terminalSource -Force
+          $assetSrc = Join-Path (Resolve-Path 'mt5/Resources/prolight').Path
+          $assetDst = Join-Path $experts 'prolight'
+          New-Item -ItemType Directory -Force -Path $assetDst | Out-Null
+          Copy-Item (Join-Path $assetSrc '*.png') $assetDst -Force
+          Write-Host "Copied prolight panel assets to $assetDst"
           $log = Join-Path $env:RUNNER_TEMP 'RayyanM15_entry-compile.log'
           Remove-Item $log -Force -ErrorAction SilentlyContinue
           $args = "/compile:`"$terminalSource`" /log:`"$log`""
@@ -239,7 +245,7 @@ jobs:
       - name: Create concise RAYYAN_REPORT and EA package
         shell: pwsh
         env:
-          EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '221' }}
+          EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '222' }}
         run: |
           $eaBuild = "$env:EA_BUILD_NUMBER".Trim()
           if ($eaBuild -notmatch '^[0-9]+$') { throw "Invalid EA build number: $eaBuild" }
@@ -279,7 +285,7 @@ jobs:
       - name: Upload M15 EA package only
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ format('RAYYAN-M15-ENTRY-EA-BUILD-{0}', inputs.ea_build_number || '221') }}
+          name: ${{ format('RAYYAN-M15-ENTRY-EA-BUILD-{0}', inputs.ea_build_number || '222') }}
           path: build/ea/*
           if-no-files-found: error
           retention-days: 14

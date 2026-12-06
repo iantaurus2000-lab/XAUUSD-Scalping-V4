@@ -866,36 +866,24 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 
 #define RY2_PANEL_PREFIX "RY2_P_"
 #define RY2_SR_PREFIX "RY2_SR_"
+#resource "prolight\\header.png"
+#resource "prolight\\pill_live.png"
+#resource "prolight\\pill_off.png"
+#resource "prolight\\card_structure.png"
+#resource "prolight\\card_winrate.png"
+#resource "prolight\\card_profit.png"
+#resource "prolight\\card_session.png"
+#resource "prolight\\card_layers.png"
+#resource "prolight\\cell_m15.png"
+#resource "prolight\\cell_h1.png"
+#resource "prolight\\cell_h4.png"
+#resource "prolight\\row_fill.png"
+#resource "prolight\\row_empty.png"
+#resource "prolight\\panel_bg.png"
 uint ryPanelLastMs=0;
 bool ryPanelNeedsRefresh=true;
 datetime ryPanelStructureBar[3];
 int ryPanelStructureValue[3];
-void powerRightChartPriceLabel(string name,string value,double price,color clr){
-   if(price<=0.0){ObjectDelete(0,name);return;}
-   datetime labelTime=iTime(_Symbol,PERIOD_CURRENT,0);
-   if(labelTime<=0)labelTime=TimeCurrent();
-   int chartX=0,chartY=0;
-   if(!ChartTimePriceToXY(0,0,labelTime,price,chartX,chartY)){
-      ObjectDelete(0,name);
-      return;
-   }
-   int chartHeight=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
-   if(chartY<0||chartY>=chartHeight){ObjectDelete(0,name);return;}
-   if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_LABEL,0,0,0))return;
-   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
-   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_RIGHT_UPPER);
-   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,8);
-   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,MathMax(0,MathMin(chartHeight-16,chartY-8)));
-   ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
-   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,9);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,10020);
-   ObjectSetInteger(0,name,OBJPROP_BACK,false);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,name,OBJPROP_SELECTED,false);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-   ObjectSetString(0,name,OBJPROP_FONT,"Arial Bold");
-   ObjectSetString(0,name,OBJPROP_TEXT,value);
-}
 void powerRightChartPriceBox(string name,string value,double price,color clr){
    if(price<=0.0){ObjectDelete(0,name+"_BOX");ObjectDelete(0,name+"_TEXT");return;}
    datetime labelTime=iTime(_Symbol,PERIOD_CURRENT,0);
@@ -945,14 +933,15 @@ void powerRightChartPriceBox(string name,string value,double price,color clr){
 }
 // Build 209 (owner directive): every right-axis price tag gets a full-width
 // horizontal line in the tag color, matching the owner-approved mockup.
-void powerDrawTagLine(string name,double price,color clr){
+void powerDrawTagLine(string name,double price,color clr,int width=2,bool back=false,int zorder=5000){
    if(price<=0.0){ObjectDelete(0,name);return;}
    if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_HLINE,0,0,price))return;
    ObjectSetDouble(0,name,OBJPROP_PRICE,price);
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
    ObjectSetInteger(0,name,OBJPROP_STYLE,STYLE_SOLID);
-   ObjectSetInteger(0,name,OBJPROP_WIDTH,1);
-   ObjectSetInteger(0,name,OBJPROP_BACK,true);
+   ObjectSetInteger(0,name,OBJPROP_WIDTH,width);
+   ObjectSetInteger(0,name,OBJPROP_BACK,back);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,zorder);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,false);
 }
@@ -971,49 +960,13 @@ int powerLiveCandleDirection(string symbol,ENUM_TIMEFRAMES timeframe){
 
 // ======================================================================
 // RY2 REBUILD (owner directive 2026-12-06): panel & S/R dibangun dari nol.
-//   Panel objects : RY2_P_*   (flat grid — setiap fitur di dalam kotak)
+//   Panel objects : RY2B_*   (Pro Light glass bitmap + label dinamis; RY2_P_* lama dihapus)
 //   S/R lines     : RY2_SR_*  (OBJ_HLINE saja; tanpa kotak nilai di kanan)
 //   M15 guides    : RY2_M15_HI / RY2_M15_LO
 // Nama lama (RAYYAN_DASH_ / RAYYAN_SR2_ / RAYYAN8_SR_ / RAYYAN_DYNAMIC_SR_ /
 // RAYYAN_RIGHT_PRICE_M15_*) dihapus sekali per attach (ryPanelRefresh /
 // ryChartSRDraw) dan bersih total saat detach (OnDeinit).
 // ======================================================================
-void ryPanelLabel(string name,string value,int x,int y,color clr,int size=9){
-   if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_LABEL,0,0,0);
-   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
-   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
-   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
-   ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,10050);
-   ObjectSetInteger(0,name,OBJPROP_BACK,false);
-   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,size);
-   ObjectSetString(0,name,OBJPROP_FONT,"Arial Bold");
-   ObjectSetString(0,name,OBJPROP_TEXT,value);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-}
-void ryPanelBox(string name,int x,int y,int w,int h,color fill,color edge){
-   if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_RECTANGLE_LABEL,0,0,0);
-   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
-   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
-   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
-   ObjectSetInteger(0,name,OBJPROP_XSIZE,w);
-   ObjectSetInteger(0,name,OBJPROP_YSIZE,h);
-   ObjectSetInteger(0,name,OBJPROP_BGCOLOR,fill);
-   ObjectSetInteger(0,name,OBJPROP_COLOR,edge);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,10040);
-   ObjectSetInteger(0,name,OBJPROP_BORDER_COLOR,edge);
-   ObjectSetInteger(0,name,OBJPROP_BORDER_TYPE,BORDER_FLAT);
-   ObjectSetInteger(0,name,OBJPROP_BACK,false);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-}
-void ryPanelLabelRight(string name,string value,int xRight,int y,color clr,int size){
-   int estW=(int)(StringLen(value)*size*0.60);
-   int x=xRight-estW;
-   if(x<20)x=20;
-   ryPanelLabel(name,value,x,y,clr,size);
-}
 string ryMoney(double value){
    bool neg=(value<0.0);
    double absValue=MathAbs(value);
@@ -1095,13 +1048,44 @@ int ryPanelSwing(string symbol,ENUM_TIMEFRAMES tf,int tfIndex){
    }
    return ryPanelStructureValue[tfIndex];
 }
+void ry2Bitmap(string name,string resource,int x,int y){
+   if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_BITMAP_LABEL,0,0,0))return;
+   ObjectSetString(0,name,OBJPROP_BMPFILE,resource);
+   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
+   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,10040);
+   ObjectSetInteger(0,name,OBJPROP_BACK,false);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
+}
+void ry2Label(string name,string value,int x,int y,color clr,int size=9,bool black=false){
+   if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_LABEL,0,0,0))return;
+   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
+   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,10050);
+   ObjectSetInteger(0,name,OBJPROP_BACK,false);
+   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,size);
+   ObjectSetString(0,name,OBJPROP_FONT,(black?"Arial Black":"Arial Bold"));
+   ObjectSetString(0,name,OBJPROP_TEXT,value);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
+}
+void ry2LabelRight(string name,string value,int xRight,int y,color clr,int size,bool black=false){
+   int estW=(int)(StringLen(value)*size*0.60);
+   int x=xRight-estW;
+   if(x<26)x=26;
+   ry2Label(name,value,x,y,clr,size,black);
+}
 void ryPanelRefresh(bool force=false){
    if(!StandaloneD1Mode)return;
    uint now=GetTickCount();
    if(!force&&ryPanelLastMs>0&&(uint)(now-ryPanelLastMs)<100)return;
    ryPanelLastMs=now;
    static bool ryWiped=false;
-   if(!ryWiped){ObjectsDeleteAll(0,"RAYYAN_DASH_");ObjectsDeleteAll(0,RY2_PANEL_PREFIX);ryWiped=true;}
+   if(!ryWiped){ObjectsDeleteAll(0,"RAYYAN_DASH_");ObjectsDeleteAll(0,RY2_PANEL_PREFIX);ObjectsDeleteAll(0,"RY2B_");ryWiped=true;}
    string symbol=(StringLen(StandaloneSymbol)>0?StandaloneSymbol:_Symbol);
    bool algoOn=powerAlgoTradingEnabled();
    int wins=0,losses=0;double totalProfit=0.0,totalLoss=0.0;
@@ -1148,67 +1132,57 @@ void ryPanelRefresh(bool force=false){
    int h4Swing=ryPanelSwing(symbol,PERIOD_H4,2);
    int h1Swing=ryPanelSwing(symbol,PERIOD_H1,1);
    int m15Swing=ryPanelSwing(symbol,PERIOD_M15,0);
-   color panel=C'30,34,44',edge=C'78,88,112',ink=C'240,243,248';
-   color mute=C'166,175,196',slate=C'41,53,70',slateText=C'235,240,248';
-   color emptyFill=C'34,39,52',emptyText=C'140,150,170';
-   color sectAFill=C'35,44,64',sectAEdge=C'60,76,108',sectAHead=C'147,197,253';
-   color sectBFill=C'30,46,52',sectBEdge=C'54,84,94',sectBHead=C'94,234,212';
-   color sectCFill=C'31,46,38',sectCEdge=C'56,88,68',sectCHead=C'134,239,172';
-   color sectDFill=C'46,41,30',sectDEdge=C'96,82,50',sectDHead=C'252,211,77';
-   color eFill=C'39,45,58',eEdge=C'66,76,98';
-   color bullSoft=C'74,222,128',bearSoft=C'248,113,113',neutralSoft=C'150,160,180';
-   ryPanelBox(RY2_PANEL_PREFIX+"BG",8,18,314,530,panel,edge);
-   ryPanelLabel(RY2_PANEL_PREFIX+"TITLE","RAYYAN / POWERFULL",19,26,ink,15);
-   ryPanelBox(RY2_PANEL_PREFIX+"LIVEBOX",246,22,58,20,(algoOn?C'16,46,32':C'46,36,16'),(algoOn?C'34,197,94':C'217,119,6'));
-   ryPanelLabel(RY2_PANEL_PREFIX+"LIVE",(algoOn?"LIVE":"OFF"),262,26,(algoOn?C'74,222,128':C'251,191,36'),9);
-   ryPanelLabel(RY2_PANEL_PREFIX+"SUB",symbol,19,49,mute,9);
-   ryPanelLabelRight(RY2_PANEL_PREFIX+"PRICE",priceText,300,44,ink,17);
-   ryPanelLabel(RY2_PANEL_PREFIX+"SPREAD","Spread "+DoubleToString(spreadPrice,quoteDigits),19,68,mute,9);
-   ryPanelBox(RY2_PANEL_PREFIX+"BOX_A",14,82,292,80,sectAFill,sectAEdge);
-   ryPanelLabel(RY2_PANEL_PREFIX+"A_HEAD","MARKET STRUCTURE",22,88,sectAHead,8);
-   string tfNames[3]={"M15","H1","H4"};
+   color navy=C'16,24,40',gray=C'102,112,133',gray2=C'152,162,179';
+   color green=C'22,163,74',redTxt=C'239,68,68',bearSoft=C'248,113,113',amber=C'217,119,6',bullGreen=C'22,163,74';
+   ry2Bitmap("RY2B_BG","::prolight\\panel_bg.png",4,2);
+   // ===== bitmap chrome (cards, pill, header) — dibuat sekali, tidak digambar ulang tiap detik
+   ry2Bitmap("RY2B_HEADER","::prolight\\header.png",26,10);
+   ry2Bitmap("RY2B_PILL",(algoOn?"::prolight\\pill_live.png":"::prolight\\pill_off.png"),230,6);
+   ry2Bitmap("RY2B_CA","::prolight\\card_structure.png",2,52);
+   ry2Bitmap("RY2B_CB","::prolight\\card_winrate.png",2,122);
+   ry2Bitmap("RY2B_CC","::prolight\\card_profit.png",2,170);
+   ry2Bitmap("RY2B_CD","::prolight\\card_session.png",2,242);
+   ry2Bitmap("RY2B_CE","::prolight\\card_layers.png",2,322);
+   ry2Bitmap("RY2B_CELL0","::prolight\\cell_m15.png",28,100);
+   ry2Bitmap("RY2B_CELL1","::prolight\\cell_h1.png",124,100);
+   ry2Bitmap("RY2B_CELL2","::prolight\\cell_h4.png",220,100);
+   for(int rs=0;rs<5;rs++)
+      ry2Bitmap("RY2B_ROW"+IntegerToString(rs),(rs<layerCount?"::prolight\\row_fill.png":"::prolight\\row_empty.png"),30,382+rs*26);
+   // ===== dynamic text
+   ry2Label("RY2B_T_SYM",symbol,26,34,gray,9);
+   ry2Label("RY2B_T_PX",priceText,24,48,navy,20,true);
+   ry2LabelRight("RY2B_T_SPR","Spread",306,34,gray,8);
+   ry2LabelRight("RY2B_T_SPV",DoubleToString(spreadPrice,quoteDigits),306,44,navy,11,true);
    int swings[3]={m15Swing,h1Swing,h4Swing};
    for(int r=0;r<3;r++){
       int sv=swings[r];
-      color sc=(sv>0?bullSoft:(sv<0?bearSoft:neutralSoft));
+      color sc=(sv>0?bullGreen:(sv<0?bearSoft:gray));
       string stext=(sv>0?"Bullish":(sv<0?"Bearish":"Neutral"));
-      int cellX=22+r*90;
-      ryPanelBox(RY2_PANEL_PREFIX+"A_CELL_"+IntegerToString(r),cellX,100,80,52,C'26,33,48',C'76,94,132');
-      ryPanelLabel(RY2_PANEL_PREFIX+"A_TF_"+IntegerToString(r),tfNames[r],cellX+27,105,mute,8);
-      int txtPad=(80-(int)(StringLen(stext)*6.6))/2;
-      if(txtPad<4)txtPad=4;
-      ryPanelLabel(RY2_PANEL_PREFIX+"A_VAL_"+IntegerToString(r),stext,cellX+txtPad,125,sc,10);
+      int cellX=28+r*96;
+      int est=(int)(StringLen(stext)*8.0*0.60);
+      ry2Label("RY2B_T_AV"+IntegerToString(r),stext,cellX+(82-est)/2,114,sc,8);
    }
-   ryPanelBox(RY2_PANEL_PREFIX+"BOX_B",14,170,292,164,sectBFill,sectBEdge);
-   ryPanelLabel(RY2_PANEL_PREFIX+"B_HEAD","RUNNING LAYERS",22,176,sectBHead,8);
+   ry2Label("RY2B_T_CRATE",DoubleToString(winrate,2)+"%",30,153,green,16,true);
+   ry2Label("RY2B_T_CWIN","WIN "+IntegerToString(wins),210,162,green,8);
+   ry2Label("RY2B_T_CDOT","·",243,162,gray2,9);
+   ry2Label("RY2B_T_CLOSS","LOSS "+IntegerToString(losses),252,162,redTxt,8);
+   ry2LabelRight("RY2B_T_DPV",(totalProfit>0.0?"+":"")+ryMoney(totalProfit),292,213,amber,9);
+   ry2LabelRight("RY2B_T_DNV","-"+ryMoney(MathAbs(totalLoss)),292,233,amber,9);
+   ry2Label("RY2B_T_ESRV",
+      "Range "+DoubleToString(sessRange,statDigits)+" • High "+DoubleToString(sessHigh,statDigits)+" • Low "+DoubleToString(sessLow,statDigits),
+      26,289,gray,8,false);
+   ry2Label("RY2B_T_EFLV",floatText,26,311,(floatingNet>0?green:(floatingNet<0?redTxt:navy)),13,true);
    for(int s=0;s<5;s++){
-      int barY=192+s*27;
-      string barName=RY2_PANEL_PREFIX+"B_ROW_"+IntegerToString(s);
-      string txtName=RY2_PANEL_PREFIX+"B_TXT_"+IntegerToString(s);
+      string txtName="RY2B_T_B"+IntegerToString(s);
+      string rowTxt="";
+      color rowClr=gray2;
       if(s<layerCount){
-         ryPanelBox(barName,22,barY,268,20,slate,slate);
-         ryPanelLabel(txtName,"L"+IntegerToString(s+1)+" -> Entry "+DoubleToString(layerEntry[s],quoteDigits)+
-            " | SL "+(layerSl[s]>0.0?DoubleToString(layerSl[s],quoteDigits):"-"),30,barY+4,slateText,9);
-      }else{
-         ryPanelBox(barName,22,barY,268,20,emptyFill,emptyFill);
-         ryPanelLabel(txtName,"L"+IntegerToString(s+1)+" -> -",30,barY+4,emptyText,9);
-      }
+         rowTxt="L"+IntegerToString(s+1)+"  →  Entry "+DoubleToString(layerEntry[s],quoteDigits)+
+                "  |  SL "+(layerSl[s]>0.0?DoubleToString(layerSl[s],quoteDigits):"-");
+         rowClr=C'15,42,58';
+      }else rowTxt="L"+IntegerToString(s+1)+"  →  —";
+      ry2Label(txtName,rowTxt,37,382+s*26+4,rowClr,8,false);
    }
-   ryPanelBox(RY2_PANEL_PREFIX+"BOX_C",14,342,292,40,sectCFill,sectCEdge);
-   ryPanelLabel(RY2_PANEL_PREFIX+"C_RATE","WINRATE  "+DoubleToString(winrate,2)+"%",22,354,sectCHead,11);
-   ryPanelLabelRight(RY2_PANEL_PREFIX+"C_WL","WIN "+IntegerToString(wins)+"  -  LOSS "+IntegerToString(losses),298,356,bullSoft,9);
-   ryPanelBox(RY2_PANEL_PREFIX+"BOX_D",14,390,292,52,sectDFill,sectDEdge);
-   ryPanelLabel(RY2_PANEL_PREFIX+"D_PL","TOTAL PROFIT",22,398,mute,8);
-   ryPanelLabel(RY2_PANEL_PREFIX+"D_PV",(totalProfit>0.0?"+":"")+ryMoney(totalProfit),150,398,sectDHead,9);
-   ryPanelLabel(RY2_PANEL_PREFIX+"D_NL","TOTAL LOSS",22,418,mute,8);
-   ryPanelLabel(RY2_PANEL_PREFIX+"D_NV","-"+ryMoney(MathAbs(totalLoss)),150,418,sectDHead,9);
-   ryPanelBox(RY2_PANEL_PREFIX+"BOX_E",14,450,292,88,eFill,eEdge);
-   ryPanelLabel(RY2_PANEL_PREFIX+"E_SRL","SESSION STATS",22,457,mute,8);
-   ryPanelLabel(RY2_PANEL_PREFIX+"E_SRV",
-      "Range "+DoubleToString(sessRange,statDigits)+"  -  High "+DoubleToString(sessHigh,statDigits)+"  -  Low "+DoubleToString(sessLow,statDigits),
-      22,472,ink,8);
-   ryPanelLabel(RY2_PANEL_PREFIX+"E_FLL","FLOATING P/L",22,492,mute,8);
-   ryPanelLabel(RY2_PANEL_PREFIX+"E_FLV",floatText,22,505,(floatingNet>0?bullSoft:(floatingNet<0?bearSoft:ink)),13);
    ryPanelNeedsRefresh=false;
    ChartRedraw(0);
 }
@@ -1219,6 +1193,31 @@ bool ryRecentExtremes(string symbol,ENUM_TIMEFRAMES tf,int bars,double &support,
    if(hiShift<0||loShift<0)return false;
    resistance=iHigh(symbol,tf,hiShift);
    support=iLow(symbol,tf,loShift);
+   return (support>0.0&&resistance>0.0&&resistance>=support);
+}
+bool rySwingLevels(string symbol,ENUM_TIMEFRAMES tf,int lookback,double &support,double &resistance){
+   // Dynamic S/R: swing high/low terakhir yang terkonfirmasi (fractal 2-2),
+   // jendela rolling = dinamis. Fallback ke extreme rolling jika tidak ada.
+   support=0.0;resistance=0.0;
+   int bars=MathMin(lookback,iBars(symbol,tf)-3);
+   bool foundS=false,foundR=false;
+   if(bars>=9){
+      for(int i=2;i<bars&&(!foundS||!foundR);i++){
+         double lo=iLow(symbol,tf,i);
+         if(!foundS&&lo<iLow(symbol,tf,i-1)&&lo<iLow(symbol,tf,i-2)&&lo<iLow(symbol,tf,i+1)&&lo<iLow(symbol,tf,i+2)){support=lo;foundS=true;}
+         double hi=iHigh(symbol,tf,i);
+         if(!foundR&&hi>iHigh(symbol,tf,i-1)&&hi>iHigh(symbol,tf,i-2)&&hi>iHigh(symbol,tf,i+1)&&hi>iHigh(symbol,tf,i+2)){resistance=hi;foundR=true;}
+      }
+   }
+   if(!foundS||!foundR){
+      double fS=0.0,fR=0.0;
+      if(ryRecentExtremes(symbol,tf,(bars>=1?bars:lookback),fS,fR)){
+         if(!foundS)support=fS;
+         if(!foundR)resistance=fR;
+      }else return false;
+   }else if(resistance<support){
+      double t=support;support=resistance;resistance=t;
+   }
    return (support>0.0&&resistance>0.0&&resistance>=support);
 }
 void ryHLine(string name,double price,color clr,int width,bool back,int zorder){
@@ -1244,20 +1243,61 @@ void ryChartSRDraw(string symbol,string &keepNames[],int &keepCount){
       }
       rySrWiped=true;
    }
-   ENUM_TIMEFRAMES srTfs[3]={PERIOD_M15,PERIOD_H1,PERIOD_H4};
-   string srTfNames[3]={"M15","H1","H4"};
-   int srBars[3]={96,120,60};
    color supColor=C'37,99,235',resColor=C'234,88,12';
-   for(int st=0;st<3;st++){
+   // --- M15 & H1: S/R DINAMIS (swing terkonfirmasi, rolling). Cache per bar.
+   ENUM_TIMEFRAMES dynTfs[2]={PERIOD_M15,PERIOD_H1};
+   string dynNames[2]={"M15","H1"};
+   int dynLookback[2]={48,72};
+   ENUM_LINE_STYLE dynStyle[2]={STYLE_SOLID,STYLE_DASH};
+   static datetime dynBar[2]={0,0};
+   static double dynSup[2]={0.0,0.0},dynRes[2]={0.0,0.0};
+   static bool dynOk[2]={false,false};
+   for(int st=0;st<2;st++){
       double srSupport=0.0,srResistance=0.0;
-      bool srReady=ryRecentExtremes(symbol,srTfs[st],srBars[st],srSupport,srResistance);
-      string srBase=RY2_SR_PREFIX+srTfNames[st]+"_";
+      datetime curBar=iTime(symbol,dynTfs[st],0);
+      bool srReady;
+      if(dynBar[st]==curBar){
+         srSupport=dynSup[st];srResistance=dynRes[st];srReady=dynOk[st];
+      }else{
+         srReady=rySwingLevels(symbol,dynTfs[st],dynLookback[st],srSupport,srResistance);
+         dynBar[st]=curBar;dynSup[st]=srSupport;dynRes[st]=srResistance;dynOk[st]=srReady;
+      }
+      string srBase=RY2_SR_PREFIX+dynNames[st]+"_";
       string supName=srBase+"S",resName=srBase+"R";
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=supName;
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=resName;
       if(!srReady){ObjectDelete(0,supName);ObjectDelete(0,resName);continue;}
-      ryHLine(supName,srSupport,supColor,2,false,5000);
-      ryHLine(resName,srResistance,resColor,2,false,5000);
+      if(ObjectFind(0,supName)<0)ObjectCreate(0,supName,OBJ_HLINE,0,0,srSupport);
+      ObjectSetDouble(0,supName,OBJPROP_PRICE,srSupport);
+      ObjectSetInteger(0,supName,OBJPROP_COLOR,supColor);
+      ObjectSetInteger(0,supName,OBJPROP_STYLE,dynStyle[st]);
+      ObjectSetInteger(0,supName,OBJPROP_WIDTH,2);
+      ObjectSetInteger(0,supName,OBJPROP_BACK,false);
+      ObjectSetInteger(0,supName,OBJPROP_ZORDER,5000);
+      ObjectSetInteger(0,supName,OBJPROP_SELECTABLE,false);
+      ObjectSetInteger(0,supName,OBJPROP_HIDDEN,false);
+      if(ObjectFind(0,resName)<0)ObjectCreate(0,resName,OBJ_HLINE,0,0,srResistance);
+      ObjectSetDouble(0,resName,OBJPROP_PRICE,srResistance);
+      ObjectSetInteger(0,resName,OBJPROP_COLOR,resColor);
+      ObjectSetInteger(0,resName,OBJPROP_STYLE,dynStyle[st]);
+      ObjectSetInteger(0,resName,OBJPROP_WIDTH,2);
+      ObjectSetInteger(0,resName,OBJPROP_BACK,false);
+      ObjectSetInteger(0,resName,OBJPROP_ZORDER,5000);
+      ObjectSetInteger(0,resName,OBJPROP_SELECTABLE,false);
+      ObjectSetInteger(0,resName,OBJPROP_HIDDEN,false);
+   }
+   // --- H4: extreme rolling (tidak berubah)
+   {
+      double srSupport=0.0,srResistance=0.0;
+      bool srReady=ryRecentExtremes(symbol,PERIOD_H4,60,srSupport,srResistance);
+      string supName=RY2_SR_PREFIX+"H4_S",resName=RY2_SR_PREFIX+"H4_R";
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=supName;
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=resName;
+      if(!srReady){ObjectDelete(0,supName);ObjectDelete(0,resName);}
+      else{
+         ryHLine(supName,srSupport,supColor,2,false,5000);
+         ryHLine(resName,srResistance,resColor,2,false,5000);
+      }
    }
    double m15Low[],m15High[];
    if(CopyLow(symbol,PERIOD_M15,0,1,m15Low)==1&&CopyHigh(symbol,PERIOD_M15,0,1,m15High)==1){
@@ -1363,7 +1403,7 @@ void OnDeinit(const int r){
    }
    for(int wiper=ObjectsTotal(0,0,-1)-1;wiper>=0;wiper--){
       string wipeName=ObjectName(0,wiper,0,-1);
-      if(StringFind(wipeName,"RAYYAN_DASH_")==0||StringFind(wipeName,"RY2_")==0||
+      if(StringFind(wipeName,"RAYYAN_DASH_")==0||StringFind(wipeName,"RY2_")==0||StringFind(wipeName,"RY2B_")==0||
          StringFind(wipeName,"RAYYAN8_SR_")==0||StringFind(wipeName,"RAYYAN_SR2_")==0||
          StringFind(wipeName,"RAYYAN_DYNAMIC_SR_")==0||StringFind(wipeName,"RAYYAN_RIGHT_PRICE_M15_")==0)
          ObjectDelete(0,wipeName);
@@ -3823,21 +3863,36 @@ for(int i=PositionsTotal()-1;i>=0;i--){
       double entry=PositionGetDouble(POSITION_PRICE_OPEN);
       string entryRightLabel="RAYYAN_RIGHT_PRICE_ENTRY_"+suffix;
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=entryRightLabel;
-      powerRightChartPriceBox(entryRightLabel,
-         (isBuy?"BUY":"SELL")+" ENTRY #"+suffix+" "+DoubleToString(entry,digits),
-         entry,(isBuy?clrLimeGreen:clrTomato));
       // Build 208: broker SL tag so every running layer shows its entry and its SL.
       string slRightLabel="RAYYAN_RIGHT_PRICE_SL_"+suffix;
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=slRightLabel;
       double posSl=PositionGetDouble(POSITION_SL);
-      powerRightChartPriceBox(slRightLabel,"SL #"+suffix+" "+DoubleToString(posSl,digits),posSl,clrCrimson);
-      // Build 209: full-width colored lines for entry and SL tags.
+      // Revisi (owner 2026-12-06): nomor layer untuk semua tag (urutan buka paling lama = L1).
+      long curPosTime=PositionGetInteger(POSITION_TIME);
+      int layerNo=1;
+      for(int q2=PositionsTotal()-1;q2>=0;q2--){
+         ulong otherTicket=PositionGetTicket(q2);
+         if(otherTicket==0||!PositionSelectByTicket(otherTicket))continue;
+         if(PositionGetString(POSITION_SYMBOL)!=chartSymbol)continue;
+         if((long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
+         if(PositionGetInteger(POSITION_TIME)<curPosTime)layerNo++;
+      }
+      if(!PositionSelectByTicket(ticket))continue; // posisi bisa saja tertutup saat iterasi
+      double layerVol=PositionGetDouble(POSITION_VOLUME);
+      double layerPnl=PositionGetDouble(POSITION_PROFIT)+PositionGetDouble(POSITION_SWAP);
+      string layerTag="L"+IntegerToString(layerNo);
+      string pnlText=(layerPnl>=0.0?"+$":"-$")+DoubleToString(MathAbs(layerPnl),2);
+      powerRightChartPriceBox(entryRightLabel,
+         layerTag+" "+(isBuy?"BUY":"SELL")+" "+DoubleToString(layerVol,2)+" "+pnlText,
+         entry,(isBuy?clrLimeGreen:clrTomato));
+      powerRightChartPriceBox(slRightLabel,"SL "+layerTag+" #"+suffix+" @"+DoubleToString(posSl,digits),posSl,clrCrimson);
+      // Full-width colored lines for entry and SL tags (foreground 2px).
       string entryLineName=entryRightLabel+"_LINE";
       string slLineName=slRightLabel+"_LINE";
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=entryLineName;
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=slLineName;
-      powerDrawTagLine(entryLineName,entry,(isBuy?clrLimeGreen:clrTomato));
-      powerDrawTagLine(slLineName,posSl,clrCrimson);
+      powerDrawTagLine(entryLineName,entry,(isBuy?clrLimeGreen:clrTomato),2,false,5000);
+      powerDrawTagLine(slLineName,posSl,clrCrimson,2,false,5000);
 
       string activeKey="PW_TP_ACTIVE_"+suffix;
       if(!GlobalVariableCheck(activeKey)||GlobalVariableGet(activeKey)<0.5)continue;
@@ -3858,24 +3913,20 @@ for(int i=PositionsTotal()-1;i>=0;i--){
       if(!frozen)GlobalVariableSet("PW_TP2_PRICE_"+suffix,tp2Price);
 
       string tp1Line=prefix+"1_LINE_"+suffix;
-      string tp1Label=prefix+"1_LABEL_"+suffix;
       string tp2Line=prefix+"2_LINE_"+suffix;
-      string tp2Label=prefix+"2_LABEL_"+suffix;
       string tp1RightLabel="RAYYAN_RIGHT_PRICE_TP1_"+suffix;
       string tp2RightLabel="RAYYAN_RIGHT_PRICE_TP2_"+suffix;
-      string names[6]={tp1Line,tp1Label,tp2Line,tp2Label,tp1RightLabel,tp2RightLabel};
-      for(int n=0;n<6;n++){ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=names[n];}
-      powerRightChartPriceLabel(tp1RightLabel,
-         "TP1 #"+suffix+" "+DoubleToString(tp1Price,digits),tp1Price,
+      string names[4]={tp1Line,tp2Line,tp1RightLabel,tp2RightLabel};
+      for(int n=0;n<4;n++){ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=names[n];}
+      powerRightChartPriceBox(tp1RightLabel,
+         "TP1 "+layerTag+" @"+DoubleToString(tp1Price,digits),tp1Price,
          (isBuy?clrLimeGreen:clrTomato));
-      powerRightChartPriceLabel(tp2RightLabel,
-         "TP2 #"+suffix+" "+DoubleToString(tp2Price,digits),tp2Price,
+      powerRightChartPriceBox(tp2RightLabel,
+         "TP2 "+layerTag+" @"+DoubleToString(tp2Price,digits)+(frozen?" FZN":""),tp2Price,
          (isBuy?clrDeepSkyBlue:clrOrange));
       double levels[2]={tp1Price,tp2Price};
       string lineNames[2]={tp1Line,tp2Line};
-      string labelNames[2]={tp1Label,tp2Label};
       color lineColors[2]={(isBuy?clrLimeGreen:clrTomato),(isBuy?clrDeepSkyBlue:clrOrange)};
-      string labels[2]={"TP1 35% RETRACEMENT","TP2 $1.50 PRICE TRAIL"};
       for(int q=0;q<2;q++){
          if(ObjectFind(0,lineNames[q])<0){
             if(!ObjectCreate(0,lineNames[q],OBJ_HLINE,0,0,levels[q])){
@@ -3888,32 +3939,12 @@ for(int i=PositionsTotal()-1;i>=0;i--){
          ObjectSetDouble(0,lineNames[q],OBJPROP_PRICE,levels[q]);
          ObjectSetInteger(0,lineNames[q],OBJPROP_COLOR,lineColors[q]);
          ObjectSetInteger(0,lineNames[q],OBJPROP_STYLE,(q==0?STYLE_SOLID:STYLE_DASH));
-         ObjectSetInteger(0,lineNames[q],OBJPROP_WIDTH,1);
-         ObjectSetInteger(0,lineNames[q],OBJPROP_BACK,true);
+         ObjectSetInteger(0,lineNames[q],OBJPROP_WIDTH,2);
+         ObjectSetInteger(0,lineNames[q],OBJPROP_BACK,false);
+         ObjectSetInteger(0,lineNames[q],OBJPROP_ZORDER,5000);
          ObjectSetInteger(0,lineNames[q],OBJPROP_SELECTABLE,false);
          ObjectSetInteger(0,lineNames[q],OBJPROP_SELECTED,false);
          ObjectSetInteger(0,lineNames[q],OBJPROP_HIDDEN,false);
-         datetime labelTime=iTime(chartSymbol,PERIOD_CURRENT,0);
-         if(labelTime<=0)labelTime=TimeCurrent();
-         if(ObjectFind(0,labelNames[q])<0){
-            if(ObjectCreate(0,labelNames[q],OBJ_TEXT,0,labelTime,levels[q])){
-               ObjectSetInteger(0,labelNames[q],OBJPROP_ANCHOR,ANCHOR_LEFT);
-               ObjectSetInteger(0,labelNames[q],OBJPROP_FONTSIZE,10);
-               ObjectSetString(0,labelNames[q],OBJPROP_FONT,"Arial Bold");
-               ObjectSetInteger(0,labelNames[q],OBJPROP_BACK,true);
-               ObjectSetInteger(0,labelNames[q],OBJPROP_SELECTABLE,false);
-               ObjectSetInteger(0,labelNames[q],OBJPROP_HIDDEN,false);
-               changed=true;
-            }
-         }
-         if(ObjectFind(0,labelNames[q])>=0){
-            ObjectMove(0,labelNames[q],0,labelTime,levels[q]);
-            ObjectSetInteger(0,labelNames[q],OBJPROP_COLOR,lineColors[q]);
-            ObjectSetString(0,labelNames[q],OBJPROP_TEXT,
-               " "+labels[q]+" "+(isBuy?"BUY":"SELL")+" #"+suffix+
-               (q==0?" | "+DoubleToString(levels[q],digits):
-                     " | "+DoubleToString(levels[q],digits)+(frozen?" | FROZEN":"")));
-         }
       }
       Print("RAYYAN DYNAMIC TP CHART ticket=",ticket,
          " side=",(isBuy?"BUY":"SELL"),
