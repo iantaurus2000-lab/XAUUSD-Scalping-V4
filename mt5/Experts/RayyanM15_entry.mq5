@@ -1058,7 +1058,7 @@ void ry2Bitmap(string name,string resource,int x,int y){
    ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
    ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
    ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,10040);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,2147483400);
    ObjectSetInteger(0,name,OBJPROP_BACK,false);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
@@ -1070,11 +1070,11 @@ void ry2Label(string name,string value,int x,int y,color clr,int size=9,bool bla
    ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
    ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,10050);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,2147483600);
    ObjectSetInteger(0,name,OBJPROP_BACK,false);
    ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
    ObjectSetInteger(0,name,OBJPROP_FONTSIZE,size);
-   ObjectSetString(0,name,OBJPROP_FONT,(black?"Arial Black":"Arial Bold"));
+   ObjectSetString(0,name,OBJPROP_FONT,"Arial Black");
    ObjectSetString(0,name,OBJPROP_TEXT,value);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
@@ -1172,8 +1172,8 @@ void ryPanelRefresh(bool force=false){
    ry2Label("RY2B_T_CWIN","WIN "+IntegerToString(wins),210,166,green,8);
    ry2Label("RY2B_T_CDOT","·",243,166,gray2,9);
    ry2Label("RY2B_T_CLOSS","LOSS "+IntegerToString(losses),252,166,redTxt,8);
-   ry2LabelRight("RY2B_T_DPV",(totalProfit>0.0?"+":"")+ryMoney(totalProfit),292,213,amber,9);
-   ry2LabelRight("RY2B_T_DNV","-"+ryMoney(MathAbs(totalLoss)),292,233,amber,9);
+   ry2LabelRight("RY2B_T_DPV",(totalProfit>0.0?"+":"")+ryMoney(totalProfit),292,202,amber,9);
+   ry2LabelRight("RY2B_T_DNV","-"+ryMoney(MathAbs(totalLoss)),292,224,amber,9);
    ry2Label("RY2B_T_ESRV",
       "Range "+DoubleToString(sessRange,statDigits)+" • High "+DoubleToString(sessHigh,statDigits)+" • Low "+DoubleToString(sessLow,statDigits),
       26,289,gray,8,false);
