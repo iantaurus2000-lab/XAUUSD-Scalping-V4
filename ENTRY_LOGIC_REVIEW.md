@@ -573,3 +573,32 @@ EA; warna candle kembali ke template saat chart re-attach.
 
 Build di-bump 222 -> 223. Slice entry IDENTIK (byte compare vs HEAD=#222).
 Braces 520/520.
+
+## 28. Panel: resource path backslash + candle standard #224 — 2026-12-06
+
+Owner (screenshot): panel belum juga bagus; sepertinya tidak ditempatkan pada
+lapisan paling atas; perbaiki dengan detail. Warna hijau/merah candle terlalu
+mencolok — berikan warna STANDAR seperti MT5 Android.
+
+AKAR MASALAH GAMBAR (bukan candle): dokumentasi resmi MQL5 —
+"Forward single slashes are not supported" di #resource; separator WAJIB double
+backslash. Compiler menerima path forward-slash (file tetap kebaca) tapi nama
+resource saat runtime tidak cocok sehingga OBJ_BITMAP_LABEL tidak pernah
+me-render — di chart tampak kotak-kotak outline merah kecil (bitmap gagal
+muat) menumpuk di area panel; teks tetap tampil karena bukan gambar. FIX:
+#resource "prolight\\...\\*.png" dan "::prolight\\...\\*.png" (double
+backslash, relative ke file sumber; CI menyalin 14 PNG ke Experts\prolight di
+data profile — sudah benar).
+
+CANDLE: custom hex TradingView (bull #26A65B bear #F0515D) DIHAPUS — terlalu
+mencolok menurut owner. EA tidak lagi menyentuh CHART_COLOR_CANDLE_*; candle
+mengikuti warna STANDAR template MT5 'Green on Black' (tampilan mirip MT5
+Android). Template, candle mode, serta CHART_FOREGROUND=false TIDAK diubah.
+
+Z-ORDER (lapisan paling atas): seluruh objek panel RY2B_* permanen di layer
+teratas — BACK=false, OBJPROP_ANCHOR=ANCHOR_LEFT_UPPER (sejak #223), ZORDER
+10040 (bitmap) / 10050 (label), di atas objek S/R (5000) maupun grid chart.
+Jika setelah #224 masih terlihat tertindih, kirim screenshot baru.
+
+Build di-bump 223 -> 224. Slice entry IDENTIK (byte compare vs HEAD).
+Braces 520/520.

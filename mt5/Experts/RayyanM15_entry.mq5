@@ -866,20 +866,20 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 
 #define RY2_PANEL_PREFIX "RY2_P_"
 #define RY2_SR_PREFIX "RY2_SR_"
-#resource "prolight/header.png"
-#resource "prolight/pill_live.png"
-#resource "prolight/pill_off.png"
-#resource "prolight/card_structure.png"
-#resource "prolight/card_winrate.png"
-#resource "prolight/card_profit.png"
-#resource "prolight/card_session.png"
-#resource "prolight/card_layers.png"
-#resource "prolight/cell_m15.png"
-#resource "prolight/cell_h1.png"
-#resource "prolight/cell_h4.png"
-#resource "prolight/row_fill.png"
-#resource "prolight/row_empty.png"
-#resource "prolight/panel_bg.png"
+#resource "prolight\\header.png"
+#resource "prolight\\pill_live.png"
+#resource "prolight\\pill_off.png"
+#resource "prolight\\card_structure.png"
+#resource "prolight\\card_winrate.png"
+#resource "prolight\\card_profit.png"
+#resource "prolight\\card_session.png"
+#resource "prolight\\card_layers.png"
+#resource "prolight\\cell_m15.png"
+#resource "prolight\\cell_h1.png"
+#resource "prolight\\cell_h4.png"
+#resource "prolight\\row_fill.png"
+#resource "prolight\\row_empty.png"
+#resource "prolight\\panel_bg.png"
 uint ryPanelLastMs=0;
 bool ryPanelNeedsRefresh=true;
 datetime ryPanelStructureBar[3];
@@ -1136,20 +1136,20 @@ void ryPanelRefresh(bool force=false){
    int m15Swing=ryPanelSwing(symbol,PERIOD_M15,0);
    color navy=C'16,24,40',gray=C'102,112,133',gray2=C'152,162,179';
    color green=C'22,163,74',redTxt=C'239,68,68',bearSoft=C'248,113,113',amber=C'217,119,6',bullGreen=C'22,163,74';
-   ry2Bitmap("RY2B_BG","::prolight/panel_bg.png",4,2);
+   ry2Bitmap("RY2B_BG","::prolight\\panel_bg.png",4,2);
    // ===== bitmap chrome (cards, pill, header) — dibuat sekali, tidak digambar ulang tiap detik
-   ry2Bitmap("RY2B_HEADER","::prolight/header.png",26,10);
-   ry2Bitmap("RY2B_PILL",(algoOn?"::prolight/pill_live.png":"::prolight/pill_off.png"),230,6);
-   ry2Bitmap("RY2B_CA","::prolight/card_structure.png",2,52);
-   ry2Bitmap("RY2B_CB","::prolight/card_winrate.png",2,122);
-   ry2Bitmap("RY2B_CC","::prolight/card_profit.png",2,170);
-   ry2Bitmap("RY2B_CD","::prolight/card_session.png",2,242);
-   ry2Bitmap("RY2B_CE","::prolight/card_layers.png",2,322);
-   ry2Bitmap("RY2B_CELL0","::prolight/cell_m15.png",28,100);
-   ry2Bitmap("RY2B_CELL1","::prolight/cell_h1.png",124,100);
-   ry2Bitmap("RY2B_CELL2","::prolight/cell_h4.png",220,100);
+   ry2Bitmap("RY2B_HEADER","::prolight\\header.png",26,10);
+   ry2Bitmap("RY2B_PILL",(algoOn?"::prolight\\pill_live.png":"::prolight\\pill_off.png"),230,6);
+   ry2Bitmap("RY2B_CA","::prolight\\card_structure.png",2,52);
+   ry2Bitmap("RY2B_CB","::prolight\\card_winrate.png",2,122);
+   ry2Bitmap("RY2B_CC","::prolight\\card_profit.png",2,170);
+   ry2Bitmap("RY2B_CD","::prolight\\card_session.png",2,242);
+   ry2Bitmap("RY2B_CE","::prolight\\card_layers.png",2,322);
+   ry2Bitmap("RY2B_CELL0","::prolight\\cell_m15.png",28,100);
+   ry2Bitmap("RY2B_CELL1","::prolight\\cell_h1.png",124,100);
+   ry2Bitmap("RY2B_CELL2","::prolight\\cell_h4.png",220,100);
    for(int rs=0;rs<5;rs++)
-      ry2Bitmap("RY2B_ROW"+IntegerToString(rs),(rs<layerCount?"::prolight/row_fill.png":"::prolight/row_empty.png"),30,382+rs*26);
+      ry2Bitmap("RY2B_ROW"+IntegerToString(rs),(rs<layerCount?"::prolight\\row_fill.png":"::prolight\\row_empty.png"),30,382+rs*26);
    // ===== dynamic text
    ry2Label("RY2B_T_SYM",symbol,26,34,gray,9);
    ry2Label("RY2B_T_PX",priceText,24,48,navy,20,true);
@@ -1379,9 +1379,8 @@ int OnInit(){
    else
       Print("RAYYAN CHART: template 'Green on Black.tpl' tidak ditemukan — warna = default terminal");
    ChartSetInteger(0,CHART_MODE,CHART_CANDLES);
-   // Custom candle colors (permintaan owner 2026-12-06): hijau naik / merah turun, TradingView-style
-   ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,C'38,166,91');
-   ChartSetInteger(0,CHART_COLOR_CANDLE_BEAR,C'240,81,93');
+   // Candle: warna STANDARD bawaan template MT5 (permintaan owner: seperti tampilan MT5 Android).
+   // EA tidak lagi meng-override CHART_COLOR_CANDLE_* — template 'Green on Black' yang menentukan.
    ChartSetInteger(0,CHART_FOREGROUND,false);
    // Hide historical deal arrows and connecting trade-history lines on this chart.
    // Keep CHART_SHOW_TRADE_LEVELS unchanged so live positions and their SL/TP remain visible.
