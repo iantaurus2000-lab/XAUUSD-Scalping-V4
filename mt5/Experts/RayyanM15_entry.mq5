@@ -1115,23 +1115,18 @@ void powerDashboardLabelRight(string name,string value,int xRight,int y,color cl
    int x=xRight-estW; if(x<20)x=20;
    powerDashboardLabel(name,value,x,y,clr,size);
 }
-void powerDashboardLabelShadow(string name,string value,int x,int y,color clr,color shadow,int size){
-   powerDashboardLabel(name+"_EMB",value,x+1,y+1,shadow,size);
-   powerDashboardLabel(name,value,x,y,clr,size);
-}
-void powerDashboardCard(string name,int x,int y,int w,int h,color fill,color edge,color accent){
-   powerDashboardBox(name,x,y,w,h,fill,edge);
-   powerDashboardBox(name+"_HL",x+1,y+1,w-2,2,C'120,132,158',C'120,132,158');
-   powerDashboardBox(name+"_SH",x+1,y+h-3,w-2,2,C'0,0,0',C'0,0,0');
-   powerDashboardBox(name+"_ACC",x+1,y+6,3,h-12,accent,accent);
-   ObjectSetInteger(0,name+"_ACC",OBJPROP_ZORDER,10045);
-}
 void powerDashboardRefresh(bool force=false){
    if(!StandaloneD1Mode)return;
    uint now=GetTickCount();
    // Dashboard is presentation-only. Refresh at 100 ms, never on the trade tick path.
    if(!force&&powerDashboardLastMs>0&&(uint)(now-powerDashboardLastMs)<100)return;
    powerDashboardLastMs=now;
+   // Build 219: one-time hard wipe of EVERY dashboard object on this chart.
+   // MT5 chart objects survive detach and even old EA versions, so the
+   // hand-maintained legacy-name list could never keep up — ghost cards kept
+   // drawing over the new panel. Wipe once per attach, then redraw clean.
+   static bool dashWiped=false;
+   if(!dashWiped){ObjectsDeleteAll(0,RAYYAN_DASH_PREFIX);dashWiped=true;}
    string symbol=(StringLen(StandaloneSymbol)>0?StandaloneSymbol:_Symbol);
    bool algoOn=powerAlgoTradingEnabled();
    int entries=0,wins=0,losses=0;
@@ -1142,43 +1137,17 @@ void powerDashboardRefresh(bool force=false){
    double winrate=(closed>0?100.0*(double)wins/(double)closed:0.0);
    int quoteDigits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
 
-   // Build 215: mockup B — big price under LIVE badge, embossed small caps, 3D section cards.
-   color bull=C'22,163,94',bear=C'220,60,60',neutral=C'148,163,184';
-   // Build 217 (owner directive): comfortable black panel; a different accent colour per section card.
+   // Build 219 (owner directive): simple flat grid — no 3D/accent-stripe composites, everything inside a box.
    color panel=C'30,34,44',edge=C'78,88,112',ink=C'240,243,248';
-   color mute=C'166,175,196',muteSoft=C'128,137,160';
+   color mute=C'166,175,196';
    color slate=C'41,53,70',slateText=C'235,240,248',emptyFill=C'34,39,52',emptyText=C'140,150,170';
-   color sectAFill=C'35,44,64',sectAEdge=C'76,94,132',sectAAcc=C'96,165,250',sectAHead=C'147,197,253';
-   color sectBFill=C'30,46,52',sectBEdge=C'66,102,112',sectBAcc=C'45,212,191',sectBHead=C'94,234,212';
-   color sectCFill=C'31,46,38',sectCEdge=C'66,100,78',sectCAcc=C'74,222,128',sectCHead=C'134,239,172';
-   color sectDFill=C'46,41,30',sectDEdge=C'116,98,66',sectDAcc=C'251,191,36',sectDHead=C'252,211,77';
+   color sectAFill=C'35,44,64',sectAEdge=C'60,76,108',sectAHead=C'147,197,253';
+   color sectBFill=C'30,46,52',sectBEdge=C'54,84,94',sectBHead=C'94,234,212';
+   color sectCFill=C'31,46,38',sectCEdge=C'56,88,68',sectCHead=C'134,239,172';
+   color sectDFill=C'46,41,30',sectDEdge=C'96,82,50',sectDHead=C'252,211,77';
    color bullSoft=C'74,222,128',bearSoft=C'248,113,113',neutralSoft=C'150,160,180';
+   color eFill=C'39,45,58',eEdge=C'66,76,98';
 
-   // --- stale cleanup: every name drawn by PREVIOUS builds is deleted once.
-   string legacyTf[3]={"M15","H1","H4"};
-   string legacySfx[11]={"CARD","TITLE","DIR","WAIT","OPEN","OPENMARK","WICK","BODY","TV","VOLBG","VOL"};
-   for(int t=0;t<3;t++)for(int s=0;s<11;s++)ObjectDelete(0,RAYYAN_DASH_PREFIX+"MTF_"+legacyTf[t]+"_"+legacySfx[s]);
-   string legacyNames[]={"MTFHEAD","TRENDHEAD","STATHEAD","WINRATEBOX","WINBOX","LOSSBOX","WINRATE","WINRATEVAL",
-      "WINS","WINSVAL","LOSSES","LOSSESVAL","ENTRYBOX","CLOSEDBOX","ENTRIES","ENTRIESVAL","CLOSED","CLOSEDVAL",
-      "PROFITBOX","LOSSVALBOX","PROFIT","PROFITVAL","LOSS","LOSSVAL","OPENHEAD","LAYERS_TOP_RIGHT",
-      "FLOATBOX","FLOATHEAD","FLOATVALUE","PEAKHEAD","PEAKVALUE","RUNCARD","RUNHEAD","STRUCTURE",
-      "M5RING","M5CLOCK","REFRESH","QUOTE","SPREAD","STATUSBOX","STATUS","SYMBOL",
-      "DIV1","DIV2","DIV3","DIV4","DIV5","MKTHEAD_EMB","RUNHEAD_EMB","SECTA_HL","SECTA_SH","SECTB_HL","SECTB_SH",
-      "SECTC_HL","SECTC_SH","SECTD_HL","SECTD_SH","SECTA","SECTB","SECTC","SECTD",
-      "SECTA_ACC","SECTB_ACC","SECTC_ACC","SECTD_ACC","STRATBAR","STRATBAR2"};
-   for(int n=0;n<ArraySize(legacyNames);n++)ObjectDelete(0,RAYYAN_DASH_PREFIX+legacyNames[n]);
-   for(int j=0;j<5;j++){
-      ObjectDelete(0,RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(j));
-      ObjectDelete(0,RAYYAN_DASH_PREFIX+"RUNROW"+IntegerToString(j));
-      ObjectDelete(0,RAYYAN_DASH_PREFIX+"RUNROW"+IntegerToString(j)+"_DOT");
-      ObjectDelete(0,RAYYAN_DASH_PREFIX+"RUNBAR"+IntegerToString(j));
-      ObjectDelete(0,RAYYAN_DASH_PREFIX+"RUNTXT"+IntegerToString(j));
-   }
-   for(int c=0;c<3;c++){
-      ObjectDelete(0,RAYYAN_DASH_PREFIX+"MSCARD"+IntegerToString(c));
-      ObjectDelete(0,RAYYAN_DASH_PREFIX+"MSTF"+IntegerToString(c));
-      ObjectDelete(0,RAYYAN_DASH_PREFIX+"MSVAL"+IntegerToString(c));
-   }
 
    // --- live quote: symbol small, price BIG under the LIVE badge
    MqlTick dashTick={0};
@@ -1228,69 +1197,72 @@ void powerDashboardRefresh(bool force=false){
    int h1Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H1);
    int m15Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_M15);
 
-   // ================= panel =================
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,484,panel,edge);
+   // ================= panel (build 219 — simple grid, every feature inside a box) =================
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,314,530,panel,edge);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,10000);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN / POWERFULL",19,25,ink,15);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"LIVEBOX",238,22,62,20,(algoOn?C'16,46,32':C'46,36,16'),(algoOn?C'34,197,94':C'217,119,6'));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LIVE",(algoOn?"LIVE":"OFF"),(algoOn?254:255),24,(algoOn?C'74,222,128':C'251,191,36'),9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN / POWERFULL",19,26,ink,15);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"LIVEBOX",246,22,58,20,(algoOn?C'16,46,32':C'46,36,16'),(algoOn?C'34,197,94':C'217,119,6'));
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LIVE",(algoOn?"LIVE":"OFF"),262,26,(algoOn?C'74,222,128':C'251,191,36'),9);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SUB",symbol,19,49,mute,9);
-   powerDashboardLabelRight(RAYYAN_DASH_PREFIX+"PRICE",priceText,292,41,ink,17);
+   powerDashboardLabelRight(RAYYAN_DASH_PREFIX+"PRICE",priceText,300,44,ink,17);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SPREAD","Spread "+DoubleToString(spreadPrice,quoteDigits),19,68,mute,9);
 
-   // --- Section A: MARKET STRUCTURE (3 SEJAJAR cells)
-   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTA",14,88,278,74,sectAFill,sectAEdge,sectAAcc);
-   powerDashboardLabelShadow(RAYYAN_DASH_PREFIX+"MKTHEAD","MARKET STRUCTURE",22,94,sectAHead,C'0,0,0',8);
+   // BOX A — MARKET STRUCTURE (3 SEJAJAR)
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTA",14,82,292,80,sectAFill,sectAEdge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"MKTHEAD","MARKET STRUCTURE",22,88,sectAHead,8);
    string tfNames[3]={"M15","H1","H4"};
    int swings[3]={m15Swing,h1Swing,h4Swing};
    for(int r=0;r<3;r++){
       int sv=swings[r];
       color sc=(sv>0?bullSoft:(sv<0?bearSoft:neutralSoft));
       string stext=(sv>0?"Bullish":(sv<0?"Bearish":"Neutral"));
-      int cellX=22+r*88;
-      powerDashboardBox(RAYYAN_DASH_PREFIX+"MSCARD"+IntegerToString(r),cellX,108,80,46,C'26,33,48',C'76,94,132');
-      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSTF"+IntegerToString(r),tfNames[r],cellX+31,113,mute,8);
+      int cellX=22+r*90;
+      powerDashboardBox(RAYYAN_DASH_PREFIX+"MSCARD"+IntegerToString(r),cellX,100,80,52,C'26,33,48',C'76,94,132');
+      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSTF"+IntegerToString(r),tfNames[r],cellX+27,105,mute,8);
       int txtPad=(80-(int)(StringLen(stext)*6.6))/2;
       if(txtPad<4)txtPad=4;
-      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSVAL"+IntegerToString(r),stext,cellX+txtPad,132,sc,10);
+      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSVAL"+IntegerToString(r),stext,cellX+txtPad,125,sc,10);
    }
 
-   // --- Section B: RUNNING LAYERS
-   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTB",14,170,278,186,sectBFill,sectBEdge,sectBAcc);
-   powerDashboardLabelShadow(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS",22,176,sectBHead,C'0,0,0',8);
+   // BOX B — RUNNING LAYERS
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTB",14,170,292,164,sectBFill,sectBEdge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS",22,176,sectBHead,8);
    for(int s=0;s<5;s++){
-      int barY=192+s*31;
+      int barY=192+s*27;
       string barName=RAYYAN_DASH_PREFIX+"RUNBAR"+IntegerToString(s);
       string txtName=RAYYAN_DASH_PREFIX+"RUNTXT"+IntegerToString(s);
       if(s<layerCount){
-         powerDashboardBox(barName,22,barY,260,26,slate,slate);
-         powerDashboardLabel(txtName,"L"+IntegerToString(s+1)+" → Entry "+DoubleToString(layerEntry[s],quoteDigits)+
-            " | SL "+(layerSl[s]>0.0?DoubleToString(layerSl[s],quoteDigits):"-"),30,barY+5,slateText,9);
+         powerDashboardBox(barName,22,barY,268,20,slate,slate);
+         powerDashboardLabel(txtName,"L"+IntegerToString(s+1)+" -> Entry "+DoubleToString(layerEntry[s],quoteDigits)+
+            " | SL "+(layerSl[s]>0.0?DoubleToString(layerSl[s],quoteDigits):"-"),30,barY+4,slateText,9);
       }else{
-         powerDashboardBox(barName,22,barY,260,26,emptyFill,emptyFill);
-         powerDashboardLabel(txtName,"L"+IntegerToString(s+1)+" → —",30,barY+5,emptyText,9);
+         powerDashboardBox(barName,22,barY,268,20,emptyFill,emptyFill);
+         powerDashboardLabel(txtName,"L"+IntegerToString(s+1)+" -> -",30,barY+4,emptyText,9);
       }
    }
 
-   // --- Section C: WINRATE / WIN / LOSS (layers-style stat bar, same pattern as RUNNING LAYERS)
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRATBAR",14,362,278,30,sectCFill,sectCEdge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEL","WINRATE "+DoubleToString(winrate,2)+"%",24,369,sectCHead,10);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINV","WIN "+IntegerToString(wins),142,369,bullSoft,10);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSV","LOSS "+IntegerToString(losses),226,369,bearSoft,10);
+   // BOX C — WINRATE / WIN / LOSS
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTC",14,342,292,40,sectCFill,sectCEdge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEL","WINRATE  "+DoubleToString(winrate,2)+"%",22,354,sectCHead,11);
+   powerDashboardLabelRight(RAYYAN_DASH_PREFIX+"WINV","WIN "+IntegerToString(wins)+"  -  LOSS "+IntegerToString(losses),298,356,bullSoft,9);
 
-   // --- Section D: TOTAL PROFIT / TOTAL LOSS (layers-style stat bar)
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRATBAR2",14,394,278,44,sectDFill,sectDEdge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITV","TOTAL PROFIT  "+(totalProfit>0.0?"+":"")+powerDashboardFormatMoney(totalProfit),24,401,sectDHead,9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGV","TOTAL LOSS  -"+powerDashboardFormatMoney(MathAbs(totalLoss)),24,423,sectDHead,9);
+   // BOX D — TOTAL PROFIT / TOTAL LOSS
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTD",14,390,292,52,sectDFill,sectDEdge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITL","TOTAL PROFIT",22,398,mute,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITV",(totalProfit>0.0?"+":"")+powerDashboardFormatMoney(totalProfit),150,398,sectDHead,9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGAL","TOTAL LOSS",22,418,mute,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGV","-"+powerDashboardFormatMoney(MathAbs(totalLoss)),150,418,sectDHead,9);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSLEFT","Session Stats:",19,446,mute,8);
+   // BOX E — SESSION STATS + FLOATING P/L
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTE",14,450,292,88,eFill,eEdge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSLEFT","SESSION STATS",22,457,mute,8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSVAL",
-      "Range "+DoubleToString(sessRange,statDigits)+" • High "+DoubleToString(sessHigh,statDigits)+" • Low "+DoubleToString(sessLow,statDigits),
-      98,446,ink,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHLEFT","Floating P/L:",19,462,mute,9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHVAL",floatText,19,479,(floatingNet>0?bullSoft:(floatingNet<0?bearSoft:ink)),14);
+      "Range "+DoubleToString(sessRange,statDigits)+"  -  High "+DoubleToString(sessHigh,statDigits)+"  -  Low "+DoubleToString(sessLow,statDigits),
+      22,472,ink,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHLEFT","FLOATING P/L",22,492,mute,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHVAL",floatText,22,505,(floatingNet>0?bullSoft:(floatingNet<0?bearSoft:ink)),13);
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5RING");
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5CLOCK");

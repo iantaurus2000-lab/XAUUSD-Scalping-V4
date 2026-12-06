@@ -424,3 +424,30 @@ selalu tampil: bar gelap + teks berwarna aksen di atasnya. TOTAL PROFIT dan
 TOTAL LOSS kini 2 baris di dalam satu bar; Session Stats & Floating P/L
 digeser naik; tinggi panel 480. Objek SECTC/SECTD* lama dipurge agar tidak
 tersisa di chart. Slice entry identik; brace 526/526.
+
+## 22. Rombak Panel Total + Mockup Sederhana #219
+
+Owner 2026-12-06: "panel kontrol masih terlapis. rombak keseluruhan. buat mockup
+sederhana" — fitur harus di dalam kotak.
+
+AKAR MASALAH sesungguhnya (bukan zorder): objek chart MT5 TIDAK HILANG saat EA
+dilepas, jadi kartu/box dari build lama tetap menumpuk di chart selamanya.
+Daftar legacy-names tidak pernah lengkap → ghost card hijau/merah (build 2xx)
+terus menutup teks.
+
+Perbaikan total:
+1. WIPEX: sekali per attach, ObjectsDeleteAll(0,"RAYYAN_DASH_") — SEMUA objek
+   dashboard dihapus lalu digambar ulang bersih (static dashWiped).
+2. Panel DIGANTI GRID FLAT sederhana (panel_mockup_v3_sederhana.png): header
+   (judul + LIVE + simbol + harga + spread), BOX A MARKET STRUCTURE (3 sel),
+   BOX B RUNNING LAYERS (5 bar), BOX C WINRATE/WIN/LOSS, BOX D TOTAL
+   PROFIT/LOSS, BOX E SESSION STATS + FLOATING P/L. Tidak ada lagi kartu 3D,
+   accent-stripe composite, atau label-shadow.
+3. Path baru dipakai untuk teks panah: ASCII "->" (bukan unicode) demi font MT5.
+4. Mockup: panel_mockup_v3_sederhana.png (dibuat programatik, datar, flat).
+
+CATATAN: screenshot owner menampilkan desain kartu hijau/merah LAMA (pre-217)
+→ chart tsb hampir pasti menjalankan .ex5 BASI (bukan build terbaru) atau EA
+lain. Wajib verifikasi file yang diattach = build terbaru dari artifact.
+
+Slice entry IDENTIK; braces 520/520.
