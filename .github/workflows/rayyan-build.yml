@@ -214,7 +214,8 @@ jobs:
           $terminalSource = Join-Path $experts 'RayyanM15_entry.mq5'
           Copy-Item $source $terminalSource -Force
           $assetSrc = (Resolve-Path 'mt5/Resources/prolight').Path
-          $assetDst = Join-Path $experts 'prolight'
+          $mql5Root = Join-Path $mt5Root 'MQL5'
+          $assetDst = Join-Path $mql5Root 'Images\prolight'
           New-Item -ItemType Directory -Force -Path $assetDst | Out-Null
           Copy-Item (Join-Path $assetSrc '*.png') $assetDst -Force
           $copied = (Get-ChildItem $assetDst -File | Measure-Object).Count
