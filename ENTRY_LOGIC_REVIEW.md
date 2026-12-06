@@ -553,3 +553,23 @@ IMPLEMENTASI (menggantikan grid flat RY2_P_*):
   WAJIB ikut di build berikutnya.
 
 Slice entry IDENTIK (byte compare vs /tmp/ea_pre222.mq5); braces 520/520.
+
+## 27. Fix panel (anchor) + candle custom #223 — 2026-12-06
+
+Owner: panel kontrol TIDAK ADA BACKGROUND (perbaiki); berikan custom warna candle
+merah dan hijau.
+
+FIX PANEL (akar masalah): ry2Bitmap/ry2Label tidak meng-set OBJPROP_ANCHOR —
+default anchor MT5 bukan LEFT_UPPER, sehingga seluruh bitmap (termasuk
+panel_bg 316px + semua card) ter-shift ke kiri & clipped keluar layar;
+teks (RY2B_T_*) ikut ter-shift. FIX: OBJPROP_ANCHOR=ANCHOR_LEFT_UPPER pada
+ry2Bitmap dan ry2Label. Label kanan tidak berubah (dihitung dari ekor).
+
+CANDLE CUSTOM (permintaan owner, mengesampingkan #221 khusus untuk candle):
+CHART_COLOR_CANDLE_BULL=C'38,166,91' (hijau #26A65B), CHART_COLOR_CANDLE_BEAR
+=C'240,81,93' (merah #F0515D), TradingView-style; diterapkan di init setelah
+template "Green on Black". Template, candle mode, dan warna lain tidak diubah
+EA; warna candle kembali ke template saat chart re-attach.
+
+Build di-bump 222 -> 223. Slice entry IDENTIK (byte compare vs HEAD=#222).
+Braces 520/520.
