@@ -4163,6 +4163,7 @@ void ryPanelCreate(){
    for(int i=0;i<3;i++){
       int cx=16+i*104+52;
       ryPanelLabel("RY2B_T_TF"+IntegerToString(i), RY2B_X+cx-3, RY2B_Y+117, 9, C'17,24,39',CORNER_LEFT_UPPER,ANCHOR_RIGHT_UPPER);
+      ObjectSetString(0,"RY2B_T_TF"+IntegerToString(i),OBJPROP_TEXT,tf[i]);
       ryPanelLabel("RY2B_T_ST"+IntegerToString(i), RY2B_X+cx+4, RY2B_Y+117, 9, C_PNL_NEUTRAL);
    }
    // --- WINRATE ---
