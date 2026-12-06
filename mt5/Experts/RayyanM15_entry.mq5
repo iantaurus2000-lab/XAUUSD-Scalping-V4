@@ -3999,7 +3999,7 @@ void ryPanelLabel(string name,int x,int y,int font,color clr,
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
 }
 // Garis: panel dibuat setelah garis -> MT5 creation order menaruh panel di atas
-void ryCard(string id,int y,int h,color accent,color fill=C_PNL_CARD){
+void ryCard(string id,int y,int h,color accent,color fill=C'31,39,56'){
    ryRect("RY2B_"+id, RY2B_X+2, RY2B_Y+y, 332, h, fill);
    ryRect("RY2B_"+id+"_BAR", RY2B_X+2, RY2B_Y+y+8, 5, h-16, accent);
 }
