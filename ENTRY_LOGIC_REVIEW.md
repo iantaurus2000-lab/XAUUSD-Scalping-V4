@@ -657,3 +657,30 @@ Permintaan owner (Bahasa Indonesia, lugas):
 
 Build di-bump 226 -> 228 (227 tidak dipakai karena dihapus). Slice entry
 IDENTIK (byte compare vs HEAD). Braces 521/521.
+
+## 33. Build 229 — akar masalah panel #228 (lines tembus + layout berantakan) — 2026-12-06
+
+Root cause #3 (dari screenshot owner di MT5, BTCUSDDm H1):
+- OBJPROP_ZORDER MT5 BUKAN properti visual layering — hanya prioritas event klik
+  mouse (lihat docs mql5 OBJPROP_ZORDER + forum 500114). Secara VISUAL objek
+  digambar sesuai URUTAN PEMBUATAN. Itu sebabnya garis chart (S/R, TP1/TP2
+  dinamis, Entry/SL) yang dibuat SETELAH panel selalu menutupi panel —
+  berapapun z-order yang dipasang.
+- FIX: semua garis chart EA (S/R dinamis M15/H1/H4, Entry, SL, TP1/TP2 dinamis)
+  sekarang dibuat dengan OBJPROP_BACK=true -> selalu di LATAR (di belakang
+  candle & panel), deterministik di mana pun urutan pembuatannya.
+- Tag harga tepi kanan (powerDrawTagLine box/text) TETAP front (di luar area panel).
+
+Layout dibangun ulang (grid pasti, semua teks OBJ_LABEL + font Arial Black):
+- Panel BG 316x644: strip navy brand baked (RAYYAN / POWERFULL) + divider.
+- Kartu (plain, assets baru): x=10 w=296; MARKET y124 h92 (sel 86x32 x3,
+  label TF kecil + status 9pt bold) / WIN RATE y222 h66 /
+  PROFIT-LOSS y294 h92 (separator 1px baked, label TOTAL PROFIT/LOSS kecil
+  abu + value amber 12pt kanan) / SESSION y392 h84 / RUNNING LAYERS y482 h152.
+- Row layer 272x20, teks 7pt ASCII saja ("->" dan "•" dihapus; hanya "|").
+- Price 19pt; SPREAD kanan; semua judul section 8pt Arial Black slate.
+- header.bmp (navy bar terpisah) DIHAPUS - digantikan strip baked di panel_bg.
+- ESRV 6pt (muat "Range x | High y | Low z").
+
+Build bump 228 -> 229. Slice entry IDENTIK (byte compare vs HEAD).
+Braces 522/522.
