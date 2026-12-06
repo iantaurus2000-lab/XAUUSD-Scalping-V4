@@ -952,7 +952,7 @@ void ryInfoBoxDraw(string base,double price,color clr,string text,color textClr,
    ObjectSetInteger(0,ib,OBJPROP_HIDDEN,true);
    if(ObjectFind(0,lb)<0&&!ObjectCreate(0,lb,OBJ_LABEL,0,0,0))return;
    ObjectSetInteger(0,lb,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
-   ObjectSetString(0,lb,OBJPROP_ANCHOR,ANCHOR_RIGHT_UPPER);
+   ObjectSetInteger(0,lb,OBJPROP_ANCHOR,ANCHOR_RIGHT_UPPER);
    ObjectSetInteger(0,lb,OBJPROP_XDISTANCE,xInfoRight-24);
    ObjectSetInteger(0,lb,OBJPROP_YDISTANCE,y+4);
    ObjectSetInteger(0,lb,OBJPROP_COLOR,textClr);
