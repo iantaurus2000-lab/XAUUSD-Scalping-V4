@@ -213,7 +213,7 @@ jobs:
           $source = (Resolve-Path 'mt5/Experts/RayyanM15_entry.mq5').Path
           $terminalSource = Join-Path $experts 'RayyanM15_entry.mq5'
           Copy-Item $source $terminalSource -Force
-          $assetSrc = Join-Path (Resolve-Path 'mt5/Resources/prolight').Path
+          $assetSrc = (Resolve-Path 'mt5/Resources/prolight').Path
           $assetDst = Join-Path $experts 'prolight'
           New-Item -ItemType Directory -Force -Path $assetDst | Out-Null
           Copy-Item (Join-Path $assetSrc '*.png') $assetDst -Force
