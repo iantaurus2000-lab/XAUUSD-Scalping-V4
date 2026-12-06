@@ -547,7 +547,9 @@ IMPLEMENTASI (menggantikan grid flat RY2_P_*):
 - slice entry TIDAK berubah; braces 520/520.
 - CATATAN BUILD: CI (rayyan-build.yml) HANYA menyalin .mq5 ke Experts\; step
   compile diubah agar ikut menyalin mt5/Resources/prolight\*.png ke
-  Experts\prolight\*.png (path #resource relatif ke file sumber). Perubahan
-  path resources WAJIB ikut di build berikutnya.
+  Experts\prolight\*.png (path #resource: MQL5 resolve relatif ke ROOT MQL5
+  terminal, bukan file sumber — assets disalin ke MQL5\Images\prolight dan
+  direpresentasikan sebagai Images\\prolight\\*.png. Perubahan path resources
+  WAJIB ikut di build berikutnya.
 
 Slice entry IDENTIK (byte compare vs /tmp/ea_pre222.mq5); braces 520/520.
