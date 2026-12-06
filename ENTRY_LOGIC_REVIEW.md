@@ -852,3 +852,22 @@ kemudian/awal setiap ALGO ON (data akurat/baru saat algo aktif).
 - TICKET PEAK = puncak tertinggi sesi (max floating gabungan posisi magic EA), sejak ALGO ON, GV.
 - LOCKED entry slice IDENTIK vs RAYYAN; braces 571/571; #resource 15 (CI copy BMP step tetap).
 Build bump 235 -> 236.
+
+## 41. Build 237 — Panel kontrol NATIVE MT5 (TANPA bitmap) — 2026-12-06
+
+Owner feedback (screenshot #236): BMP terlihat pecah/kacau; banyak teks menabrak kotak;
+grid tidak sejajar. Keputusan owner: panel kontrol TIDAK perlu format bitmap —
+kita kerjakan berurutan dari kode MQ5 yang sudah ada (chart garis & LOCKED slice tetap).
+
+Perbaikan utama #237:
+- SEMUA elemen panel = native: OBJ_RECTANGLE_LABEL + OBJ_LABEL (tanpa #resource, tanpa BMP).
+- Bug kritis #236: ryRect tidak set OBJPROP_CORNER (default MT5 = CORNER_RIGHT_LOWER) ->
+  seluruh rect melompat ke pojok kanan-bawah dan menutupi sel. Kini SEMUA objek set
+  CORNER_LEFT_UPPER eksplisit.
+- WINRATE: donut bitmap DIBUANG -> big % text + progress bar native (track + fill rect).
+- ALGO pill: native rect + label (hijau ALGO ON / merah gelap ALGO OFF).
+- Layers: 5 row rect native (active=teal gelap, inactive=cell slate) + teks.
+- Font diperkecil/ diukur ulang (PRICE 22, nilai 10-14, caption 6-9) agar tidak menabrak kotak.
+- Floating & TICKET PEAK tetap 1 kotak 2 sel; TICKET PEAK tetap GV (reset per ALGO ON).
+- LOCKED entry slice IDENTIK vs RAYYAN; braces 565/565.
+Build bump 236 -> 237.
