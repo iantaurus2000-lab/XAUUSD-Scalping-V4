@@ -1328,17 +1328,15 @@ int OnInit(){
             Print("POWERFULL ATR HANDLE WARNING symbol=",powerSymbols[i]," error=",GetLastError());
       }
    }
-   // Match Android CandleChartView exactly: bull RGB(34,197,94), bear RGB(239,68,68).
+   // Build 221 (owner directive): chart warna = bawaan MT5. EA TIDAK LAGI
+   // meng-override warna chart (sebelumnya dipaksa putih/hitam oleh EA).
+   // Terapkan template bawaan MT5 "Green on Black" (hitam); jika file template
+   // tidak ada, biarkan template default milik terminal yang berlaku.
+   if(ChartApplyTemplate(0,"Green on Black.tpl"))
+      Print("RAYYAN CHART: template bawaan MT5 'Green on Black' diterapkan");
+   else
+      Print("RAYYAN CHART: template 'Green on Black.tpl' tidak ditemukan — warna = default terminal");
    ChartSetInteger(0,CHART_MODE,CHART_CANDLES);
-   // Build 208 (owner directive): light theme — white chart background, light grid and axis text.
-   // Build 217 (owner directive): back to the MT5 default chart scheme (white background).
-   ChartSetInteger(0,CHART_COLOR_BACKGROUND,C'255,255,255');
-   ChartSetInteger(0,CHART_COLOR_FOREGROUND,C'96,108,126');
-   ChartSetInteger(0,CHART_COLOR_GRID,C'228,233,240');
-   ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,C'34,197,94');
-   ChartSetInteger(0,CHART_COLOR_CANDLE_BEAR,C'239,68,68');
-   ChartSetInteger(0,CHART_COLOR_CHART_UP,C'34,197,94');
-   ChartSetInteger(0,CHART_COLOR_CHART_DOWN,C'239,68,68');
    ChartSetInteger(0,CHART_FOREGROUND,false);
    // Hide historical deal arrows and connecting trade-history lines on this chart.
    // Keep CHART_SHOW_TRADE_LEVELS unchanged so live positions and their SL/TP remain visible.
