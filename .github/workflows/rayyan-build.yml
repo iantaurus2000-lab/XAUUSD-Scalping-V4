@@ -208,14 +208,26 @@ jobs:
           if (-not $mt5Root -or -not (Test-Path (Join-Path $mt5Root 'MQL5\Include\Trade\Trade.mqh'))) {
             throw "MT5 installation root or standard Trade.mqh not found: $mt5Root"
           }
-          $experts = Join-Path $mt5Root 'MQL5\Experts'
+          # MetaEditor resolves #resource paths relative to the source file, and
+          # relative paths fail outside the terminal DATA profile (error 313 since
+          # build 6061). Compile inside the data profile's MQL5\Experts instead.
+          $dataRoot = Join-Path $env:APPDATA 'MetaQuotes\Terminal'
+          $dataCandidates = @(Get-ChildItem $dataRoot -Directory -ErrorAction SilentlyContinue |
+            Where-Object { Test-Path (Join-Path $_.FullName 'MQL5') })
+          if ($dataCandidates.Count -eq 0) {
+            $fallback = Join-Path $dataRoot 'D0E8209F77C8CF37AD8BF550E51FF075'
+            $dataCandidates = @(Get-Item $fallback)
+            Write-Host "Using fallback data profile: $fallback"
+          }
+          $dataFolder = $dataCandidates | Select-Object -First 1
+          $experts = Join-Path $dataFolder.FullName 'MQL5\Experts'
           New-Item -ItemType Directory -Force -Path $experts | Out-Null
+          Write-Host "::notice::data profile: $($dataFolder.FullName)"
           $source = (Resolve-Path 'mt5/Experts/RayyanM15_entry.mq5').Path
           $terminalSource = Join-Path $experts 'RayyanM15_entry.mq5'
           Copy-Item $source $terminalSource -Force
           $assetSrc = (Resolve-Path 'mt5/Resources/prolight').Path
-          $mql5Root = Join-Path $mt5Root 'MQL5'
-          $assetDst = Join-Path $mql5Root 'Images\prolight'
+          $assetDst = Join-Path $experts 'prolight'
           New-Item -ItemType Directory -Force -Path $assetDst | Out-Null
           Copy-Item (Join-Path $assetSrc '*.png') $assetDst -Force
           $copied = (Get-ChildItem $assetDst -File | Measure-Object).Count

@@ -548,7 +548,7 @@ IMPLEMENTASI (menggantikan grid flat RY2_P_*):
 - CATATAN BUILD: CI (rayyan-build.yml) HANYA menyalin .mq5 ke Experts\; step
   compile diubah agar ikut menyalin mt5/Resources/prolight\*.png ke
   Experts\prolight\*.png (path #resource: MQL5 resolve relatif ke ROOT MQL5
-  terminal, bukan file sumber — assets disalin ke MQL5\Images\prolight dan
+  terminal, bukan file sumber — assets disalin ke MQL5\prolight dan
   direpresentasikan sebagai Images\\prolight\\*.png. Perubahan path resources
   WAJIB ikut di build berikutnya.
 
