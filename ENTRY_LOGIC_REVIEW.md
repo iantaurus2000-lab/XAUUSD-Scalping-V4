@@ -803,3 +803,31 @@ Owner: pratinjau mockup build234_preview.png disetujui ("ya sudah sesuai").
 - Verifikasi: braces 515/515; slice entry rules IDENTIK byte vs RAYYAN; compile CI wajib 0 errors.
 
 Build bump 233 -> 234.
+
+## 39. Build 235 — Panel kontrol Pro Light di chart (bitmap BMP + OBJ_LABEL) — 2026-12-06
+
+Permintaan owner: tambahkan panel kontrol identik screenshot referensi
+(RAYYAN / POWERFULL, LIVE, MARKET STRUCTURE M15/H1/H4, WINRATE, PROFIT/LOSS,
+SESSION STATS, RUNNING LAYERS L1–L5). Format seperti build #222/#226:
+aset 32bpp BMP di-embed via #resource (BUKAN PNG — terbukti gagal di terminal
+owner pada #226), latar kartu/glow di-bake ke bitmap; teks dinamis via OBJ_LABEL
+(Arial Black, teks kecil bold). Aset: mt5/Resources/prolight234/{panel_bg,row_fill}.bmp.
+
+- Harga REALTIME (bid SYMBOL_BID, M15) + spread; struktur M15/H1/H4 dari
+  powerConfirmedSwingStructure (cache per bar; 1=Bullish, -1=Bearish, 0=Neutral).
+- WINRATE + TOTAL PROFIT/LOSS: closed deals 30 hari, magic EA (logika inti sama dengan
+  powerClosedDealStats), cache 30s. Loss ditampilkan "-x.xx USD" gold.
+- SESSION STATS: Range/High/Low server day (M15); FLOATING P/L = sum(profit+swap)
+  semua posisi magic EA, % vs balance akun, ▲/▼ sesuai tanda.
+- RUNNING LAYERS: posisi magic EA simbol ini, L1 tertua .. L5; baris aktif =
+  row_fill.bmp + teks teal; baris kosong = ghost row (di-bake di panel_bg).
+- Panel dibuat SETELAH garis digambar (timer pertama) → urutan pembuatan MT5
+  (temuan #229: ZORDER hanya prioritas klik, bukan visual) menjamin panel DI
+  ATAS semua garis chart; garis tetap di DEPAN candle (spesifikasi #234 utuh).
+- Ukuran panel 344x572 (top-left, x=8,y=8) — tidak menjangkau dasar chart.
+- Posisi label: kanan-anchored x=326 (tidak melewati tepi kartu); teks kecil bold.
+- CI: step Compile menyalin mt5/Resources/prolight234/*.bmp ke Experts\prolight234
+  (#resource resolusi relatif ke file sumber, error 313 dihindari).
+- slice entry IDENTIK byte vs RAYYAN; braces 557/557.
+
+Build bump 234 -> 235.

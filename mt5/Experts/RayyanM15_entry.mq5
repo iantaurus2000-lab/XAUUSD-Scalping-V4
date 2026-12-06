@@ -1,5 +1,7 @@
 #property strict
 #include <Trade/Trade.mqh>
+#resource "prolight234\\panel_bg.bmp"
+#resource "prolight234\\row_fill.bmp"
 CTrade trade;
 CTrade powerTrade; // isolated order manager: legacy CTrade state/magic remains untouched
 #define RAYYAN_MAGIC 4104407
@@ -195,6 +197,7 @@ double powerRoundToTick(string symbol,double price);
 bool powerConfigFresh(int index);
 void ryChartSRDraw(string symbol,string &keepNames[],int &keepCount);
 bool powerHasPendingOnBar(string symbol,datetime barTime);
+void ryPanelTick();
 
 
 
@@ -1373,6 +1376,7 @@ void OnTimer(){
       powerSessionRefresh();
       // Legacy TP drawings are removed once only; no full chart-object scan on every tick.
       powerUpdateTrailingTPChart();
+      ryPanelTick(); // panel kontrol SETELAH garis (di atas garis; urutan pembuatan MT5)
       // Visual analysis is throttled separately and cannot delay the dashboard every timer pass.
       return;
    }
@@ -1395,6 +1399,7 @@ void OnTimer(){
    // POWERFULL still evaluates fresh ticks in OnTick; this timer only handles housekeeping/config.
    managePowerfullAllMarkets(true);
    powerUpdateTrailingTPChart();
+   ryPanelTick(); // panel kontrol SETELAH garis (di atas garis; urutan pembuatan MT5)
 }
 
 void processTradeQueue(){
@@ -3921,6 +3926,263 @@ for(int i=PositionsTotal()-1;i>=0;i--){
    }
    ryStackRightBoxes();
    if(changed||keepCount>0)ChartRedraw(0);
+}
+
+// ===== Build 235: Panel kontrol Pro Light di chart (bitmap BMP + OBJ_LABEL) =====
+// Aset di-embed: "prolight234\panel_bg.bmp" (latar kartu + ghost rows) dan
+// "prolight234\row_fill.bmp" (pill layer aktif). Teks statis di-bake ke panel_bg;
+// teks dinamis via OBJ_LABEL (Arial Black, kecil = bold). Panel dibuat SETELAH
+// garis chart digambar (timer pertama) -> urutan pembuatan MT5 menjamin
+// panel DI ATAS semua garis (z-order hanya prioritas klik, bukan visual).
+#define RY2B_X 8
+#define RY2B_Y 8
+#define RY2B_ROW_Y0 458
+#define RY2B_ROW_GAP 22
+#define RY2B_ROW_H   18
+color C_PNL_NAVY=C'11,21,38', C_PNL_GRAY=C'90,106,125', C_PNL_SLATE=C'71,85,105';
+color C_PNL_GREEN=C'16,185,129', C_PNL_WINGREEN=C'22,163,74', C_PNL_RED=C'225,29,72';
+color C_PNL_LOSSRED=C'220,38,38', C_PNL_GOLD=C'161,98,7', C_PNL_TEALTXT=C'14,58,83';
+color C_PNL_GHOST=C'148,163,184', C_PNL_NEUTRAL=C'107,114,128', C_PNL_DOT=C'71,85,105';
+void ryPanelSetText(string name,string text){ if(ObjectFind(0,name)>=0)ObjectSetString(0,name,OBJPROP_TEXT,text); }
+void ryPanelSetColor(string name,color clr){ if(ObjectFind(0,name)>=0)ObjectSetInteger(0,name,OBJPROP_COLOR,clr); }
+string ryPanelThousands(double v,int digits){
+   string raw=DoubleToString(v,digits);
+   int dot=StringFind(raw,".");
+   string intPart=(dot>0?StringSubstr(raw,0,dot):raw);
+   string frac=(dot>0?StringSubstr(raw,dot):"");
+   int len=(int)StringLen(intPart); string out=""; int c=0;
+   for(int i=len-1;i>=0;i--){ out=StringSubstr(intPart,i,1)+out; c++; if(c==3&&i>0){out=","+out;c=0;} }
+   return out+frac;
+}
+int ryPanelStructure(string symbol,ENUM_TIMEFRAMES tf){
+   static datetime barT[3]={0,0,0};
+   static int val[3]={0,0,0};
+   int slot=(tf==PERIOD_M15?0:(tf==PERIOD_H1?1:2));
+   datetime cur=iTime(symbol,tf,0);
+   if(cur==barT[slot])return val[slot];
+   barT[slot]=cur;
+   val[slot]=powerConfirmedSwingStructure(symbol,tf); // 1=bullish, -1=bearish, 0=netral
+   return val[slot];
+}
+struct RyPanelClosed{ int wins; int losses; double profitSum; double lossSum; };
+void ryPanelClosedStats(string symbol,RyPanelClosed &s){
+   static uint lastMs=0; static RyPanelClosed cache;
+   if(lastMs>0 && (uint)(GetTickCount()-lastMs)<30000){ s=cache; return; }
+   s.wins=0;s.losses=0;s.profitSum=0.0;s.lossSum=0.0;
+   datetime to=TimeCurrent(),from=to-30*86400;   // 30 hari terakhir, magic EA, simbol aktif
+   if(HistorySelect(from,to)){
+      ulong positionIds[]; double positionNet[]; bool positionHasExit[]; bool stillOpen[];
+      for(int i=0;i<HistoryDealsTotal();i++){
+         ulong deal=HistoryDealGetTicket(i); if(deal==0)continue;
+         if(HistoryDealGetString(deal,DEAL_SYMBOL)!=symbol)continue;
+         ulong pid=(ulong)HistoryDealGetInteger(deal,DEAL_POSITION_ID);
+         string sessionKey="PW_SID_"+(string)pid;
+         bool tracked=GlobalVariableCheck(sessionKey);
+         long dealMagic=(long)HistoryDealGetInteger(deal,DEAL_MAGIC);
+         if(dealMagic!=POWERFULL_MAGIC && !tracked)continue;
+         int pidx=-1;
+         for(int p=0;p<(int)ArraySize(positionIds);p++)if(positionIds[p]==pid){pidx=p;break;}
+         if(pidx<0){pidx=(int)ArraySize(positionIds);
+            ArrayResize(positionIds,pidx+1);ArrayResize(positionNet,pidx+1);
+            ArrayResize(positionHasExit,pidx+1);ArrayResize(stillOpen,pidx+1);
+            positionIds[pidx]=pid;positionNet[pidx]=0.0;positionHasExit[pidx]=false;stillOpen[pidx]=false;}
+         positionNet[pidx]+=HistoryDealGetDouble(deal,DEAL_PROFIT)+HistoryDealGetDouble(deal,DEAL_SWAP)+
+                            HistoryDealGetDouble(deal,DEAL_COMMISSION)+HistoryDealGetDouble(deal,DEAL_FEE);
+         ENUM_DEAL_ENTRY entry=(ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal,DEAL_ENTRY);
+         if(entry==DEAL_ENTRY_OUT||entry==DEAL_ENTRY_OUT_BY||entry==DEAL_ENTRY_INOUT)positionHasExit[pidx]=true;
+      }
+      for(int p=PositionsTotal()-1;p>=0;p--){
+         ulong ticket=PositionGetTicket(p);
+         if(ticket==0||!PositionSelectByTicket(ticket))continue;
+         if((long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
+         if(PositionGetString(POSITION_SYMBOL)!=symbol)continue;
+         ulong pid=(ulong)PositionGetInteger(POSITION_IDENTIFIER);
+         for(int q=0;q<(int)ArraySize(positionIds);q++)if(positionIds[q]==pid){stillOpen[q]=true;break;}
+      }
+      for(int q=0;q<(int)ArraySize(positionIds);q++){
+         if(!positionHasExit[q]||stillOpen[q])continue;
+         double net=positionNet[q];
+         if(net>0.0){s.wins++;s.profitSum+=net;}
+         else if(net<0.0){s.losses++;s.lossSum+=MathAbs(net);}
+      }
+   }
+   cache=s; lastMs=GetTickCount();
+}
+bool ryPanelSessionRange(string symbol,double &hi,double &lo){
+   hi=0.0;lo=0.0;
+   MqlRates rates[]; ArraySetAsSeries(rates,true);
+   datetime now=TimeCurrent();
+   datetime dayStart=now-(now%86400);           // hari server berjalan
+   int bars=(int)((now-dayStart)/PeriodSeconds(PERIOD_M15))+1;
+   if(bars<1)bars=1; if(bars>96)bars=96;
+   int copied=CopyRates(symbol,PERIOD_M15,0,bars,rates);
+   if(copied<=0)return false;
+   hi=rates[0].high; lo=rates[0].low;
+   for(int i=1;i<copied;i++){ if(rates[i].high>hi)hi=rates[i].high; if(rates[i].low<lo)lo=rates[i].low; }
+   return true;
+}
+double ryPanelFloating(string symbol){
+   double sum=0.0;
+   for(int p=PositionsTotal()-1;p>=0;p--){
+      ulong ticket=PositionGetTicket(p);
+      if(ticket==0||!PositionSelectByTicket(ticket))continue;
+      if(PositionGetString(POSITION_SYMBOL)!=symbol)continue;
+      if((long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
+      sum+=PositionGetDouble(POSITION_PROFIT)+PositionGetDouble(POSITION_SWAP);
+   }
+   return sum;
+}
+void ryPanelLabel(string name,int x,int y,int font,color clr,
+                  int corner=CORNER_LEFT_UPPER,int anchor=ANCHOR_LEFT_UPPER){
+   if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_LABEL,0,0,0);
+   ObjectSetInteger(0,name,OBJPROP_CORNER,corner);
+   ObjectSetInteger(0,name,OBJPROP_ANCHOR,anchor);
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
+   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
+   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,font);
+   ObjectSetString(0,name,OBJPROP_FONT,"Arial Black");
+   ObjectSetInteger(0,name,OBJPROP_BACK,false);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,2147483645);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,false);
+}
+void ryPanelRefresh(){
+   string sym=_Symbol;
+   int digits=(int)SymbolInfoInteger(sym,SYMBOL_DIGITS);
+   // --- harga REALTIME (bid, M15) + spread ---
+   double bid=SymbolInfoDouble(sym,SYMBOL_BID);
+   double ask=SymbolInfoDouble(sym,SYMBOL_ASK);
+   if(bid>0.0)ryPanelSetText("RY2B_T_PRICE", ryPanelThousands(bid,digits));
+   ryPanelSetText("RY2B_T_SPRDV", DoubleToString(MathAbs(ask-bid),2));
+   ryPanelSetText("RY2B_T_SYM", sym);
+   // --- MARKET STRUCTURE (cache per bar) ---
+   int conf[3];
+   conf[0]=ryPanelStructure(sym,PERIOD_M15);
+   conf[1]=ryPanelStructure(sym,PERIOD_H1);
+   conf[2]=ryPanelStructure(sym,PERIOD_H4);
+   for(int i=0;i<3;i++){
+      string st; color cc;
+      if(conf[i]>0){st="Bullish";cc=C_PNL_GREEN;}
+      else if(conf[i]<0){st="Bearish";cc=C_PNL_RED;}
+      else {st="Neutral";cc=C_PNL_NEUTRAL;}
+      ryPanelSetText("RY2B_T_ST"+IntegerToString(i), st);
+      ryPanelSetColor("RY2B_T_ST"+IntegerToString(i), cc);
+   }
+   // --- WINRATE + total profit/loss (30 hari, magic EA) ---
+   RyPanelClosed s; ryPanelClosedStats(sym,s);
+   int closed=s.wins+s.losses;
+   double wr=(closed>0?100.0*(double)s.wins/(double)closed:0.0);
+   ryPanelSetText("RY2B_T_WR", DoubleToString(wr,2)+"%");
+   string winTxt="WIN "+IntegerToString(s.wins);
+   string lossTxt="LOSS "+IntegerToString(s.losses);
+   string dotTxt=" · ";
+   ryPanelSetText("RY2B_T_LOSS", lossTxt);
+   ryPanelSetText("RY2B_T_DOT", dotTxt);
+   ryPanelSetText("RY2B_T_WIN", winTxt);
+   int dotX=RY2B_X+326-ryEstTextW(lossTxt,9)-2;
+   int winX=dotX-ryEstTextW(dotTxt,9)-2;
+   ObjectSetInteger(0,"RY2B_T_DOT",OBJPROP_XDISTANCE,dotX);
+   ObjectSetInteger(0,"RY2B_T_WIN",OBJPROP_XDISTANCE,winX);
+   ryPanelSetText("RY2B_T_PL", (s.profitSum>=0.0?"+":"-")+DoubleToString(MathAbs(s.profitSum),2)+" USD");
+   ryPanelSetText("RY2B_T_LS", "-"+DoubleToString(MathAbs(s.lossSum),2)+" USD");
+   // --- SESSION STATS (server day, M15) ---
+   double shi=0.0,slo=0.0;
+   if(ryPanelSessionRange(sym,shi,slo)){
+      double ran=shi-slo;
+      ryPanelSetText("RY2B_T_RANGE",
+         "Range "+DoubleToString(ran,1)+" | High "+DoubleToString(shi,0)+" | Low "+DoubleToString(slo,0));
+   }
+   double fl=ryPanelFloating(sym);
+   double bal=AccountInfoDouble(ACCOUNT_BALANCE);
+   double pct=(bal>0.0?MathAbs(fl)/bal*100.0:0.0);
+   string sign=(fl>=0.0?"+":"-");
+   string arrow=(fl>=0.0?"▲":"▼");
+   ryPanelSetText("RY2B_T_FLOAT", sign+DoubleToString(MathAbs(fl),2)+" USD "+arrow+" "+DoubleToString(pct,2)+"%");
+   // --- RUNNING LAYERS (L1 tertua) ---
+   datetime times[]; double ents[]; double sls[]; int n=0;
+   for(int p=PositionsTotal()-1;p>=0;p--){
+      ulong ticket=PositionGetTicket(p);
+      if(ticket==0||!PositionSelectByTicket(ticket))continue;
+      if(PositionGetString(POSITION_SYMBOL)!=sym)continue;
+      if((long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
+      ArrayResize(times,n+1);ArrayResize(ents,n+1);ArrayResize(sls,n+1);
+      times[n]=(datetime)PositionGetInteger(POSITION_TIME);
+      ents[n]=PositionGetDouble(POSITION_PRICE_OPEN);
+      sls[n]=PositionGetDouble(POSITION_SL);
+      n++;
+   }
+   for(int a=1;a<n;a++)for(int b=a;b>0&&times[b]<times[b-1];b--){
+      datetime tt=times[b];times[b]=times[b-1];times[b-1]=tt;
+      double e2=ents[b];ents[b]=ents[b-1];ents[b-1]=e2;
+      double s2=sls[b];sls[b]=sls[b-1];sls[b-1]=s2;
+   }
+   for(int i=0;i<5;i++){
+      string nm="RY2B_T_L"+IntegerToString(i+1);
+      string row="RY2B_ROW"+IntegerToString(i+1);
+      if(i<n){
+         ryPanelSetText(nm,"L"+IntegerToString(i+1)+" → Entry "+DoubleToString(ents[i],digits)+
+                             " | SL "+DoubleToString(sls[i],digits));
+         ryPanelSetColor(nm,C_PNL_TEALTXT);
+         if(ObjectFind(0,row)<0){
+            if(ObjectCreate(0,row,OBJ_BITMAP_LABEL,0,0,0)){
+               ObjectSetString(0,row,OBJPROP_BMPFILE,"::prolight234\\row_fill.bmp");
+               ObjectSetInteger(0,row,OBJPROP_CORNER,CORNER_LEFT_UPPER);
+               ObjectSetInteger(0,row,OBJPROP_XDISTANCE,RY2B_X+18);
+               ObjectSetInteger(0,row,OBJPROP_YDISTANCE,RY2B_Y+RY2B_ROW_Y0+i*RY2B_ROW_GAP);
+               ObjectSetInteger(0,row,OBJPROP_BACK,false);
+               ObjectSetInteger(0,row,OBJPROP_ZORDER,2147483641);
+               ObjectSetInteger(0,row,OBJPROP_SELECTABLE,false);
+               ObjectSetInteger(0,row,OBJPROP_HIDDEN,false);
+            }
+         }
+      } else {
+         ryPanelSetText(nm,"L"+IntegerToString(i+1)+" → —");
+         ryPanelSetColor(nm,C_PNL_GHOST);
+         if(ObjectFind(0,row)>=0)ObjectDelete(0,row);
+      }
+   }
+}
+void ryPanelCreate(){
+   // --- latar (bitmap opaque, sudut rounded alpha) ---
+   if(ObjectFind(0,"RY2B_BG")<0)ObjectCreate(0,"RY2B_BG",OBJ_BITMAP_LABEL,0,0,0);
+   ObjectSetString(0,"RY2B_BG",OBJPROP_BMPFILE,"::prolight234\\panel_bg.bmp");
+   ObjectSetInteger(0,"RY2B_BG",OBJPROP_CORNER,CORNER_LEFT_UPPER);
+   ObjectSetInteger(0,"RY2B_BG",OBJPROP_XDISTANCE,RY2B_X);
+   ObjectSetInteger(0,"RY2B_BG",OBJPROP_YDISTANCE,RY2B_Y);
+   ObjectSetInteger(0,"RY2B_BG",OBJPROP_BACK,false);
+   ObjectSetInteger(0,"RY2B_BG",OBJPROP_ZORDER,2147483640);
+   ObjectSetInteger(0,"RY2B_BG",OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,"RY2B_BG",OBJPROP_HIDDEN,false);
+   // --- teks statis-biasa & dinamis ---
+   ryPanelLabel("RY2B_T_SYM",   RY2B_X+16, RY2B_Y+29, 10, C_PNL_GRAY);
+   ryPanelLabel("RY2B_T_PRICE", RY2B_X+16, RY2B_Y+41, 21, C_PNL_NAVY);
+   ryPanelLabel("RY2B_T_SPRDV", RY2B_X+326,RY2B_Y+41, 13, C'31,42,58',CORNER_LEFT_UPPER,ANCHOR_RIGHT_UPPER);
+   // --- MARKET STRUCTURE (6 label) ---
+   string tf[3]={"M15 /","H1 /","H4 /"};
+   for(int i=0;i<3;i++){
+      int cx=16+i*104+52;
+      ryPanelLabel("RY2B_T_TF"+IntegerToString(i), RY2B_X+cx-3, RY2B_Y+117, 9, C'17,24,39',CORNER_LEFT_UPPER,ANCHOR_RIGHT_UPPER);
+      ryPanelLabel("RY2B_T_ST"+IntegerToString(i), RY2B_X+cx+4, RY2B_Y+117, 9, C_PNL_NEUTRAL);
+   }
+   // --- WINRATE ---
+   ryPanelLabel("RY2B_T_WR",   RY2B_X+20, RY2B_Y+184, 22, C_PNL_GREEN);
+   ryPanelLabel("RY2B_T_WIN",  RY2B_X+326,RY2B_Y+197, 9, C_PNL_WINGREEN,CORNER_LEFT_UPPER,ANCHOR_RIGHT_UPPER);
+   ryPanelLabel("RY2B_T_DOT",  RY2B_X+326,RY2B_Y+197, 9, C_PNL_DOT,CORNER_LEFT_UPPER,ANCHOR_RIGHT_UPPER);
+   ryPanelLabel("RY2B_T_LOSS", RY2B_X+326,RY2B_Y+197, 9, C_PNL_LOSSRED,CORNER_LEFT_UPPER,ANCHOR_RIGHT_UPPER);
+   // --- PROFIT / LOSS ---
+   ryPanelLabel("RY2B_T_PL",   RY2B_X+326,RY2B_Y+292, 12, C_PNL_GOLD,CORNER_LEFT_UPPER,ANCHOR_RIGHT_UPPER);
+   ryPanelLabel("RY2B_T_LS",   RY2B_X+326,RY2B_Y+318, 12, C_PNL_GOLD,CORNER_LEFT_UPPER,ANCHOR_RIGHT_UPPER);
+   // --- SESSION STATS ---
+   ryPanelLabel("RY2B_T_RANGE",RY2B_X+20, RY2B_Y+371, 7, C_PNL_SLATE);
+   ryPanelLabel("RY2B_T_FLOAT",RY2B_X+20, RY2B_Y+401, 14, C_PNL_NAVY);
+   // --- RUNNING LAYERS ---
+   for(int i=0;i<5;i++)
+      ryPanelLabel("RY2B_T_L"+IntegerToString(i+1), RY2B_X+26, RY2B_Y+RY2B_ROW_Y0+2+i*RY2B_ROW_GAP, 8, C_PNL_GHOST);
+   ryPanelRefresh();
+}
+void ryPanelTick(){
+   if(ObjectFind(0,"RY2B_BG")<0)ryPanelCreate(); else ryPanelRefresh();
 }
 
 void powerPublishState(int index,string status,string detail,datetime barTime){
