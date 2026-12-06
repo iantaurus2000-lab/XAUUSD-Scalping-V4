@@ -1058,6 +1058,7 @@ void ry2Bitmap(string name,string resource,int x,int y){
    ObjectSetInteger(0,name,OBJPROP_BACK,false);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
+   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
 }
 void ry2Label(string name,string value,int x,int y,color clr,int size=9,bool black=false){
    if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_LABEL,0,0,0))return;
@@ -1067,6 +1068,7 @@ void ry2Label(string name,string value,int x,int y,color clr,int size=9,bool bla
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
    ObjectSetInteger(0,name,OBJPROP_ZORDER,10050);
    ObjectSetInteger(0,name,OBJPROP_BACK,false);
+   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
    ObjectSetInteger(0,name,OBJPROP_FONTSIZE,size);
    ObjectSetString(0,name,OBJPROP_FONT,(black?"Arial Black":"Arial Bold"));
    ObjectSetString(0,name,OBJPROP_TEXT,value);
@@ -1377,6 +1379,9 @@ int OnInit(){
    else
       Print("RAYYAN CHART: template 'Green on Black.tpl' tidak ditemukan — warna = default terminal");
    ChartSetInteger(0,CHART_MODE,CHART_CANDLES);
+   // Custom candle colors (permintaan owner 2026-12-06): hijau naik / merah turun, TradingView-style
+   ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,C'38,166,91');
+   ChartSetInteger(0,CHART_COLOR_CANDLE_BEAR,C'240,81,93');
    ChartSetInteger(0,CHART_FOREGROUND,false);
    // Hide historical deal arrows and connecting trade-history lines on this chart.
    // Keep CHART_SHOW_TRADE_LEVELS unchanged so live positions and their SL/TP remain visible.
