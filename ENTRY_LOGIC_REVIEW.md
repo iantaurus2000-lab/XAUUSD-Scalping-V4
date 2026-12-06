@@ -411,3 +411,16 @@ Slot lain:
   terbaca.
 - Session Stats tidak lagi menempel (nilai digeser x=98).
 - Slice entry identik; brace 526/526.
+
+## 21. Stat Bar Layers-Style #218
+
+Owner 2026-12-06: nilai di panel tetap tidak terlihat/terlapis; minta semua
+fitur berada di dalam kotak dan sesuai mockup.
+
+Kartu WINRATE & TOTAL PROFIT (SECTC/SECTD) TERBUKTI tidak menampilkan teks
+di chart owner di dua build berturut-turut. Diganti dengan bar statis penuh
+lebar (STRATBAR / STRATBAR2) memakai pola IDENTIK dengan RUNNING LAYERS yang
+selalu tampil: bar gelap + teks berwarna aksen di atasnya. TOTAL PROFIT dan
+TOTAL LOSS kini 2 baris di dalam satu bar; Session Stats & Floating P/L
+digeser naik; tinggi panel 480. Objek SECTC/SECTD* lama dipurge agar tidak
+tersisa di chart. Slice entry identik; brace 526/526.

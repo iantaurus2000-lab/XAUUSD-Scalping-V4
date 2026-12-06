@@ -1164,7 +1164,8 @@ void powerDashboardRefresh(bool force=false){
       "FLOATBOX","FLOATHEAD","FLOATVALUE","PEAKHEAD","PEAKVALUE","RUNCARD","RUNHEAD","STRUCTURE",
       "M5RING","M5CLOCK","REFRESH","QUOTE","SPREAD","STATUSBOX","STATUS","SYMBOL",
       "DIV1","DIV2","DIV3","DIV4","DIV5","MKTHEAD_EMB","RUNHEAD_EMB","SECTA_HL","SECTA_SH","SECTB_HL","SECTB_SH",
-      "SECTC_HL","SECTC_SH","SECTD_HL","SECTD_SH"};
+      "SECTC_HL","SECTC_SH","SECTD_HL","SECTD_SH","SECTA","SECTB","SECTC","SECTD",
+      "SECTA_ACC","SECTB_ACC","SECTC_ACC","SECTD_ACC","STRATBAR","STRATBAR2"};
    for(int n=0;n<ArraySize(legacyNames);n++)ObjectDelete(0,RAYYAN_DASH_PREFIX+legacyNames[n]);
    for(int j=0;j<5;j++){
       ObjectDelete(0,RAYYAN_DASH_PREFIX+"OPEN"+IntegerToString(j));
@@ -1228,7 +1229,7 @@ void powerDashboardRefresh(bool force=false){
    int m15Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_M15);
 
    // ================= panel =================
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,530,panel,edge);
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,306,484,panel,edge);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
    ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,10000);
 
@@ -1273,28 +1274,23 @@ void powerDashboardRefresh(bool force=false){
       }
    }
 
-   // --- Section C: WINRATE / WIN / LOSS
-   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTC",14,364,278,54,sectCFill,sectCEdge,sectCAcc);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEL","WINRATE",24,370,sectCHead,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEV",DoubleToString(winrate,2)+"%",24,386,(closed>0?bullSoft:ink),12);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINL","WIN",142,370,sectCHead,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINV",IntegerToString(wins),142,386,bullSoft,12);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSL","LOSS",226,370,sectCHead,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSV",IntegerToString(losses),226,386,bearSoft,12);
+   // --- Section C: WINRATE / WIN / LOSS (layers-style stat bar, same pattern as RUNNING LAYERS)
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRATBAR",14,362,278,30,sectCFill,sectCEdge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEL","WINRATE "+DoubleToString(winrate,2)+"%",24,369,sectCHead,10);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINV","WIN "+IntegerToString(wins),142,369,bullSoft,10);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LOSSV","LOSS "+IntegerToString(losses),226,369,bearSoft,10);
 
-   // --- Section D: TOTAL PROFIT / TOTAL LOSS
-   powerDashboardCard(RAYYAN_DASH_PREFIX+"SECTD",14,426,278,54,sectDFill,sectDEdge,sectDAcc);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITL","TOTAL PROFIT",24,432,sectDHead,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITV",(totalProfit>0.0?"+":"")+powerDashboardFormatMoney(totalProfit),24,448,bullSoft,12);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGAL","TOTAL LOSS",170,432,sectDHead,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGV","-"+powerDashboardFormatMoney(MathAbs(totalLoss)),170,448,bearSoft,12);
+   // --- Section D: TOTAL PROFIT / TOTAL LOSS (layers-style stat bar)
+   powerDashboardBox(RAYYAN_DASH_PREFIX+"STRATBAR2",14,394,278,44,sectDFill,sectDEdge);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITV","TOTAL PROFIT  "+(totalProfit>0.0?"+":"")+powerDashboardFormatMoney(totalProfit),24,401,sectDHead,9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGV","TOTAL LOSS  -"+powerDashboardFormatMoney(MathAbs(totalLoss)),24,423,sectDHead,9);
 
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSLEFT","Session Stats:",19,490,mute,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSLEFT","Session Stats:",19,446,mute,8);
    powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSVAL",
       "Range "+DoubleToString(sessRange,statDigits)+" • High "+DoubleToString(sessHigh,statDigits)+" • Low "+DoubleToString(sessLow,statDigits),
-      98,490,ink,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHLEFT","Floating P/L:",19,507,mute,9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHVAL",floatText,19,524,(floatingNet>0?bull:(floatingNet<0?bear:ink)),14);
+      98,446,ink,8);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHLEFT","Floating P/L:",19,462,mute,9);
+   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHVAL",floatText,19,479,(floatingNet>0?bullSoft:(floatingNet<0?bearSoft:ink)),14);
 
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5RING");
    ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5CLOCK");
