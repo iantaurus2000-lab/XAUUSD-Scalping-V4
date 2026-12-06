@@ -49,11 +49,9 @@ uint lastNativeBarsTick=0;
 uint lastScreenshotTick=0;
 
 // Native chart layers are managed by this same EA; no second EA is needed.
-input int SRLookbackBars=80;
 // Fail closed: no strategy means no technical indicators on the MT5 chart.
 
 string indicatorStrategy="OFF";
-bool onSR=false;
 string lastIndicatorCommandId="";
 datetime lastIndicatorBar=0, lastIndicatorDiag=0;
 
@@ -130,10 +128,6 @@ int powerStatsLosses[3];
 int powerStatsClosed[3];
 datetime powerCachedH1Bar[3],powerCachedH4Bar[3];
 int powerCachedH1Structure[3],powerCachedH4Structure[3];
-uint powerDashboardStatsCalcMs[3];
-datetime powerDashboardStatsSession[3];
-int powerDashboardStatsEntries[3],powerDashboardStatsWins[3],powerDashboardStatsLosses[3];
-double powerDashboardStatsProfit[3],powerDashboardStatsLoss[3];
 uint powerLastCancelAttemptMs[3];
 uint powerLastDistanceCancelAttemptMs[3];
 uint powerConfigReceivedMs[3];
@@ -199,10 +193,8 @@ string powerShortSymbol(string symbol);
 datetime powerOrderBarFromComment(string comment);
 double powerRoundToTick(string symbol,double price);
 bool powerConfigFresh(int index);
-void powerDashboardRefresh(bool force=false);
-void powerDashboardDelete();
-void powerDashboardLabel(string name,string value,int x,int y,color clr,int size=9);
-void powerDashboardStats(string symbol,int &entries,int &wins,int &losses,double &totalProfit,double &totalLoss);
+void ryPanelRefresh(bool force=false);
+void ryChartSRDraw(string symbol,string &keepNames[],int &keepCount);
 bool powerHasPendingOnBar(string symbol,datetime barTime);
 
 
@@ -419,7 +411,7 @@ void powerAppendDealRecord(ulong deal){
       powerSessionMarkDealSeen(deal);
       int statsSymbolIndex=-1;
       for(int si=0;si<ArraySize(powerSymbols);si++)if(powerSymbols[si]==symbol){statsSymbolIndex=si;break;}
-      if(statsSymbolIndex>=0){powerDashboardStatsCalcMs[statsSymbolIndex]=0;powerStatsCalcMs[statsSymbolIndex]=0;}
+      if(statsSymbolIndex>=0)powerStatsCalcMs[statsSymbolIndex]=0;
       return;
    }
    int h=FileOpen(powerSessionLossPath(positionId),FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,';');
@@ -456,10 +448,7 @@ void powerAppendDealRecord(ulong deal){
    powerSessionMarkDealSeen(deal);
    int statsSymbolIndex=-1;
    for(int si=0;si<ArraySize(powerSymbols);si++)if(powerSymbols[si]==symbol){statsSymbolIndex=si;break;}
-   if(statsSymbolIndex>=0){
-      powerDashboardStatsCalcMs[statsSymbolIndex]=0;
-      powerStatsCalcMs[statsSymbolIndex]=0;
-   }
+   if(statsSymbolIndex>=0)powerStatsCalcMs[statsSymbolIndex]=0;
    powerRefreshAnalysisReports();
    if(entry==DEAL_ENTRY_OUT||entry==DEAL_ENTRY_OUT_BY||entry==DEAL_ENTRY_INOUT){
       if(dealSessionFolder!="")powerSessionWriteOpenPositions(dealSessionFolder);
@@ -852,11 +841,9 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
    // Accept a non-EA deal magic only for a position previously linked to
    // POWERFULL. This captures manual exits without admitting unrelated trades.
    if(dealMagic!=POWERFULL_MAGIC&&!trackedPowerfullPosition)return;
-   // A broker-confirmed POWERFULL deal invalidates dashboard statistics.
+   // A broker-confirmed POWERFULL deal invalidates panel statistics.
    // The timer performs the actual redraw outside the trade-transaction callback.
-   powerDashboardNeedsRefresh=true;
-   for(int dashboardIndex=0;dashboardIndex<ArraySize(powerSymbols);dashboardIndex++)
-      if(powerSymbols[dashboardIndex]==trans.symbol)powerDashboardStatsCalcMs[dashboardIndex]=0;
+   ryPanelNeedsRefresh=true;
    powerSessionRefresh();
    long dealEntry=(long)HistoryDealGetInteger(trans.deal,DEAL_ENTRY);
    long dealType=(long)HistoryDealGetInteger(trans.deal,DEAL_TYPE);
@@ -877,12 +864,12 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 }
 
 
-#define RAYYAN_DASH_PREFIX "RAYYAN_DASH_"
-uint powerDashboardLastMs=0;
-bool powerDashboardNeedsRefresh=true;
-datetime powerDashboardStructureBar[3][4];
-int powerDashboardStructureValue[3][4];
-uint powerLastSessionRefreshMs=0;
+#define RY2_PANEL_PREFIX "RY2_P_"
+#define RY2_SR_PREFIX "RY2_SR_"
+uint ryPanelLastMs=0;
+bool ryPanelNeedsRefresh=true;
+datetime ryPanelStructureBar[3];
+int ryPanelStructureValue[3];
 void powerRightChartPriceLabel(string name,string value,double price,color clr){
    if(price<=0.0){ObjectDelete(0,name);return;}
    datetime labelTime=iTime(_Symbol,PERIOD_CURRENT,0);
@@ -969,7 +956,29 @@ void powerDrawTagLine(string name,double price,color clr){
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,false);
 }
-void powerDashboardLabel(string name,string value,int x,int y,color clr,int size=9){
+bool powerAlgoTradingEnabled(){
+   return (bool)TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) &&
+          (bool)MQLInfoInteger(MQL_TRADE_ALLOWED);
+}
+int powerLiveCandleDirection(string symbol,ENUM_TIMEFRAMES timeframe){
+   MqlRates current[];
+   ArraySetAsSeries(current,true);
+   if(CopyRates(symbol,timeframe,0,1,current)!=1)return 0;
+   if(current[0].close>current[0].open)return 1;
+   if(current[0].close<current[0].open)return -1;
+   return 0;
+}
+
+// ======================================================================
+// RY2 REBUILD (owner directive 2026-12-06): panel & S/R dibangun dari nol.
+//   Panel objects : RY2_P_*   (flat grid — setiap fitur di dalam kotak)
+//   S/R lines     : RY2_SR_*  (OBJ_HLINE saja; tanpa kotak nilai di kanan)
+//   M15 guides    : RY2_M15_HI / RY2_M15_LO
+// Nama lama (RAYYAN_DASH_ / RAYYAN_SR2_ / RAYYAN8_SR_ / RAYYAN_DYNAMIC_SR_ /
+// RAYYAN_RIGHT_PRICE_M15_*) dihapus sekali per attach (ryPanelRefresh /
+// ryChartSRDraw) dan bersih total saat detach (OnDeinit).
+// ======================================================================
+void ryPanelLabel(string name,string value,int x,int y,color clr,int size=9){
    if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_LABEL,0,0,0);
    ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
    ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
@@ -983,8 +992,7 @@ void powerDashboardLabel(string name,string value,int x,int y,color clr,int size
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
 }
-void powerDashboardBox(string name,int x,int y,int w,int h,color fill,color edge){
-   // Build 217: explicit layer stack — BG 10000, cards/boxes 10040, accent stripes 10045, labels 10050.
+void ryPanelBox(string name,int x,int y,int w,int h,color fill,color edge){
    if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_RECTANGLE_LABEL,0,0,0);
    ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
    ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
@@ -1000,32 +1008,39 @@ void powerDashboardBox(string name,int x,int y,int w,int h,color fill,color edge
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
 }
-bool powerAlgoTradingEnabled(){
-   return (bool)TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) &&
-          (bool)MQLInfoInteger(MQL_TRADE_ALLOWED);
+void ryPanelLabelRight(string name,string value,int xRight,int y,color clr,int size){
+   int estW=(int)(StringLen(value)*size*0.60);
+   int x=xRight-estW;
+   if(x<20)x=20;
+   ryPanelLabel(name,value,x,y,clr,size);
 }
-int powerLiveCandleDirection(string symbol,ENUM_TIMEFRAMES timeframe){
-   MqlRates current[];
-   ArraySetAsSeries(current,true);
-   if(CopyRates(symbol,timeframe,0,1,current)!=1)return 0;
-   if(current[0].close>current[0].open)return 1;
-   if(current[0].close<current[0].open)return -1;
-   return 0;
+string ryMoney(double value){
+   bool neg=(value<0.0);
+   double absValue=MathAbs(value);
+   long whole=(long)MathFloor(absValue+1e-10);
+   int cents=(int)MathRound((absValue-(double)whole)*100.0);
+   if(cents>=100){whole+=1;cents-=100;}
+   string wholeText=IntegerToString(whole);
+   int length=StringLen(wholeText);
+   string grouped="";
+   for(int g=0;g<length;g++){
+      grouped+=StringSubstr(wholeText,g,1);
+      int remaining=length-g-1;
+      if(remaining>0&&remaining%3==0)grouped+=",";
+   }
+   return (neg?"-":"")+grouped+"."+(cents<10?"0":"")+IntegerToString(cents);
 }
-void powerDashboardDelete(){
-   ObjectsDeleteAll(0,RAYYAN_DASH_PREFIX);
-}
-void powerDashboardStats(string symbol,int &entries,int &wins,int &losses,double &totalProfit,double &totalLoss){
-   entries=0;wins=0;losses=0;totalProfit=0.0;totalLoss=0.0;
+uint ryPanelStatsCalcMs=0;
+datetime ryPanelStatsSession=0;
+int ryPanelWins=0,ryPanelLosses=0;
+double ryPanelProfit=0.0,ryPanelLoss=0.0;
+bool ryPanelStatsReady=false;
+void ryPanelStats(string symbol,int &wins,int &losses,double &totalProfit,double &totalLoss){
+   wins=0;losses=0;totalProfit=0.0;totalLoss=0.0;
    if(!powerSessionActive||powerSessionStart<=0)return;
-   int symbolIndex=-1;for(int n=0;n<ArraySize(powerSymbols);n++)if(powerSymbols[n]==symbol){symbolIndex=n;break;}
    uint nowMs=GetTickCount();
-   if(symbolIndex>=0&&powerDashboardStatsCalcMs[symbolIndex]>0&&
-      powerDashboardStatsSession[symbolIndex]==powerSessionStart&&
-      (uint)(nowMs-powerDashboardStatsCalcMs[symbolIndex])<1000){
-      entries=powerDashboardStatsEntries[symbolIndex];wins=powerDashboardStatsWins[symbolIndex];
-      losses=powerDashboardStatsLosses[symbolIndex];totalProfit=powerDashboardStatsProfit[symbolIndex];
-      totalLoss=powerDashboardStatsLoss[symbolIndex];return;
+   if(ryPanelStatsReady&&ryPanelStatsSession==powerSessionStart&&(uint)(nowMs-ryPanelStatsCalcMs)<1000){
+      wins=ryPanelWins;losses=ryPanelLosses;totalProfit=ryPanelProfit;totalLoss=ryPanelLoss;return;
    }
    if(!HistorySelect(powerSessionStart,TimeCurrent()))return;
    ulong positionIds[];double positionNet[];bool positionHasExit[],positionStillOpen[];
@@ -1042,7 +1057,6 @@ void powerDashboardStats(string symbol,int &entries,int &wins,int &losses,double
          positionIds[idx]=pid;positionNet[idx]=0.0;positionHasExit[idx]=false;positionStillOpen[idx]=false;}
       positionNet[idx]+=HistoryDealGetDouble(deal,DEAL_PROFIT)+HistoryDealGetDouble(deal,DEAL_SWAP)+
                         HistoryDealGetDouble(deal,DEAL_COMMISSION)+HistoryDealGetDouble(deal,DEAL_FEE);
-      if(entry==DEAL_ENTRY_IN||entry==DEAL_ENTRY_INOUT)entries++;
       if(entry==DEAL_ENTRY_OUT||entry==DEAL_ENTRY_OUT_BY||entry==DEAL_ENTRY_INOUT)positionHasExit[idx]=true;
    }
    for(int p=PositionsTotal()-1;p>=0;p--){ulong ticket=PositionGetTicket(p);
@@ -1053,31 +1067,10 @@ void powerDashboardStats(string symbol,int &entries,int &wins,int &losses,double
    for(int q=0;q<ArraySize(positionIds);q++){if(!positionHasExit[q]||positionStillOpen[q])continue;
       if(positionNet[q]>0.0){wins++;totalProfit+=positionNet[q];}
       else if(positionNet[q]<0.0){losses++;totalLoss+=positionNet[q];}}
-   if(symbolIndex>=0){powerDashboardStatsCalcMs[symbolIndex]=nowMs;powerDashboardStatsSession[symbolIndex]=powerSessionStart;
-      powerDashboardStatsEntries[symbolIndex]=entries;powerDashboardStatsWins[symbolIndex]=wins;
-      powerDashboardStatsLosses[symbolIndex]=losses;powerDashboardStatsProfit[symbolIndex]=totalProfit;
-      powerDashboardStatsLoss[symbolIndex]=totalLoss;}
+   ryPanelStatsCalcMs=nowMs;ryPanelStatsSession=powerSessionStart;ryPanelStatsReady=true;
+   ryPanelWins=wins;ryPanelLosses=losses;ryPanelProfit=totalProfit;ryPanelLoss=totalLoss;
 }
-string powerDashboardDirectionText(int direction){
-   if(direction>0)return "↑ BULLISH";
-   if(direction<0)return "↓ BEARISH";
-   return "— NEUTRAL";
-}
-int powerDashboardCachedSwingStructure(string symbol,ENUM_TIMEFRAMES tf){
-   int symbolIndex=-1;
-   for(int i=0;i<ArraySize(powerSymbols);i++)if(powerSymbols[i]==symbol){symbolIndex=i;break;}
-   if(symbolIndex<0)return powerConfirmedSwingStructure(symbol,tf);
-   int tfIndex=(tf==PERIOD_H4?0:(tf==PERIOD_H1?1:(tf==PERIOD_M15?2:(tf==PERIOD_M5?3:-1))));
-   if(tfIndex<0)return powerConfirmedSwingStructure(symbol,tf);
-   datetime currentBar=iTime(symbol,tf,0);
-   if(currentBar<=0)return 0;
-   if(powerDashboardStructureBar[symbolIndex][tfIndex]!=currentBar){
-      powerDashboardStructureValue[symbolIndex][tfIndex]=powerConfirmedSwingStructure(symbol,tf);
-      powerDashboardStructureBar[symbolIndex][tfIndex]=currentBar;
-   }
-   return powerDashboardStructureValue[symbolIndex][tfIndex];
-}
-void powerDashboardSessionRange(string symbol,double &range,double &hi,double &lo){
+void ryPanelRange(string symbol,double &range,double &hi,double &lo){
    static double cRange=0.0,cHigh=0.0,cLow=0.0;
    static datetime cKey=0;
    static uint cMs=0;
@@ -1094,76 +1087,39 @@ void powerDashboardSessionRange(string symbol,double &range,double &hi,double &l
    cRange=((cHigh>0.0&&cLow>0.0)?cHigh-cLow:0.0);
    cKey=window;cMs=nowMs;range=cRange;hi=cHigh;lo=cLow;
 }
-string powerDashboardFormatMoney(double value){
-   bool neg=(value<0.0);
-   double absValue=MathAbs(value);
-   long whole=(long)MathFloor(absValue+1e-10);
-   int cents=(int)MathRound((absValue-(double)whole)*100.0);
-   if(cents>=100){whole+=1;cents-=100;}
-   string wholeText=IntegerToString(whole);
-   int length=StringLen(wholeText);
-   string grouped="";
-   for(int g=0;g<length;g++){
-      grouped+=StringSubstr(wholeText,g,1);
-      int remaining=length-g-1;
-      if(remaining>0&&remaining%3==0)grouped+=",";
+int ryPanelSwing(string symbol,ENUM_TIMEFRAMES tf,int tfIndex){
+   datetime currentBar=iTime(symbol,tf,0);
+   if(ryPanelStructureBar[tfIndex]!=currentBar){
+      ryPanelStructureValue[tfIndex]=powerConfirmedSwingStructure(symbol,tf);
+      ryPanelStructureBar[tfIndex]=currentBar;
    }
-   return (neg?"-":"")+grouped+"."+(cents<10?"0":"")+IntegerToString(cents);
+   return ryPanelStructureValue[tfIndex];
 }
-void powerDashboardLabelRight(string name,string value,int xRight,int y,color clr,int size){
-   int estW=(int)(StringLen(value)*size*0.60);
-   int x=xRight-estW; if(x<20)x=20;
-   powerDashboardLabel(name,value,x,y,clr,size);
-}
-void powerDashboardRefresh(bool force=false){
+void ryPanelRefresh(bool force=false){
    if(!StandaloneD1Mode)return;
    uint now=GetTickCount();
-   // Dashboard is presentation-only. Refresh at 100 ms, never on the trade tick path.
-   if(!force&&powerDashboardLastMs>0&&(uint)(now-powerDashboardLastMs)<100)return;
-   powerDashboardLastMs=now;
-   // Build 219: one-time hard wipe of EVERY dashboard object on this chart.
-   // MT5 chart objects survive detach and even old EA versions, so the
-   // hand-maintained legacy-name list could never keep up — ghost cards kept
-   // drawing over the new panel. Wipe once per attach, then redraw clean.
-   static bool dashWiped=false;
-   if(!dashWiped){ObjectsDeleteAll(0,RAYYAN_DASH_PREFIX);dashWiped=true;}
+   if(!force&&ryPanelLastMs>0&&(uint)(now-ryPanelLastMs)<100)return;
+   ryPanelLastMs=now;
+   static bool ryWiped=false;
+   if(!ryWiped){ObjectsDeleteAll(0,"RAYYAN_DASH_");ObjectsDeleteAll(0,RY2_PANEL_PREFIX);ryWiped=true;}
    string symbol=(StringLen(StandaloneSymbol)>0?StandaloneSymbol:_Symbol);
    bool algoOn=powerAlgoTradingEnabled();
-   int entries=0,wins=0,losses=0;
-   double totalProfit=0.0,totalLoss=0.0;
-   // Session statistics are independent of the Algo Trading switch.
-   powerDashboardStats(symbol,entries,wins,losses,totalProfit,totalLoss);
-   int closed=wins+losses;
-   double winrate=(closed>0?100.0*(double)wins/(double)closed:0.0);
+   int wins=0,losses=0;double totalProfit=0.0,totalLoss=0.0;
+   ryPanelStats(symbol,wins,losses,totalProfit,totalLoss);
+   int closed=wins+losses;double winrate=(closed>0?100.0*(double)wins/(double)closed:0.0);
    int quoteDigits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
-
-   // Build 219 (owner directive): simple flat grid — no 3D/accent-stripe composites, everything inside a box.
-   color panel=C'30,34,44',edge=C'78,88,112',ink=C'240,243,248';
-   color mute=C'166,175,196';
-   color slate=C'41,53,70',slateText=C'235,240,248',emptyFill=C'34,39,52',emptyText=C'140,150,170';
-   color sectAFill=C'35,44,64',sectAEdge=C'60,76,108',sectAHead=C'147,197,253';
-   color sectBFill=C'30,46,52',sectBEdge=C'54,84,94',sectBHead=C'94,234,212';
-   color sectCFill=C'31,46,38',sectCEdge=C'56,88,68',sectCHead=C'134,239,172';
-   color sectDFill=C'46,41,30',sectDEdge=C'96,82,50',sectDHead=C'252,211,77';
-   color bullSoft=C'74,222,128',bearSoft=C'248,113,113',neutralSoft=C'150,160,180';
-   color eFill=C'39,45,58',eEdge=C'66,76,98';
-
-
-   // --- live quote: symbol small, price BIG under the LIVE badge
    MqlTick dashTick={0};
    bool haveDashTick=SymbolInfoTick(symbol,dashTick)&&dashTick.bid>0.0&&dashTick.ask>=dashTick.bid;
    double spreadPrice=(haveDashTick?dashTick.ask-dashTick.bid:0.0);
    string priceText=(haveDashTick?DoubleToString(dashTick.bid,quoteDigits):"WAITING");
-
-   // --- positions: layer rows (oldest first) + floating P/L
    double floatingNet=0.0;
-   bool layerBuy[5]; double layerEntry[5],layerSl[5]; datetime layerTime[5]; int layerCount=0;
+   bool layerBuy[5];double layerEntry[5],layerSl[5];datetime layerTime[5];int layerCount=0;
    for(int p=PositionsTotal()-1;p>=0;p--){
       ulong ticket=PositionGetTicket(p);
       if(ticket==0)continue;
       if((long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
       if(PositionGetString(POSITION_SYMBOL)!=symbol)continue;
-      floatingNet+=PositionGetDouble(POSITION_PROFIT); // Exact MT5 Trade-tab Profit field.
+      floatingNet+=PositionGetDouble(POSITION_PROFIT);
       if(layerCount<5){
          ENUM_POSITION_TYPE side=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
          layerBuy[layerCount]=(side==POSITION_TYPE_BUY);
@@ -1173,45 +1129,43 @@ void powerDashboardRefresh(bool force=false){
          layerCount++;
       }
    }
-   // Oldest layer first: L1 = first position opened this symbol, matching the EA layer order.
    for(int a=1;a<layerCount;a++){
-      bool qb=layerBuy[a]; double qe=layerEntry[a],qs=layerSl[a]; datetime qt=layerTime[a];
+      bool qb=layerBuy[a];double qe=layerEntry[a],qs=layerSl[a];datetime qt=layerTime[a];
       int b=a-1;
       while(b>=0&&layerTime[b]>qt){
-         layerBuy[b+1]=layerBuy[b]; layerEntry[b+1]=layerEntry[b]; layerSl[b+1]=layerSl[b]; layerTime[b+1]=layerTime[b];
+         layerBuy[b+1]=layerBuy[b];layerEntry[b+1]=layerEntry[b];layerSl[b+1]=layerSl[b];layerTime[b+1]=layerTime[b];
          b--;
       }
-      layerBuy[b+1]=qb; layerEntry[b+1]=qe; layerSl[b+1]=qs; layerTime[b+1]=qt;
+      layerBuy[b+1]=qb;layerEntry[b+1]=qe;layerSl[b+1]=qs;layerTime[b+1]=qt;
    }
    double balance=AccountInfoDouble(ACCOUNT_BALANCE);
    double floatingPct=(balance>0.0?100.0*floatingNet/balance:0.0);
-   string floatText=(floatingNet>=0?"+":"-")+powerDashboardFormatMoney(floatingNet)+" USD   "+
-                    (floatingNet>=0?"▲ +":"▼ ")+DoubleToString(MathAbs(floatingPct),2)+"%";
-
-   // --- session stats window (session if active, otherwise broker day)
+   string floatText=(floatingNet>=0?"+":"-")+ryMoney(floatingNet)+" USD   "+
+                    (floatingNet>=0?"+":"-")+DoubleToString(MathAbs(floatingPct),2)+"%";
    double sessRange=0.0,sessHigh=0.0,sessLow=0.0;
-   powerDashboardSessionRange(symbol,sessRange,sessHigh,sessLow);
+   ryPanelRange(symbol,sessRange,sessHigh,sessLow);
    int statDigits=(quoteDigits>2?2:quoteDigits);
-
-   int h4Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H4);
-   int h1Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_H1);
-   int m15Swing=powerDashboardCachedSwingStructure(symbol,PERIOD_M15);
-
-   // ================= panel (build 219 — simple grid, every feature inside a box) =================
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"BG",8,18,314,530,panel,edge);
-   ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_BACK,false);
-   ObjectSetInteger(0,RAYYAN_DASH_PREFIX+"BG",OBJPROP_ZORDER,10000);
-
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"TITLE","RAYYAN / POWERFULL",19,26,ink,15);
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"LIVEBOX",246,22,58,20,(algoOn?C'16,46,32':C'46,36,16'),(algoOn?C'34,197,94':C'217,119,6'));
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"LIVE",(algoOn?"LIVE":"OFF"),262,26,(algoOn?C'74,222,128':C'251,191,36'),9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SUB",symbol,19,49,mute,9);
-   powerDashboardLabelRight(RAYYAN_DASH_PREFIX+"PRICE",priceText,300,44,ink,17);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SPREAD","Spread "+DoubleToString(spreadPrice,quoteDigits),19,68,mute,9);
-
-   // BOX A — MARKET STRUCTURE (3 SEJAJAR)
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTA",14,82,292,80,sectAFill,sectAEdge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"MKTHEAD","MARKET STRUCTURE",22,88,sectAHead,8);
+   int h4Swing=ryPanelSwing(symbol,PERIOD_H4,2);
+   int h1Swing=ryPanelSwing(symbol,PERIOD_H1,1);
+   int m15Swing=ryPanelSwing(symbol,PERIOD_M15,0);
+   color panel=C'30,34,44',edge=C'78,88,112',ink=C'240,243,248';
+   color mute=C'166,175,196',slate=C'41,53,70',slateText=C'235,240,248';
+   color emptyFill=C'34,39,52',emptyText=C'140,150,170';
+   color sectAFill=C'35,44,64',sectAEdge=C'60,76,108',sectAHead=C'147,197,253';
+   color sectBFill=C'30,46,52',sectBEdge=C'54,84,94',sectBHead=C'94,234,212';
+   color sectCFill=C'31,46,38',sectCEdge=C'56,88,68',sectCHead=C'134,239,172';
+   color sectDFill=C'46,41,30',sectDEdge=C'96,82,50',sectDHead=C'252,211,77';
+   color eFill=C'39,45,58',eEdge=C'66,76,98';
+   color bullSoft=C'74,222,128',bearSoft=C'248,113,113',neutralSoft=C'150,160,180';
+   ryPanelBox(RY2_PANEL_PREFIX+"BG",8,18,314,530,panel,edge);
+   ryPanelLabel(RY2_PANEL_PREFIX+"TITLE","RAYYAN / POWERFULL",19,26,ink,15);
+   ryPanelBox(RY2_PANEL_PREFIX+"LIVEBOX",246,22,58,20,(algoOn?C'16,46,32':C'46,36,16'),(algoOn?C'34,197,94':C'217,119,6'));
+   ryPanelLabel(RY2_PANEL_PREFIX+"LIVE",(algoOn?"LIVE":"OFF"),262,26,(algoOn?C'74,222,128':C'251,191,36'),9);
+   ryPanelLabel(RY2_PANEL_PREFIX+"SUB",symbol,19,49,mute,9);
+   ryPanelLabelRight(RY2_PANEL_PREFIX+"PRICE",priceText,300,44,ink,17);
+   ryPanelLabel(RY2_PANEL_PREFIX+"SPREAD","Spread "+DoubleToString(spreadPrice,quoteDigits),19,68,mute,9);
+   ryPanelBox(RY2_PANEL_PREFIX+"BOX_A",14,82,292,80,sectAFill,sectAEdge);
+   ryPanelLabel(RY2_PANEL_PREFIX+"A_HEAD","MARKET STRUCTURE",22,88,sectAHead,8);
    string tfNames[3]={"M15","H1","H4"};
    int swings[3]={m15Swing,h1Swing,h4Swing};
    for(int r=0;r<3;r++){
@@ -1219,55 +1173,101 @@ void powerDashboardRefresh(bool force=false){
       color sc=(sv>0?bullSoft:(sv<0?bearSoft:neutralSoft));
       string stext=(sv>0?"Bullish":(sv<0?"Bearish":"Neutral"));
       int cellX=22+r*90;
-      powerDashboardBox(RAYYAN_DASH_PREFIX+"MSCARD"+IntegerToString(r),cellX,100,80,52,C'26,33,48',C'76,94,132');
-      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSTF"+IntegerToString(r),tfNames[r],cellX+27,105,mute,8);
+      ryPanelBox(RY2_PANEL_PREFIX+"A_CELL_"+IntegerToString(r),cellX,100,80,52,C'26,33,48',C'76,94,132');
+      ryPanelLabel(RY2_PANEL_PREFIX+"A_TF_"+IntegerToString(r),tfNames[r],cellX+27,105,mute,8);
       int txtPad=(80-(int)(StringLen(stext)*6.6))/2;
       if(txtPad<4)txtPad=4;
-      powerDashboardLabel(RAYYAN_DASH_PREFIX+"MSVAL"+IntegerToString(r),stext,cellX+txtPad,125,sc,10);
+      ryPanelLabel(RY2_PANEL_PREFIX+"A_VAL_"+IntegerToString(r),stext,cellX+txtPad,125,sc,10);
    }
-
-   // BOX B — RUNNING LAYERS
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTB",14,170,292,164,sectBFill,sectBEdge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"RUNHEAD","RUNNING LAYERS",22,176,sectBHead,8);
+   ryPanelBox(RY2_PANEL_PREFIX+"BOX_B",14,170,292,164,sectBFill,sectBEdge);
+   ryPanelLabel(RY2_PANEL_PREFIX+"B_HEAD","RUNNING LAYERS",22,176,sectBHead,8);
    for(int s=0;s<5;s++){
       int barY=192+s*27;
-      string barName=RAYYAN_DASH_PREFIX+"RUNBAR"+IntegerToString(s);
-      string txtName=RAYYAN_DASH_PREFIX+"RUNTXT"+IntegerToString(s);
+      string barName=RY2_PANEL_PREFIX+"B_ROW_"+IntegerToString(s);
+      string txtName=RY2_PANEL_PREFIX+"B_TXT_"+IntegerToString(s);
       if(s<layerCount){
-         powerDashboardBox(barName,22,barY,268,20,slate,slate);
-         powerDashboardLabel(txtName,"L"+IntegerToString(s+1)+" -> Entry "+DoubleToString(layerEntry[s],quoteDigits)+
+         ryPanelBox(barName,22,barY,268,20,slate,slate);
+         ryPanelLabel(txtName,"L"+IntegerToString(s+1)+" -> Entry "+DoubleToString(layerEntry[s],quoteDigits)+
             " | SL "+(layerSl[s]>0.0?DoubleToString(layerSl[s],quoteDigits):"-"),30,barY+4,slateText,9);
       }else{
-         powerDashboardBox(barName,22,barY,268,20,emptyFill,emptyFill);
-         powerDashboardLabel(txtName,"L"+IntegerToString(s+1)+" -> -",30,barY+4,emptyText,9);
+         ryPanelBox(barName,22,barY,268,20,emptyFill,emptyFill);
+         ryPanelLabel(txtName,"L"+IntegerToString(s+1)+" -> -",30,barY+4,emptyText,9);
       }
    }
-
-   // BOX C — WINRATE / WIN / LOSS
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTC",14,342,292,40,sectCFill,sectCEdge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"WINRATEL","WINRATE  "+DoubleToString(winrate,2)+"%",22,354,sectCHead,11);
-   powerDashboardLabelRight(RAYYAN_DASH_PREFIX+"WINV","WIN "+IntegerToString(wins)+"  -  LOSS "+IntegerToString(losses),298,356,bullSoft,9);
-
-   // BOX D — TOTAL PROFIT / TOTAL LOSS
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTD",14,390,292,52,sectDFill,sectDEdge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITL","TOTAL PROFIT",22,398,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"PROFITV",(totalProfit>0.0?"+":"")+powerDashboardFormatMoney(totalProfit),150,398,sectDHead,9);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGAL","TOTAL LOSS",22,418,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"NEGV","-"+powerDashboardFormatMoney(MathAbs(totalLoss)),150,418,sectDHead,9);
-
-   // BOX E — SESSION STATS + FLOATING P/L
-   powerDashboardBox(RAYYAN_DASH_PREFIX+"SECTE",14,450,292,88,eFill,eEdge);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSLEFT","SESSION STATS",22,457,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"SSVAL",
+   ryPanelBox(RY2_PANEL_PREFIX+"BOX_C",14,342,292,40,sectCFill,sectCEdge);
+   ryPanelLabel(RY2_PANEL_PREFIX+"C_RATE","WINRATE  "+DoubleToString(winrate,2)+"%",22,354,sectCHead,11);
+   ryPanelLabelRight(RY2_PANEL_PREFIX+"C_WL","WIN "+IntegerToString(wins)+"  -  LOSS "+IntegerToString(losses),298,356,bullSoft,9);
+   ryPanelBox(RY2_PANEL_PREFIX+"BOX_D",14,390,292,52,sectDFill,sectDEdge);
+   ryPanelLabel(RY2_PANEL_PREFIX+"D_PL","TOTAL PROFIT",22,398,mute,8);
+   ryPanelLabel(RY2_PANEL_PREFIX+"D_PV",(totalProfit>0.0?"+":"")+ryMoney(totalProfit),150,398,sectDHead,9);
+   ryPanelLabel(RY2_PANEL_PREFIX+"D_NL","TOTAL LOSS",22,418,mute,8);
+   ryPanelLabel(RY2_PANEL_PREFIX+"D_NV","-"+ryMoney(MathAbs(totalLoss)),150,418,sectDHead,9);
+   ryPanelBox(RY2_PANEL_PREFIX+"BOX_E",14,450,292,88,eFill,eEdge);
+   ryPanelLabel(RY2_PANEL_PREFIX+"E_SRL","SESSION STATS",22,457,mute,8);
+   ryPanelLabel(RY2_PANEL_PREFIX+"E_SRV",
       "Range "+DoubleToString(sessRange,statDigits)+"  -  High "+DoubleToString(sessHigh,statDigits)+"  -  Low "+DoubleToString(sessLow,statDigits),
       22,472,ink,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHLEFT","FLOATING P/L",22,492,mute,8);
-   powerDashboardLabel(RAYYAN_DASH_PREFIX+"FHVAL",floatText,22,505,(floatingNet>0?bullSoft:(floatingNet<0?bearSoft:ink)),13);
-
-   ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5RING");
-   ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5CLOCK");
-   powerDashboardNeedsRefresh=false;
+   ryPanelLabel(RY2_PANEL_PREFIX+"E_FLL","FLOATING P/L",22,492,mute,8);
+   ryPanelLabel(RY2_PANEL_PREFIX+"E_FLV",floatText,22,505,(floatingNet>0?bullSoft:(floatingNet<0?bearSoft:ink)),13);
+   ryPanelNeedsRefresh=false;
    ChartRedraw(0);
+}
+bool ryRecentExtremes(string symbol,ENUM_TIMEFRAMES tf,int bars,double &support,double &resistance){
+   support=0.0;resistance=0.0;
+   int hiShift=iHighest(symbol,tf,MODE_HIGH,bars,1);
+   int loShift=iLowest(symbol,tf,MODE_LOW,bars,1);
+   if(hiShift<0||loShift<0)return false;
+   resistance=iHigh(symbol,tf,hiShift);
+   support=iLow(symbol,tf,loShift);
+   return (support>0.0&&resistance>0.0&&resistance>=support);
+}
+void ryHLine(string name,double price,color clr,int width,bool back,int zorder){
+   if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_HLINE,0,0,price);
+   ObjectSetDouble(0,name,OBJPROP_PRICE,price);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
+   ObjectSetInteger(0,name,OBJPROP_STYLE,STYLE_SOLID);
+   ObjectSetInteger(0,name,OBJPROP_WIDTH,width);
+   ObjectSetInteger(0,name,OBJPROP_BACK,back);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,zorder);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,false);
+}
+void ryChartSRDraw(string symbol,string &keepNames[],int &keepCount){
+   static bool rySrWiped=false;
+   if(!rySrWiped){
+      for(int sj=ObjectsTotal(0,0,-1)-1;sj>=0;sj--){
+         string legacy=ObjectName(0,sj,0,-1);
+         if(StringFind(legacy,"RAYYAN_DYNAMIC_SR_")==0||StringFind(legacy,"RAYYAN8_SR_")==0||
+            StringFind(legacy,"RAYYAN_SR2_")==0||StringFind(legacy,"RAYYAN_RIGHT_PRICE_M15_")==0||
+            StringFind(legacy,RY2_SR_PREFIX)==0||StringFind(legacy,"RY2_M15_")==0)
+            ObjectDelete(0,legacy);
+      }
+      rySrWiped=true;
+   }
+   ENUM_TIMEFRAMES srTfs[3]={PERIOD_M15,PERIOD_H1,PERIOD_H4};
+   string srTfNames[3]={"M15","H1","H4"};
+   int srBars[3]={96,120,60};
+   color supColor=C'37,99,235',resColor=C'234,88,12';
+   for(int st=0;st<3;st++){
+      double srSupport=0.0,srResistance=0.0;
+      bool srReady=ryRecentExtremes(symbol,srTfs[st],srBars[st],srSupport,srResistance);
+      string srBase=RY2_SR_PREFIX+srTfNames[st]+"_";
+      string supName=srBase+"S",resName=srBase+"R";
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=supName;
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=resName;
+      if(!srReady){ObjectDelete(0,supName);ObjectDelete(0,resName);continue;}
+      ryHLine(supName,srSupport,supColor,2,false,5000);
+      ryHLine(resName,srResistance,resColor,2,false,5000);
+   }
+   double m15Low[],m15High[];
+   if(CopyLow(symbol,PERIOD_M15,0,1,m15Low)==1&&CopyHigh(symbol,PERIOD_M15,0,1,m15High)==1){
+      string m15LowLineName="RY2_M15_LO";
+      string m15HighLineName="RY2_M15_HI";
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15LowLineName;
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15HighLineName;
+      ryHLine(m15LowLineName,m15Low[0],C'8,145,178',1,true,0);
+      ryHLine(m15HighLineName,m15High[0],C'8,145,178',1,true,0);
+   }
 }
 
 void removeLegacyHarmonicFiboObjects(){
@@ -1363,15 +1363,12 @@ void OnDeinit(const int r){
       string on=ObjectName(0,oi,0,-1);
       if(StringFind(on,"RAYYAN_TREND_TP25_")==0||StringFind(on,"RAYYAN_RIGHT_PRICE_")==0)ObjectDelete(0,on);
    }
-   ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5RING");
-   ObjectDelete(0,RAYYAN_DASH_PREFIX+"M5CLOCK");
-   ObjectDelete(0,RAYYAN_DASH_PREFIX+"REFRESH");
-   ObjectDelete(0,"RAYYAN8_SR_RESISTANCE");
-   ObjectDelete(0,"RAYYAN8_SR_SUPPORT");
-   for(int srObj=ObjectsTotal(0,0,-1)-1;srObj>=0;srObj--){
-      string srObjName=ObjectName(0,srObj,0,-1);
-      if(StringFind(srObjName,"RAYYAN_DYNAMIC_SR_")==0||StringFind(srObjName,"RAYYAN_SR2_")==0||
-         StringFind(srObjName,"RAYYAN8_SR_")==0)ObjectDelete(0,srObjName);
+   for(int wiper=ObjectsTotal(0,0,-1)-1;wiper>=0;wiper--){
+      string wipeName=ObjectName(0,wiper,0,-1);
+      if(StringFind(wipeName,"RAYYAN_DASH_")==0||StringFind(wipeName,"RY2_")==0||
+         StringFind(wipeName,"RAYYAN8_SR_")==0||StringFind(wipeName,"RAYYAN_SR2_")==0||
+         StringFind(wipeName,"RAYYAN_DYNAMIC_SR_")==0||StringFind(wipeName,"RAYYAN_RIGHT_PRICE_M15_")==0)
+         ObjectDelete(0,wipeName);
    }
    for(int i=0;i<ArraySize(powerAtrHandles);i++){
       if(powerAtrHandles[i]!=INVALID_HANDLE){
@@ -1396,7 +1393,7 @@ void OnTimer(){
       // Poll Algo Trading state on every 50 ms timer event; do not miss quick OFF/ON transitions.
       powerSessionRefresh();
       // Refresh the dashboard independently and before expensive visual overlays.
-      powerDashboardRefresh(powerDashboardNeedsRefresh);
+      ryPanelRefresh(ryPanelNeedsRefresh);
       // Legacy TP drawings are removed once only; no full chart-object scan on every tick.
       powerUpdateTrailingTPChart();
       // Visual analysis is throttled separately and cannot delay the dashboard every timer pass.
@@ -2266,7 +2263,6 @@ void processIndicatorQueue(){
          if(requestedStrategy!="STANDAR" && requestedStrategy!="EXCELLENT" &&
             requestedStrategy!="POWERFULL") requestedStrategy="OFF";
          indicatorStrategy=requestedStrategy;
-         onSR=(indicatorStrategy=="STANDAR" && field(cmd,"sr")=="1");
 
          applyAll();
 
@@ -2302,33 +2298,10 @@ ENUM_TIMEFRAMES parsePeriod(string tf){
 }
 
 void applyAll(){
-   updateSR();
-
    ChartRedraw(0);
 }
 
-void updateSR(){
-   if(!onSR){
-      ObjectDelete(0,"RAYYAN8_SR_RESISTANCE");
-      ObjectDelete(0,"RAYYAN8_SR_SUPPORT");
-      return;
-   }
-   int hi=iHighest(_Symbol,_Period,MODE_HIGH,SRLookbackBars,1);
-   int lo=iLowest(_Symbol,_Period,MODE_LOW,SRLookbackBars,1);
-   if(hi<0||lo<0)return;
-   drawLevel("RAYYAN8_SR_RESISTANCE",iHigh(_Symbol,_Period,hi),clrTomato);
-   drawLevel("RAYYAN8_SR_SUPPORT",iLow(_Symbol,_Period,lo),clrDeepSkyBlue);
-}
 
-void drawLevel(string name,double price,color c){
-   if(ObjectFind(0,name)<0)ObjectCreate(0,name,OBJ_HLINE,0,0,price);
-   ObjectSetDouble(0,name,OBJPROP_PRICE,price);
-   ObjectSetInteger(0,name,OBJPROP_COLOR,c);
-   ObjectSetInteger(0,name,OBJPROP_STYLE,STYLE_DASH);
-   ObjectSetInteger(0,name,OBJPROP_WIDTH,1);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-    ObjectSetInteger(0,name,OBJPROP_BACK,true);
-}
 
 /* =========================================================================
    SMART AUTO-POWERFULL -- isolated M5 distribution / dual LIMIT strategy.
@@ -3824,15 +3797,6 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
    }
 }
 
-bool powerRecentExtremeLevels(string symbol,ENUM_TIMEFRAMES tf,int bars,double &support,double &resistance){
-   support=0.0;resistance=0.0;
-   int hiShift=iHighest(symbol,tf,MODE_HIGH,bars,1);
-   int loShift=iLowest(symbol,tf,MODE_LOW,bars,1);
-   if(hiShift<0||loShift<0)return false;
-   resistance=iHigh(symbol,tf,hiShift);
-   support=iLow(symbol,tf,loShift);
-   return (support>0.0&&resistance>0.0&&resistance>=support);
-}
 void powerUpdateTrailingTPChart(){
    // Per-layer virtual TP1/TP2 chart guides. These lines mirror the exact
    // per-ticket levels used by powerManageDynamicTP; they are not broker TPs.
@@ -3848,61 +3812,8 @@ void powerUpdateTrailingTPChart(){
    ObjectDelete(0,"RAYYAN_RIGHT_PRICE_CURRENT");
    if(tickSize<=0.0)tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_POINT);
 
-    // Build 213 (owner directive): S/R rebuilt from scratch. Legacy fractal
-    // objects and any previous SR2 objects are purged once; levels are TF recent
-    // extremes, so the lines ALWAYS sit inside the visible price range.
-    static bool srLegacyPurged=false;
-    if(!srLegacyPurged){
-       for(int sj=ObjectsTotal(0,0,-1)-1;sj>=0;sj--){
-          string srLegacy=ObjectName(0,sj,0,-1);
-          if(StringFind(srLegacy,"RAYYAN_DYNAMIC_SR_")==0||StringFind(srLegacy,"RAYYAN8_SR_")==0||
-             StringFind(srLegacy,"RAYYAN_SR2_")==0)ObjectDelete(0,srLegacy);
-       }
-       srLegacyPurged=true;
-    }
-    ENUM_TIMEFRAMES srTfs[3]={PERIOD_M15,PERIOD_H1,PERIOD_H4};
-    string srTfNames[3]={"M15","H1","H4"};
-    int srBars[3]={96,120,60};                       // M15 ~1 day, H1 ~5 days, H4 ~10 days
-    color supColor=C'37,99,235',resColor=C'234,88,12'; // blue-600 / orange-600 (visible on white)
-    for(int st=0;st<3;st++){
-       double srSupport=0.0,srResistance=0.0;
-       bool srReady=powerRecentExtremeLevels(chartSymbol,srTfs[st],srBars[st],srSupport,srResistance);
-       string srBase="RAYYAN_SR2_"+srTfNames[st]+"_";
-       string supName=srBase+"S",resName=srBase+"R";
-       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=supName;
-       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=resName;
-       if(!srReady){ObjectDelete(0,supName);ObjectDelete(0,resName);continue;}
-       if(ObjectFind(0,supName)<0)ObjectCreate(0,supName,OBJ_HLINE,0,0,srSupport);
-       ObjectSetDouble(0,supName,OBJPROP_PRICE,srSupport);
-       ObjectSetInteger(0,supName,OBJPROP_COLOR,supColor);
-       ObjectSetInteger(0,supName,OBJPROP_STYLE,STYLE_SOLID);
-       ObjectSetInteger(0,supName,OBJPROP_WIDTH,2);
-       ObjectSetInteger(0,supName,OBJPROP_BACK,false);
-       ObjectSetInteger(0,supName,OBJPROP_ZORDER,5000);
-       ObjectSetInteger(0,supName,OBJPROP_SELECTABLE,false);
-       ObjectSetInteger(0,supName,OBJPROP_HIDDEN,false);
-       if(ObjectFind(0,resName)<0)ObjectCreate(0,resName,OBJ_HLINE,0,0,srResistance);
-       ObjectSetDouble(0,resName,OBJPROP_PRICE,srResistance);
-       ObjectSetInteger(0,resName,OBJPROP_COLOR,resColor);
-       ObjectSetInteger(0,resName,OBJPROP_STYLE,STYLE_SOLID);
-       ObjectSetInteger(0,resName,OBJPROP_WIDTH,2);
-       ObjectSetInteger(0,resName,OBJPROP_BACK,false);
-       ObjectSetInteger(0,resName,OBJPROP_ZORDER,5000);
-       ObjectSetInteger(0,resName,OBJPROP_SELECTABLE,false);
-       ObjectSetInteger(0,resName,OBJPROP_HIDDEN,false);
-       }
-
-   // Build 208: live M15 extreme tags (cyan) — the open-to-extreme reference for entries.
-   double m15Low[],m15High[];
-   if(CopyLow(chartSymbol,PERIOD_M15,0,1,m15Low)==1&&CopyHigh(chartSymbol,PERIOD_M15,0,1,m15High)==1){
-      // Build 216 (owner directive): M15 LOW/HIGH value boxes removed; the cyan lines remain.
-      string m15LowLineName="RAYYAN_RIGHT_PRICE_M15_LOW_LINE";
-      string m15HighLineName="RAYYAN_RIGHT_PRICE_M15_HIGH_LINE";
-      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15LowLineName;
-      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=m15HighLineName;
-      powerDrawTagLine(m15LowLineName,m15Low[0],C'8,145,178');
-      powerDrawTagLine(m15HighLineName,m15High[0],C'8,145,178');
-   }
+    // S/R dibangun ulang dari nol (RY2): garis saja, tanpa kotak nilai.
+    ryChartSRDraw(chartSymbol,keepNames,keepCount);
 
 for(int i=PositionsTotal()-1;i>=0;i--){
       ulong ticket=PositionGetTicket(i);
