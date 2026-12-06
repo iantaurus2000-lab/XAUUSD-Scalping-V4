@@ -1164,10 +1164,10 @@ void ryPanelRefresh(bool force=false){
       int est=(int)(StringLen(stext)*8.0*0.60);
       ry2Label("RY2B_T_AV"+IntegerToString(r),stext,cellX+(82-est)/2,114,sc,8);
    }
-   ry2Label("RY2B_T_CRATE",DoubleToString(winrate,2)+"%",30,153,green,16,true);
-   ry2Label("RY2B_T_CWIN","WIN "+IntegerToString(wins),210,162,green,8);
-   ry2Label("RY2B_T_CDOT","·",243,162,gray2,9);
-   ry2Label("RY2B_T_CLOSS","LOSS "+IntegerToString(losses),252,162,redTxt,8);
+   ry2Label("RY2B_T_CRATE",DoubleToString(winrate,2)+"%",30,159,green,16,true);
+   ry2Label("RY2B_T_CWIN","WIN "+IntegerToString(wins),210,166,green,8);
+   ry2Label("RY2B_T_CDOT","·",243,166,gray2,9);
+   ry2Label("RY2B_T_CLOSS","LOSS "+IntegerToString(losses),252,166,redTxt,8);
    ry2LabelRight("RY2B_T_DPV",(totalProfit>0.0?"+":"")+ryMoney(totalProfit),292,213,amber,9);
    ry2LabelRight("RY2B_T_DNV","-"+ryMoney(MathAbs(totalLoss)),292,233,amber,9);
    ry2Label("RY2B_T_ESRV",
