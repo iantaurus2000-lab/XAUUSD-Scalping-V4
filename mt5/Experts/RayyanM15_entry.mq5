@@ -866,6 +866,20 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 
 #define RY2_PANEL_PREFIX "RY2_P_"
 #define RY2_SR_PREFIX "RY2_SR_"
+#resource "prolight\\header.bmp"
+#resource "prolight\\pill_live.bmp"
+#resource "prolight\\pill_off.bmp"
+#resource "prolight\\card_structure.bmp"
+#resource "prolight\\card_winrate.bmp"
+#resource "prolight\\card_profit.bmp"
+#resource "prolight\\card_session.bmp"
+#resource "prolight\\card_layers.bmp"
+#resource "prolight\\cell_m15.bmp"
+#resource "prolight\\cell_h1.bmp"
+#resource "prolight\\cell_h4.bmp"
+#resource "prolight\\row_fill.bmp"
+#resource "prolight\\row_empty.bmp"
+#resource "prolight\\panel_bg.bmp"
 uint ryPanelLastMs=0;
 bool ryPanelNeedsRefresh=true;
 datetime ryPanelStructureBar[3];
@@ -1034,24 +1048,21 @@ int ryPanelSwing(string symbol,ENUM_TIMEFRAMES tf,int tfIndex){
    }
    return ryPanelStructureValue[tfIndex];
 }
-void ry2Rect(string name,int x,int y,int w,int h,color fill,color border,int z=2147483400){
-   if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_RECTANGLE_LABEL,0,0,0))return;
+void ry2Bitmap(string name,string resource,int x,int y){
+   if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_BITMAP_LABEL,0,0,0)){
+      Print("RAYYAN PANEL: gagal buat OBJ_BITMAP_LABEL "+name+" err=",GetLastError());
+      return;
+   }
+   if(!ObjectSetString(0,name,OBJPROP_BMPFILE,resource))
+      Print("RAYYAN PANEL: gagal bind bitmap "+resource+" object="+name+" err=",GetLastError());
    ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
    ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
    ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
-   ObjectSetInteger(0,name,OBJPROP_XSIZE,w);
-   ObjectSetInteger(0,name,OBJPROP_YSIZE,h);
-   ObjectSetInteger(0,name,OBJPROP_BGCOLOR,fill);
-   ObjectSetInteger(0,name,OBJPROP_COLOR,border);
-   ObjectSetInteger(0,name,OBJPROP_BORDER_TYPE,BORDER_FLAT);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,10040);
    ObjectSetInteger(0,name,OBJPROP_BACK,false);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,z);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-}
-void ry2Card(const string key,int x,int y,int w,int h){
-   ry2Rect("RY2B_SHADOW_"+key,x+1,y+2,w,h,C'228,231,235',C'228,231,235',2147483300);  // bayangan rata 1px (bukan glow)
-   ry2Rect("RY2B_CARD_"+key,x,y,w,h,C'255,255,255',C'222,226,231');                    // kartu putih tegas
+   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
 }
 void ry2Label(string name,string value,int x,int y,color clr,int size=9,bool black=false){
    if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_LABEL,0,0,0))return;
@@ -1059,11 +1070,11 @@ void ry2Label(string name,string value,int x,int y,color clr,int size=9,bool bla
    ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
    ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,2147483600);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,10050);
    ObjectSetInteger(0,name,OBJPROP_BACK,false);
    ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
    ObjectSetInteger(0,name,OBJPROP_FONTSIZE,size);
-   ObjectSetString(0,name,OBJPROP_FONT,"Arial Black");
+   ObjectSetString(0,name,OBJPROP_FONT,(black?"Arial Black":"Arial Bold"));
    ObjectSetString(0,name,OBJPROP_TEXT,value);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
@@ -1127,72 +1138,56 @@ void ryPanelRefresh(bool force=false){
    int h4Swing=ryPanelSwing(symbol,PERIOD_H4,2);
    int h1Swing=ryPanelSwing(symbol,PERIOD_H1,1);
    int m15Swing=ryPanelSwing(symbol,PERIOD_M15,0);
-   color ink=C'32,42,60',dark=C'27,37,54',muted=C'132,144,162',muted2=C'111,124,143',title=C'65,77,96';
-   color good=C'18,164,91',bad=C'231,65,75';
-   // ===== Panel Pro Light — NATIVE (OBJ_RECTANGLE_LABEL + OBJ_LABEL), Flat Light, tegas, tanpa glass/glow
-   // Layer (dari bawah ke atas): S/R & chart 5000 < panel BG < card shadow < card < label
-   ry2Rect("RY2B_BG",8,8,308,540,C'244,246,248',C'218,222,227',2147483200);
-   ry2Card("HEADER",16,16,292,59);
-   ry2Card("MARKET",24,82,276,62);
-   ry2Card("WINRATE",24,153,276,42);
-   ry2Card("PL",24,201,276,64);
-   ry2Card("SESSION",24,271,276,74);
-   ry2Card("LAYERS",24,351,276,184);
-   // header
-   ry2Label("RY2B_T_BRAND","RAYYAN / POWERFULL",26,22,ink,10,true);
-   ry2Rect("RY2B_LIVE_BG",243,20,55,17,(algoOn?C'43,211,155':C'251,191,36'),(algoOn?C'43,211,155':C'251,191,36'));
-   ry2Label("RY2B_T_LIVE",(algoOn?"LIVE":"OFF"),251,23,C'255,255,255',8,true);
-   ry2Label("RY2B_T_SYM",symbol,26,42,muted,8,true);
-   ry2Label("RY2B_T_PX",priceText,26,50,dark,19,true);
-   ry2LabelRight("RY2B_T_SPR","SPREAD",292,42,muted,7);
-   ry2LabelRight("RY2B_T_SPV",DoubleToString(spreadPrice,quoteDigits),292,55,C'47,56,72',9,true);
-   // MARKET STRUCTURE — tiga kartu TF tegas
-   ry2Label("RY2B_T_MTITLE","MARKET STRUCTURE",31,89,title,7,true);
+   color navy=C'16,24,40',gray=C'102,112,133',gray2=C'152,162,179';
+   color green=C'22,163,74',redTxt=C'239,68,68',bearSoft=C'248,113,113',amber=C'217,119,6',bullGreen=C'22,163,74';
+   ry2Bitmap("RY2B_BG","::prolight\\panel_bg.bmp",4,2);
+   // ===== bitmap chrome (cards, pill, header) — dibuat sekali, tidak digambar ulang tiap detik
+   ry2Bitmap("RY2B_HEADER","::prolight\\header.bmp",26,10);
+   ry2Bitmap("RY2B_PILL",(algoOn?"::prolight\\pill_live.bmp":"::prolight\\pill_off.bmp"),230,6);
+   ry2Bitmap("RY2B_CA","::prolight\\card_structure.bmp",2,52);
+   ry2Bitmap("RY2B_CB","::prolight\\card_winrate.bmp",2,122);
+   ry2Bitmap("RY2B_CC","::prolight\\card_profit.bmp",2,170);
+   ry2Bitmap("RY2B_CD","::prolight\\card_session.bmp",2,242);
+   ry2Bitmap("RY2B_CE","::prolight\\card_layers.bmp",2,322);
+   ry2Bitmap("RY2B_CELL0","::prolight\\cell_m15.bmp",28,100);
+   ry2Bitmap("RY2B_CELL1","::prolight\\cell_h1.bmp",124,100);
+   ry2Bitmap("RY2B_CELL2","::prolight\\cell_h4.bmp",220,100);
+   for(int rs=0;rs<5;rs++)
+      ry2Bitmap("RY2B_ROW"+IntegerToString(rs),(rs<layerCount?"::prolight\\row_fill.bmp":"::prolight\\row_empty.bmp"),30,382+rs*26);
+   // ===== dynamic text
+   ry2Label("RY2B_T_SYM",symbol,26,34,gray,9);
+   ry2Label("RY2B_T_PX",priceText,24,48,navy,20,true);
+   ry2LabelRight("RY2B_T_SPR","Spread",306,34,gray,8);
+   ry2LabelRight("RY2B_T_SPV",DoubleToString(spreadPrice,quoteDigits),306,44,navy,11,true);
    int swings[3]={m15Swing,h1Swing,h4Swing};
-   string tfLbl[3]={"M15","H1","H4"};
    for(int r=0;r<3;r++){
-      int cellX=30+r*89;
-      ry2Rect("RY2B_CELL"+IntegerToString(r),cellX,108,82,29,C'255,255,255',C'227,230,235');
-      ry2Label("RY2B_T_TF"+IntegerToString(r),tfLbl[r],cellX+8,110,muted,7,true);
       int sv=swings[r];
-      color sc=(sv>0?good:(sv<0?bad:C'105,119,139'));
+      color sc=(sv>0?bullGreen:(sv<0?bearSoft:gray));
       string stext=(sv>0?"Bullish":(sv<0?"Bearish":"Neutral"));
-      ry2Label("RY2B_T_AV"+IntegerToString(r),stext,cellX+8,122,sc,8,true);
+      int cellX=28+r*96;
+      int est=(int)(StringLen(stext)*8.0*0.60);
+      ry2Label("RY2B_T_AV"+IntegerToString(r),stext,cellX+(82-est)/2,114,sc,8);
    }
-   // WINRATE
-   ry2Label("RY2B_T_WTITLE","WINRATE",31,159,title,7,true);
-   ry2Label("RY2B_T_CRATE",DoubleToString(winrate,2)+"%",30,170,good,15,true);
-   ry2Label("RY2B_T_CWIN","WIN "+IntegerToString(wins),198,177,good,7,true);
-   ry2LabelRight("RY2B_T_CLOSS","LOSS "+IntegerToString(losses),292,177,bad,7,true);
-   // PROFIT / LOSS
-   ry2Label("RY2B_T_PLTITLE","PROFIT / LOSS",31,208,title,7,true);
-   ry2Label("RY2B_T_DPL","TOTAL PROFIT",31,226,muted2,7,true);
-   ry2LabelRight("RY2B_T_DPV",(totalProfit>=0.0?"+":"-")+ryMoney(MathAbs(totalProfit))+" USD",292,224,(totalProfit>=0.0?good:bad),8,true);
-   ry2Rect("RY2B_PLSEP",31,240,260,1,C'231,234,238',C'231,234,238');
-   ry2Label("RY2B_T_DNL","TOTAL LOSS",31,247,muted2,7,true);
-   ry2LabelRight("RY2B_T_DNV","-"+ryMoney(MathAbs(totalLoss))+" USD",292,245,bad,8,true);
-   // SESSION STATS
-   ry2Label("RY2B_T_STITLE","SESSION STATS",31,278,title,7,true);
+   ry2Label("RY2B_T_CRATE",DoubleToString(winrate,2)+"%",30,159,green,16,true);
+   ry2Label("RY2B_T_CWIN","WIN "+IntegerToString(wins),210,166,green,8);
+   ry2Label("RY2B_T_CDOT","·",243,166,gray2,9);
+   ry2Label("RY2B_T_CLOSS","LOSS "+IntegerToString(losses),252,166,redTxt,8);
+   ry2LabelRight("RY2B_T_DPV",(totalProfit>0.0?"+":"")+ryMoney(totalProfit),292,213,amber,9);
+   ry2LabelRight("RY2B_T_DNV","-"+ryMoney(MathAbs(totalLoss)),292,233,amber,9);
    ry2Label("RY2B_T_ESRV",
-      "Range "+DoubleToString(sessRange,statDigits)+" | High "+DoubleToString(sessHigh,statDigits)+" | Low "+DoubleToString(sessLow,statDigits),
-      31,291,muted2,6,true);
-   ry2Label("RY2B_T_FLABEL","FLOATING P/L",31,303,muted2,6,true);
-   ry2Label("RY2B_T_EFLV",floatText,31,315,(floatingNet>0?good:(floatingNet<0?bad:dark)),12,true);
-   // RUNNING LAYERS
-   ry2Label("RY2B_T_LTITLE","RUNNING LAYERS",31,359,title,8,true);
-   ry2LabelRight("RY2B_T_LSUB","CURRENT SYMBOL",292,360,muted,6,true);
+      "Range "+DoubleToString(sessRange,statDigits)+" • High "+DoubleToString(sessHigh,statDigits)+" • Low "+DoubleToString(sessLow,statDigits),
+      26,289,gray,8,false);
+   ry2Label("RY2B_T_EFLV",floatText,26,311,(floatingNet>0?green:(floatingNet<0?redTxt:navy)),13,true);
    for(int s=0;s<5;s++){
-      int rowY=379+s*26;
-      bool filled=(s<layerCount);
-      ry2Rect("RY2B_ROW"+IntegerToString(s),30,rowY,264,20,(filled?C'222,248,252':C'255,255,255'),(filled?C'8,145,178':C'228,231,235'));
+      string txtName="RY2B_T_B"+IntegerToString(s);
       string rowTxt="";
-      color rowClr=C'117,129,146';
-      if(filled){
-         rowTxt="L"+IntegerToString(s+1)+"  ->  Entry "+DoubleToString(layerEntry[s],quoteDigits)+
+      color rowClr=gray2;
+      if(s<layerCount){
+         rowTxt="L"+IntegerToString(s+1)+"  →  Entry "+DoubleToString(layerEntry[s],quoteDigits)+
                 "  |  SL "+(layerSl[s]>0.0?DoubleToString(layerSl[s],quoteDigits):"-");
-         rowClr=C'12,74,110';
-      }else rowTxt="L"+IntegerToString(s+1)+"  ->  -";
-      ry2Label("RY2B_T_B"+IntegerToString(s),rowTxt,38,rowY+5,rowClr,7,true);
+         rowClr=C'15,42,58';
+      }else rowTxt="L"+IntegerToString(s+1)+"  →  —";
+      ry2Label(txtName,rowTxt,37,382+s*26+4,rowClr,8,false);
    }
    ryPanelNeedsRefresh=false;
    ChartRedraw(0);
