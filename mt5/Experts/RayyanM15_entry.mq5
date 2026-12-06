@@ -862,6 +862,16 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 
 #define RY2_PANEL_PREFIX "RY2_P_"
 #define RY2_SR_PREFIX "RY2_SR_"
+// Build 233: MT5 menggambar skala harga DI ATAS semua objek chart — tidak bisa ditembus.
+// Tag harga digeser ke tepat di KIRI skala (inset dihitung dari lebar teks harga).
+int ryRightInset(){
+   string symbol=_Symbol;
+   double bid=SymbolInfoDouble(symbol,SYMBOL_BID);
+   int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+   string t=(bid>0.0?DoubleToString(bid,digits):"0.0000");
+   int approx=(int)(StringLen(t)*7.5+20.0);
+   return MathMax(64,approx);
+}
 int powerRightChartPriceBox(string name,string value,double price,color clr,color textClr=clrWhite){
    if(price<=0.0){ObjectDelete(0,name+"_BOX");ObjectDelete(0,name+"_TEXT");return 0;}
    datetime labelTime=iTime(_Symbol,PERIOD_CURRENT,0);
@@ -878,9 +888,10 @@ int powerRightChartPriceBox(string name,string value,double price,color clr,colo
    int textW=(int)(StringLen(value)*6.0);
    int boxW=(int)MathMax(64.0,StringLen(value)*6.6+16.0);
    string boxName=name+"_BOX",textName=name+"_TEXT";
+   int inset=ryRightInset();
    if(ObjectFind(0,boxName)<0&&!ObjectCreate(0,boxName,OBJ_RECTANGLE_LABEL,0,0,0))return 0;
    ObjectSetInteger(0,boxName,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
-   ObjectSetInteger(0,boxName,OBJPROP_XDISTANCE,5);
+   ObjectSetInteger(0,boxName,OBJPROP_XDISTANCE,inset);
    ObjectSetInteger(0,boxName,OBJPROP_YDISTANCE,y);
    ObjectSetInteger(0,boxName,OBJPROP_XSIZE,boxW);
    ObjectSetInteger(0,boxName,OBJPROP_YSIZE,21);
@@ -895,7 +906,7 @@ int powerRightChartPriceBox(string name,string value,double price,color clr,colo
    if(ObjectFind(0,textName)<0&&!ObjectCreate(0,textName,OBJ_LABEL,0,0,0))return 0;
    ObjectSetInteger(0,textName,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
    ObjectSetInteger(0,textName,OBJPROP_ANCHOR,ANCHOR_RIGHT_UPPER);
-   ObjectSetInteger(0,textName,OBJPROP_XDISTANCE,5+(boxW+textW)/2);
+   ObjectSetInteger(0,textName,OBJPROP_XDISTANCE,inset+(boxW+textW)/2);
    ObjectSetInteger(0,textName,OBJPROP_YDISTANCE,y+4);
    ObjectSetInteger(0,textName,OBJPROP_COLOR,textClr);
    ObjectSetInteger(0,textName,OBJPROP_FONTSIZE,8);
@@ -934,7 +945,7 @@ void ryInfoBoxDraw(string base,double price,color clr,string text,color textClr,
    int priceW=(int)MathMax(64.0,StringLen(DoubleToString(price,(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS)))*6.6+16.0);
    int textW=(int)(StringLen(text)*8.2);
    int infoW=textW+30;
-   int xInfoRight=5+priceW+6+infoW;
+   int xInfoRight=ryRightInset()+priceW+6+infoW;
    string ib=base+"_IBOX",lb=base+"_LBL",bt=base+"_BTN";
    if(ObjectFind(0,ib)<0&&!ObjectCreate(0,ib,OBJ_RECTANGLE_LABEL,0,0,0))return;
    ObjectSetInteger(0,ib,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
