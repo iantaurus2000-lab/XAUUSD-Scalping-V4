@@ -684,3 +684,20 @@ Layout dibangun ulang (grid pasti, semua teks OBJ_LABEL + font Arial Black):
 
 Build bump 228 -> 229. Slice entry IDENTIK (byte compare vs HEAD).
 Braces 522/522.
+
+## 34. Kroscek #229 + Build 230 — 2026-12-06
+
+Kroscek hasil #229 (audit numerik layout, PIL AABB vs asset/kartu):
+- DEFECT #1 (nyata): ry2LabelRight estW faktor 0.60 terlalu kecil untuk Arial
+  Black (lebar aktual ~0.95 em/karakter) -> teks rata-kanan bisa melebar keluar
+  kartu/BG di sebelah kanan (SPREAD/WIN/LOSS/DPV/DNV/LSUB).
+  FIX: faktor estW 0.60 -> 0.95 (anchor kiri terhitung ulang, teks selalu
+  berakhir <= xRight).
+- DEFECT #2 (minor): anchor teks rata-kanan panel persis di 306 = menempel
+  border kartu. FIX: anchor 306 -> 298 (padding 8px).
+- T_CWIN/CLOSS/DPV/DNV/LSUB "keluar kartu" pada audit toleransi 4px kini
+  berakhir di x<=301 (di dalam kartu, tepi BG 320).
+- Tumpang tindih antar label: tidak ada (audit AABB per kartu).
+- Verifikasi teknis: slice entry IDENTIK vs origin/RAYYAN; braces 522/522.
+
+Build bump 229 -> 230.

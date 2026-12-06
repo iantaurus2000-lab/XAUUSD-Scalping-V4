@@ -1079,7 +1079,7 @@ void ry2Label(string name,string value,int x,int y,color clr,int size=9,bool bla
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
 }
 void ry2LabelRight(string name,string value,int xRight,int y,color clr,int size,bool black=false){
-   int estW=(int)(StringLen(value)*size*0.60);
+   int estW=(int)(StringLen(value)*size*0.95);
    int x=xRight-estW;
    if(x<26)x=26;
    ry2Label(name,value,x,y,clr,size,black);
@@ -1155,8 +1155,8 @@ void ryPanelRefresh(bool force=false){
    // --- header zone (strip navy baked di BG, y12..60)
    ry2Label("RY2B_T_SYM",symbol+"  |  H1",22,68,slate,8,true);
    ry2Label("RY2B_T_PX",priceText,20,80,navy,19,true);
-   ry2LabelRight("RY2B_T_SPR","SPREAD",306,68,gray,6,true);
-   ry2LabelRight("RY2B_T_SPV",DoubleToString(spreadPrice,quoteDigits),306,76,navy,12,true);
+   ry2LabelRight("RY2B_T_SPR","SPREAD",298,68,gray,6,true);
+   ry2LabelRight("RY2B_T_SPV",DoubleToString(spreadPrice,quoteDigits),298,76,navy,12,true);
    // --- MARKET STRUCTURE (card 124..216)
    ry2Label("RY2B_T_CA","MARKET STRUCTURE",22,133,slate,8,true);
    int swings[3]={m15Swing,h1Swing,h4Swing};
@@ -1172,14 +1172,14 @@ void ryPanelRefresh(bool force=false){
    // --- WIN RATE (card 222..288)
    ry2Label("RY2B_T_CB","WIN RATE",22,231,slate,8,true);
    ry2Label("RY2B_T_CRATE",DoubleToString(winrate,2)+"%",22,244,green,17,true);
-   ry2LabelRight("RY2B_T_CWIN","WIN "+IntegerToString(wins),306,248,green,8,true);
-   ry2LabelRight("RY2B_T_CLOSS","LOSS "+IntegerToString(losses),306,260,redTxt,8,true);
+   ry2LabelRight("RY2B_T_CWIN","WIN "+IntegerToString(wins),298,248,green,8,true);
+   ry2LabelRight("RY2B_T_CLOSS","LOSS "+IntegerToString(losses),298,260,redTxt,8,true);
    // --- PROFIT / LOSS (card 294..386, separator baked rel 45 => abs 339)
    ry2Label("RY2B_T_CC","PROFIT / LOSS",22,303,slate,8,true);
    ry2Label("RY2B_T_TPL","TOTAL PROFIT",22,321,gray,7,true);
-   ry2LabelRight("RY2B_T_DPV",(totalProfit>0.0?"+":"")+ryMoney(totalProfit),306,317,amber,12,true);
+   ry2LabelRight("RY2B_T_DPV",(totalProfit>0.0?"+":"")+ryMoney(totalProfit),298,317,amber,12,true);
    ry2Label("RY2B_T_TLL","TOTAL LOSS",22,354,gray,7,true);
-   ry2LabelRight("RY2B_T_DNV","-"+ryMoney(MathAbs(totalLoss)),306,350,amber,12,true);
+   ry2LabelRight("RY2B_T_DNV","-"+ryMoney(MathAbs(totalLoss)),298,350,amber,12,true);
    // --- SESSION (card 392..476)
    ry2Label("RY2B_T_CD","SESSION STATS",22,401,slate,8,true);
    ry2Label("RY2B_T_ESRV","Range "+DoubleToString(sessRange,statDigits)+"  |  High "+DoubleToString(sessHigh,statDigits)+"  |  Low "+DoubleToString(sessLow,statDigits),
@@ -1187,7 +1187,7 @@ void ryPanelRefresh(bool force=false){
    ry2Label("RY2B_T_EFLV",floatText,22,438,(floatingNet>0?green:(floatingNet<0?redTxt:navy)),12,true);
    // --- RUNNING LAYERS (card 482..634)
    ry2Label("RY2B_T_LTITLE","RUNNING LAYERS",22,491,slate,8,true);
-   ry2LabelRight("RY2B_T_LSUB","CURRENT SYMBOL",306,492,gray2,6,true);
+   ry2LabelRight("RY2B_T_LSUB","CURRENT SYMBOL",298,492,gray2,6,true);
    for(int s=0;s<5;s++){
       string txtName="RY2B_T_B"+IntegerToString(s);
       string rowTxt="";
