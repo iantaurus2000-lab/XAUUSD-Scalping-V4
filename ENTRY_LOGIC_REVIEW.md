@@ -831,3 +831,24 @@ owner pada #226), latar kartu/glow di-bake ke bitmap; teks dinamis via OBJ_LABEL
 - slice entry IDENTIK byte vs RAYYAN; braces 557/557.
 
 Build bump 234 -> 235.
+
+## 40. Build 236 — Panel kontrol Pro Light (dark navy) — ALGO ON/OFF + reset per ALGO ON — 2026-12-06
+
+Permintaan owner (2026-12-06): lanjut build EA; ganti LIVE -> ALGO ON/OFF; data di-reset
+kemudian/awal setiap ALGO ON (data akurat/baru saat algo aktif).
+
+- Aset v10 (prolight234/): panel_bg.bmp dark navy (grid 344x572 + captions + ghost rows),
+  row_fill.bmp dark teal, algo_on.bmp / algo_off.bmp (pill 80x24, baked text),
+  arc_00..arc_100.bmp (donut WINRATE, langkah 10%, background opaque = INSET cell, no alpha).
+- FLOAT & TICKET PEAK digabung 1 kotak 2 sel; SESSION 3 sel (RANGE/HIGH/LOW);
+  PRICE+SPREAD 2 sel; WINRATE = donut arc + teks; TOTAL PROFIT/LOSS 2 sel gold.
+- MARKET STRUCTURE: candle AKTUAL bar terakhir close per M15/H1/H4 (wick/body/open line,
+  hijau bullish/merah bearish) digambar via OBJ_RECTANGLE_LABEL; volume = histogram 14 bar
+  (tick volume, batang terakhir cyan) — BUKAN angka; bukan di-bake.
+- ALGO ON/OFF = TerminalInfoInteger(TERMINAL_TRADE_ALLOWED); pill bitmap diganti on/off.
+- EDGE OFF->ON (dan attach dengan algo ON): GV RY2B_ALGO_ANCHOR = now; GV RY2B_TICKET_PEAK
+  = floating sekarang; WINRATE/total P/L dihitung hanya deal sejak anchor (data baru).
+  FLOAT realtime; SESSION RANGE = server day M15 (market data, tidak di-reset).
+- TICKET PEAK = puncak tertinggi sesi (max floating gabungan posisi magic EA), sejak ALGO ON, GV.
+- LOCKED entry slice IDENTIK vs RAYYAN; braces 571/571; #resource 15 (CI copy BMP step tetap).
+Build bump 235 -> 236.
