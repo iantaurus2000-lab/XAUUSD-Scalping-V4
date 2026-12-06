@@ -498,3 +498,56 @@ EA tidak lagi melukis chart; template/warna yang dipilih user tidak dilawan.
 Slice entry IDENTIK; braces 512/512. CHART_FOREGROUND=false dipertahankan
 (bukan warna; menjaga garis BACK=true tetap tampak di belakang candle... —
 objek S/R RY2_SR_ tetap BACK=false/zorder 5000 di foreground).
+
+## 25. Revisi chart overlay (BELUM DI-BUILD) — 2026-12-06
+
+Perintah owner: tampilkan di MT5 garis ENTRY + TP1 + TP2 untuk SETIAP layer
+yang open; buat S/R dinamis M15 dan H1; JANGAN build sampai ada perintah;
+revisi ini masuk ke build terakhir berikutnya.
+
+REVISI 1 (per layer open):
+- Hitung nomor layer (posisi terbuka paling lama = L1) di powerUpdateTrailingTPChart.
+- Tag kanan ENTRY: "L1 BUY 5.00 +$239.60" (layer+side+lot+P/L, tanpa ticket).
+- Tag kanan SL/TP1/TP2: "SL L1 #ticket @harga" / "TP1 L1 @harga" / "TP2 L1 @harga FZN".
+- Garis ENTRY/SL/TP1/TP2: width 2, BACK=false, ZORDER 5000 (foreground).
+- TP1/TP2: OBJ_TEXT "TP1 35% RETRACEMENT" DIHAPUS; tag kanan jadi box (sama
+  seperti ENTRY/SL). powerRightChartPriceLabel() DIHAPUS.
+
+REVISI 2 (S/R dinamis M15 & H1):
+- rySwingLevels(): swing high/low terkonfirmasi (fractal 2-2), jendela rolling
+  (M15 48 bar ≈12 jam, H1 72 bar ≈3 hari), cache per-bar; fallback ke extreme
+  rolling bila fractal tidak ada.
+- M15: garis solid 2px; H1: garis DASH 2px; warna support biru / resistance
+  oranye; lines only (tanpa kotak nilai di kanan — aturan lama dihormati).
+- H4 tetap extreme rolling 60 bar (tidak diubah).
+
+STATUS: working tree saja, BELUM commit/push/build. Menunggu perintah owner.
+Slice entry IDENTIK; braces 522/522.
+
+## 26. Panel Pro Light (bitmap) #222 — 2026-12-06
+
+Perintah owner: lanjutkan proses build EA; terapkan SEMUA perubahan pending
+(revisi §25 + panel Pro Light yang diminta sebelumnya: mockup "Pro Light —
+terang & neon glass", opsi 2; RUNNING LAYERS di bagian bawah panel).
+
+IMPLEMENTASI (menggantikan grid flat RY2_P_*):
+- 14 aset PNG pre-render disimpan di mt5/Resources/prolight/ (panel_bg, header,
+  pill_live/pill_off, card_structure/winrate/profit/session/layers, cell_m15/h1/h4,
+  row_fill, row_empty) — teks statis (judul card, TOTAL PROFIT/LOSS, FLOATING P/L,
+  nama TF, label card) di-BAKE ke bitmap; glow/shadow/radius/glass mustahil native
+  di MT5, jadi semuanya ter-render di asset.
+- Panel digambar via #resource + OBJ_BITMAP_LABEL (ry2Bitmap, ZORDER 10040);
+  teks dinamis (symbol, harga besar navy, spread, nilai struktur M15/H1/H4,
+  winrate+WIN/LOSS, total profit/loss, range+high+low sesi, floating P/L, baris
+  L1..L5) via OBJ_LABEL/OBJ_LABEL-right (ry2Label/ry2LabelRight, ZORDER 10050,
+  Arial Black / Arial Bold); posisi di-anchor ke koordinat asset.
+- Bottom = RUNNING LAYERS (wajib): L1..L5; layer aktif = pill cyan (row_fill)
+  + teks Entry/SL; layer kosong = ghost (row_empty, abu).
+- Wipe sekali per attach & deinit: RY2_P_, RY2B_* (OBJ_BITMAP_LABEL/OBJ_LABEL).
+- slice entry TIDAK berubah; braces 520/520.
+- CATATAN BUILD: CI (rayyan-build.yml) HANYA menyalin .mq5 ke Experts\; step
+  compile diubah agar ikut menyalin mt5/Resources/prolight\*.png ke
+  Experts\prolight\*.png (path #resource relatif ke file sumber). Perubahan
+  path resources WAJIB ikut di build berikutnya.
+
+Slice entry IDENTIK (byte compare vs /tmp/ea_pre222.mq5); braces 520/520.
