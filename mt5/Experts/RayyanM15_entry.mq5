@@ -627,7 +627,7 @@ void powerCaptureEntryCandle(ulong deal){
    string stamp=TimeToString(when,TIME_DATE|TIME_MINUTES|TIME_SECONDS);
    StringReplace(stamp,".",""); StringReplace(stamp,":",""); StringReplace(stamp," ","_");
    string safeSymbol=symbol; StringReplace(safeSymbol,".","_");
-   string imagePath=POWERFULL_REPORT_DIR+"\\ENTRY_"+safeSymbol+"_"+stamp+"_"+(string)deal+".png";
+   string imagePath=POWERFULL_REPORT_DIR+"\\ENTRY_"+safeSymbol+"_"+stamp+"_"+(string)deal+".bmp";
    long chart=0;
    // Capture only a chart that actually displays this traded symbol on M5.
    for(long candidate=ChartFirst();candidate>=0;candidate=ChartNext(candidate)){
@@ -637,7 +637,7 @@ void powerCaptureEntryCandle(ulong deal){
    string shotState="NO_MATCHING_M5_CHART";
    if(chart>0){
       ResetLastError();
-      string sessionImage=powerSessionPath(positionId,"SCREENSHOTS\\ENTRY_"+safeSymbol+"_"+stamp+"_"+(string)deal+".png");
+      string sessionImage=powerSessionPath(positionId,"SCREENSHOTS\\ENTRY_"+safeSymbol+"_"+stamp+"_"+(string)deal+".bmp");
       shot=ChartScreenShot(chart,sessionImage,1280,720,ALIGN_RIGHT);
       imagePath=sessionImage;
       shotState=(shot?"SAVED":"FAILED_"+IntegerToString(GetLastError()));
@@ -866,20 +866,20 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 
 #define RY2_PANEL_PREFIX "RY2_P_"
 #define RY2_SR_PREFIX "RY2_SR_"
-#resource "prolight\\header.png"
-#resource "prolight\\pill_live.png"
-#resource "prolight\\pill_off.png"
-#resource "prolight\\card_structure.png"
-#resource "prolight\\card_winrate.png"
-#resource "prolight\\card_profit.png"
-#resource "prolight\\card_session.png"
-#resource "prolight\\card_layers.png"
-#resource "prolight\\cell_m15.png"
-#resource "prolight\\cell_h1.png"
-#resource "prolight\\cell_h4.png"
-#resource "prolight\\row_fill.png"
-#resource "prolight\\row_empty.png"
-#resource "prolight\\panel_bg.png"
+#resource "prolight\\header.bmp"
+#resource "prolight\\pill_live.bmp"
+#resource "prolight\\pill_off.bmp"
+#resource "prolight\\card_structure.bmp"
+#resource "prolight\\card_winrate.bmp"
+#resource "prolight\\card_profit.bmp"
+#resource "prolight\\card_session.bmp"
+#resource "prolight\\card_layers.bmp"
+#resource "prolight\\cell_m15.bmp"
+#resource "prolight\\cell_h1.bmp"
+#resource "prolight\\cell_h4.bmp"
+#resource "prolight\\row_fill.bmp"
+#resource "prolight\\row_empty.bmp"
+#resource "prolight\\panel_bg.bmp"
 uint ryPanelLastMs=0;
 bool ryPanelNeedsRefresh=true;
 datetime ryPanelStructureBar[3];
@@ -1049,8 +1049,12 @@ int ryPanelSwing(string symbol,ENUM_TIMEFRAMES tf,int tfIndex){
    return ryPanelStructureValue[tfIndex];
 }
 void ry2Bitmap(string name,string resource,int x,int y){
-   if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_BITMAP_LABEL,0,0,0))return;
-   ObjectSetString(0,name,OBJPROP_BMPFILE,resource);
+   if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_BITMAP_LABEL,0,0,0)){
+      Print("RAYYAN PANEL: gagal buat OBJ_BITMAP_LABEL "+name+" err=",GetLastError());
+      return;
+   }
+   if(!ObjectSetString(0,name,OBJPROP_BMPFILE,resource))
+      Print("RAYYAN PANEL: gagal bind bitmap "+resource+" object="+name+" err=",GetLastError());
    ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
    ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
    ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
@@ -1136,20 +1140,20 @@ void ryPanelRefresh(bool force=false){
    int m15Swing=ryPanelSwing(symbol,PERIOD_M15,0);
    color navy=C'16,24,40',gray=C'102,112,133',gray2=C'152,162,179';
    color green=C'22,163,74',redTxt=C'239,68,68',bearSoft=C'248,113,113',amber=C'217,119,6',bullGreen=C'22,163,74';
-   ry2Bitmap("RY2B_BG","::prolight\\panel_bg.png",4,2);
+   ry2Bitmap("RY2B_BG","::prolight\\panel_bg.bmp",4,2);
    // ===== bitmap chrome (cards, pill, header) — dibuat sekali, tidak digambar ulang tiap detik
-   ry2Bitmap("RY2B_HEADER","::prolight\\header.png",26,10);
-   ry2Bitmap("RY2B_PILL",(algoOn?"::prolight\\pill_live.png":"::prolight\\pill_off.png"),230,6);
-   ry2Bitmap("RY2B_CA","::prolight\\card_structure.png",2,52);
-   ry2Bitmap("RY2B_CB","::prolight\\card_winrate.png",2,122);
-   ry2Bitmap("RY2B_CC","::prolight\\card_profit.png",2,170);
-   ry2Bitmap("RY2B_CD","::prolight\\card_session.png",2,242);
-   ry2Bitmap("RY2B_CE","::prolight\\card_layers.png",2,322);
-   ry2Bitmap("RY2B_CELL0","::prolight\\cell_m15.png",28,100);
-   ry2Bitmap("RY2B_CELL1","::prolight\\cell_h1.png",124,100);
-   ry2Bitmap("RY2B_CELL2","::prolight\\cell_h4.png",220,100);
+   ry2Bitmap("RY2B_HEADER","::prolight\\header.bmp",26,10);
+   ry2Bitmap("RY2B_PILL",(algoOn?"::prolight\\pill_live.bmp":"::prolight\\pill_off.bmp"),230,6);
+   ry2Bitmap("RY2B_CA","::prolight\\card_structure.bmp",2,52);
+   ry2Bitmap("RY2B_CB","::prolight\\card_winrate.bmp",2,122);
+   ry2Bitmap("RY2B_CC","::prolight\\card_profit.bmp",2,170);
+   ry2Bitmap("RY2B_CD","::prolight\\card_session.bmp",2,242);
+   ry2Bitmap("RY2B_CE","::prolight\\card_layers.bmp",2,322);
+   ry2Bitmap("RY2B_CELL0","::prolight\\cell_m15.bmp",28,100);
+   ry2Bitmap("RY2B_CELL1","::prolight\\cell_h1.bmp",124,100);
+   ry2Bitmap("RY2B_CELL2","::prolight\\cell_h4.bmp",220,100);
    for(int rs=0;rs<5;rs++)
-      ry2Bitmap("RY2B_ROW"+IntegerToString(rs),(rs<layerCount?"::prolight\\row_fill.png":"::prolight\\row_empty.png"),30,382+rs*26);
+      ry2Bitmap("RY2B_ROW"+IntegerToString(rs),(rs<layerCount?"::prolight\\row_fill.bmp":"::prolight\\row_empty.bmp"),30,382+rs*26);
    // ===== dynamic text
    ry2Label("RY2B_T_SYM",symbol,26,34,gray,9);
    ry2Label("RY2B_T_PX",priceText,24,48,navy,20,true);
@@ -1788,7 +1792,7 @@ void uploadChartSnapshot(){
    // while the visual mirror refreshes at a lighter cadence.
    if(GetTickCount()-lastScreenshotTick<2500) return;
    lastScreenshotTick=GetTickCount();
-   string filename="rayyan_mt5_chart.png";
+   string filename="rayyan_mt5_chart.bmp";
    ResetLastError();
    if(!ChartScreenShot(0,filename,1000,500,ALIGN_RIGHT)){
       Print("RAYYAN CHART SCREENSHOT FAILED err=",GetLastError()); return;

@@ -608,3 +608,27 @@ Braces 520/520.
 Dari pratinjau #224: angka winrate 16px (y=153) menabrak judul kartu WINRATE
 (baked asset, ~y=151). Koord Y digeser: angka 153->159, WIN/LOSS 162->166.
 Tidak ada perubahan lain; slice entry IDENTIK; braces 520/520.
+
+## 30. Bitmap BMP + diagnostik #226 — 2026-12-06
+
+Owner (screenshot MT5 H1): panel MASIH tanpa background — teks dark navy tidak
+   terbaca di chart hitam (sheet putih tidak render), kotak outline merah
+   = placeholder OBJ_BITMAP_LABEL gagal bind resource.
+
+ROOT CAUSE #2: dokumentasi MQL5 — resource sederhana dijamin untuk BMP/WAV;
+   PNG tidak dijamin (docs menyebut &quot;unknown resource type&quot; untuk tipe
+   selain BMP/WAV; build baru sering menerimanya, build terminal MT5 user ini
+   tidak me-render PNG → semua 14 bitmap gagal). Selain itu compile 224/225
+   &quot;0 errors 0 warnings&quot; tapi runtime tetap gagal — kesalahan tidak
+   tertangkap CI karena CI hanya compile, tidak menjalankan chart. FIX:
+   - 14 aset dikonversi PNG -> 32bpp BMP (BGRA, bottom-up BI_RGB), embed via
+     #resource "prolight\\*.bmp" + OBJPROP_BMPFILE "::prolight\\*.bmp".
+   - ry2Bitmap menambahkan diagnostik: Print gagal create/bind + GetLastError.
+   - CI menyalin *.bmp (bukan *.png) ke Experts\prolight di data profile.
+   - Catatan owner: teks navy pada sheet putih yang tidak render tampak hilang
+     semua di chart hitam — normal, akan terbaca setelah bitmap tampil.
+Jika setelah #226 masih gagal, buka tab Experts di terminal: cari
+   "RAYYAN PANEL:" — error code menyatakan persis apa yang gagal.
+
+Build di-bump 225 -> 226. Slice entry IDENTIK (byte compare vs HEAD).
+Braces 520/520.
