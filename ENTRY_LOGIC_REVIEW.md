@@ -674,7 +674,7 @@ Root cause #3 (dari screenshot owner di MT5, BTCUSDDm H1):
 Layout dibangun ulang (grid pasti, semua teks OBJ_LABEL + font Arial Black):
 - Panel BG 316x644: strip navy brand baked (RAYYAN / POWERFULL) + divider.
 - Kartu (plain, assets baru): x=10 w=296; MARKET y124 h92 (sel 86x32 x3,
-  label TF kecil + status 9pt ASEMBER?? bold) / WIN RATE y222 h66 /
+  label TF kecil + status 9pt bold) / WIN RATE y222 h66 /
   PROFIT-LOSS y294 h92 (separator 1px baked, label TOTAL PROFIT/LOSS kecil
   abu + value amber 12pt kanan) / SESSION y392 h84 / RUNNING LAYERS y482 h152.
 - Row layer 272x20, teks 7pt ASCII saja ("->" dan "•" dihapus; hanya "|").
