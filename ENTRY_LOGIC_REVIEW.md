@@ -632,3 +632,26 @@ Jika setelah #226 masih gagal, buka tab Experts di terminal: cari
 
 Build di-bump 225 -> 226. Slice entry IDENTIK (byte compare vs HEAD).
 Braces 520/520.
+
+## 31. Panel NATIVE Flat Light #227 — 2026-12-06
+
+Owner (screenshot MT5 H1 + contoh script "RAYYAN panel UI mockup"):
+- "hilangkan bayang neon glass" → semua aset BMP/PNG glass+glow+shadow DIHAPUS.
+- "setiap kotak di buat tegas agar nampak" → panel digambar NATIVE dengan
+  OBJ_RECTANGLE_LABEL: bg kartu putih (C'255,255,255') border C'222,226,231',
+  bg panel C'244,246,248' border C'218,222,227', sel TF tegas,
+  shadow = 1px kotak rata C'228,231,235' (BUKAN glow/blur).
+- "tulisan di buat bold agar nampak" → semua teks panel font "Arial Black".
+- "panel tidak berada di lapisan atas; garis S/R menutupi panel" → z-order
+  panel: BG 2147483200 < shadow 2147483300 < card/sel/pill/separator
+  2147483400 < label 2147483600 — MENGALAHKAN garis S/R & ENTRY/SL/TP/H4
+  (5000); hanya tag kanan tepi (2147483647) yang di atas panel (di luar area).
+- Layout persis contoh owner: HEADER(292x59), MARKET(276x62), WINRATE(276x42),
+  PL(276x64), SESSION(276x74), LAYERS(276x184) di bg panel 308x540.
+- File aset mt5/Resources/prolight (14 BMP) DIHAPUS dari repo & CI; CI tidak
+  lagi menyalin aset. Data profile compile dipertahankan (tidak berbahaya).
+- Sumber kebenaran baru: NATIVE — tidak ada lagi kegagalan bind resource.
+- Wipe RY2B_* dipertahankan (attach/deinit) = migrasi mulus dari bitmap panel.
+
+Build di-bump 226 -> 227. Slice entry IDENTIK (byte compare vs HEAD).
+Braces 522/522.

@@ -21,7 +21,7 @@ on:
       ea_build_number:
         description: 'Nomor revisi EA (bukan nomor run GitHub Actions)'
         required: true
-        default: '226'
+        default: '227'
         type: string
 
 permissions:
@@ -226,12 +226,7 @@ jobs:
           $source = (Resolve-Path 'mt5/Experts/RayyanM15_entry.mq5').Path
           $terminalSource = Join-Path $experts 'RayyanM15_entry.mq5'
           Copy-Item $source $terminalSource -Force
-          $assetSrc = (Resolve-Path 'mt5/Resources/prolight').Path
-          $assetDst = Join-Path $experts 'prolight'
-          New-Item -ItemType Directory -Force -Path $assetDst | Out-Null
-          Copy-Item (Join-Path $assetSrc '*.bmp') $assetDst -Force
-          $copied = (Get-ChildItem $assetDst -File | Measure-Object).Count
-          Write-Host "::notice::prolight assets copied to ${assetDst}: $copied bmp"
+          # Panel = native OBJ_RECTANGLE_LABEL + OBJ_LABEL; tidak ada file aset eksternal.
           $log = Join-Path $env:RUNNER_TEMP 'RayyanM15_entry-compile.log'
           Remove-Item $log -Force -ErrorAction SilentlyContinue
           $args = "/compile:`"$terminalSource`" /log:`"$log`""
@@ -271,7 +266,7 @@ jobs:
       - name: Create concise RAYYAN_REPORT and EA package
         shell: pwsh
         env:
-          EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '226' }}
+          EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '227' }}
         run: |
           $eaBuild = "$env:EA_BUILD_NUMBER".Trim()
           if ($eaBuild -notmatch '^[0-9]+$') { throw "Invalid EA build number: $eaBuild" }
@@ -311,7 +306,7 @@ jobs:
       - name: Upload M15 EA package only
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ format('RAYYAN-M15-ENTRY-EA-BUILD-{0}', inputs.ea_build_number || '226') }}
+          name: ${{ format('RAYYAN-M15-ENTRY-EA-BUILD-{0}', inputs.ea_build_number || '227') }}
           path: build/ea/*
           if-no-files-found: error
           retention-days: 14
