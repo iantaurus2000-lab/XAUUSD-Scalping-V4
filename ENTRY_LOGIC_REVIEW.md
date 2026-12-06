@@ -701,3 +701,28 @@ Kroscek hasil #229 (audit numerik layout, PIL AABB vs asset/kartu):
 - Verifikasi teknis: slice entry IDENTIK vs origin/RAYYAN; braces 522/522.
 
 Build bump 229 -> 230.
+
+## 35. Build 231 — panel kontrol DIHAPUS + background chart hitam (default MT5) — 2026-12-06
+
+Permintaan owner:
+"hapus panel kontrol dan background chart mt5 kembalikan ke tampilan default
+mt5 yang bewarna hitam."
+
+- Panel kontrol dihapus total dari EA: resources prolight (13 BMP) + aset
+  folder dihapus; fungsi ry2Bitmap/ry2Label/ry2LabelRight dihapus;
+  ryPanelRefresh/ryPanelStats/ryPanelRange/ryPanelSwing/ryMoney dihapus;
+  panggilan timer & forward decl dibersihkan (-13.8 KB).
+- Sisa objek panel build <=230 disapu sekali per attach (OnInit:
+  ControllersDeleteAll RY2B_ / RY2_P_ / RAYYAN_DASH_) — detach lama juga
+  menyapu (OnDeinit).
+- Background chart dipaksa kembali ke default MT5 berlatar HITAM:
+  CHART_COLOR_BACKGROUND=clrBlack, CHART_COLOR_FOREGROUND=clrLime,
+  CHART_COLOR_GRID=clrDimGray (dinyalakan SETELAH ChartApplyTemplate).
+  Candle TETAP mengikuti template (EA tidak override warna candle).
+- Garis S/R + tag harga skala kanan TETAP ADA (tidak disentuh): S/R =
+  OBJ_HLINE BACK=true (di latar), tag kanan tetap front (di luar chart).
+- Urutan lapisan (ingat): chart default hitam -> garis S/R di LATAR
+  (OBJPROP_BACK=true) -> candle -> tag harga skala kanan (foreground).
+  Panel dibangun ulang NANTI di tahap berikutnya (owner: 'tunggu perintah saya').
+
+Build bump 230 -> 231. Slice entry IDENTIK; braces 489/489.
