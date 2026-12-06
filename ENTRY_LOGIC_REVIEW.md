@@ -632,3 +632,28 @@ Jika setelah #226 masih gagal, buka tab Experts di terminal: cari
 
 Build di-bump 225 -> 226. Slice entry IDENTIK (byte compare vs HEAD).
 Braces 520/520.
+
+## 32. Build 227 dihapus + build 228 (perbaikan panel #226) — 2026-12-06
+
+Permintaan owner (Bahasa Indonesia, lugas):
+- "hapus build #227 dari github" -> artifact 15981908873 DIHAPUS; workflow run
+  47637794393 DIHAPUS; kode native panel di-revert via PR #47 (RAYYAN kembali
+  ke keadaan bitmap #226 = commit revert 1fdee4b).
+- "kita lanjutkan perbaikan #226" -> perbaikan berikut DI ATAS bitmap #226:
+
+1. Garis S/R, Entry, TP1, TP2, SL (z=5000) TIDAK LAGI menutupi panel:
+   z-order OBJ_BITMAP_LABEL panel 10040 -> 2147483400,
+   OBJ_LABEL teks panel 10050 -> 2147483600 (di bawah tag tepi kanan 2147483647).
+2. Semua teks panel (termasuk ukuran kecil 6-9pt) memakai font "Arial Black".
+3. Setiap kotak dibuat FLAT + tegas per kolom (assets di-REGENERATE 32bpp BMP
+   + alpha, DejaVuSans-Bold): panel BG border slate 2px; kartu putih border
+   #8B99AB 2px radius 10px; judul baked tegas (MARKET STRUCTURE / WIN RATE /
+   PROFIT-LOSS / SESSION STATS / RUNNING LAYERS); sel TF tegas fill
+   #ECEFF4 border slate; baris layer row_fill #D7F6FD border #0891B2 /
+   row_empty putih border #C7CFD9; pill LIVE hijau tegas / OFF amber.
+   Sudut rounded-rect di luar alpha=0 (tanpa kotak hitam).
+4. Posisi value amber TOTAL PROFIT (y 213->202) & TOTAL LOSS (y 233->224)
+   diselaraskan dengan label baked (rel 32/54).
+
+Build di-bump 226 -> 228 (227 tidak dipakai karena dihapus). Slice entry
+IDENTIK (byte compare vs HEAD). Braces 521/521.
