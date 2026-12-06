@@ -451,3 +451,36 @@ CATATAN: screenshot owner menampilkan desain kartu hijau/merah LAMA (pre-217)
 lain. Wajib verifikasi file yang diattach = build terbaru dari artifact.
 
 Slice entry IDENTIK; braces 520/520.
+
+## 23. Rombak Total dari Akar + Rebuild RY2 #220
+
+Owner 2026-12-06: "bangun ulang, hapus semua file panel kontrol dan support
+dan resisten, sampai ke akar" (form konfirmasi dilewati — dikerjakan dengan
+judgment konservatif: TIDAK menyentuh file EA lain yang direferensikan CI;
+rombakan total terjadi di dalam EA utama).
+
+DIHAPUS (RayyanM15_entry.mq5):
+- Seluruh panel lama: powerDashboard{Label,Box,Delete,Stats,DirectionText,
+  CachedSwingStructure,SessionRange,FormatMoney,LabelRight,Refresh} + globals
+  stats cache + override invalidation (OnTick deal handler & 3 situs lain).
+- Seluruh S/R lama: RAYYAN8_SR_* (updateSR/drawLevel/onSR/SRLookbackBars),
+  RAYYAN_SR2_* + powerRecentExtremeLevels, M15 extreme tags
+  (RAYYAN_RIGHT_PRICE_M15_*_LINE).
+- applyAll() kini hanya ChartRedraw; RAYYAN_DYNAMIC_SR_ purge dihapus dari
+  refresh-path, dipindah ke wipe on-demand + OnDeinit wipe menyeluruh.
+
+DIBANGUN ULANG dari nol (nama objek baru, tidak mewarisi objek lama):
+- Panel flat grid RY2_P_* (BOX A..E + header + LIVE) — spesifikasi = mockup
+  panel_mockup_v3_sederhana.png; wipe sekali per attach (RAYYAN_DASH_ + RY2_P_).
+- S/R RY2_SR_{M15,H1,H4}_{S,R} OBJ_HLINE saja (lines only) + M15 guide lines
+  RY2_M15_HI/LO; legacy wipe sekali per attach; OnDeinit menghapus SEMUA objek
+  panel/S/R (RAYYAN_DASH_, RY2_*, RAYYAN8_SR_*, RAYYAN_SR2_*, dst).
+- Tidak ada kotak nilai S/R di tepi kanan (sebelumnya sudah dihapus #211/#216).
+
+CATATAN JUJUR: screenshot owner 2026-12-06 menampilkan desain LAMA (kartu
+hijau/merah, panel navy, lebar ~150px) → chart tsb menjalankan .ex5 BASI atau
+EA RAYYAN lain; build #217–#219 tidak pernah memakai desain itu. File EA lain
+di repo (RayyanD1Standalone*, Rayyan4GatewayEA) DIPERTAHANKAN karena dirujuk
+workflow CI artifact.
+
+Slice entry IDENTIK (byte compare vs /tmp/ea_pre220.mq5); braces 512/512.
