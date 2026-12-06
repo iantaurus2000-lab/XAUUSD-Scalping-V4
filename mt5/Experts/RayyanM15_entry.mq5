@@ -862,52 +862,176 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 
 #define RY2_PANEL_PREFIX "RY2_P_"
 #define RY2_SR_PREFIX "RY2_SR_"
-void powerRightChartPriceBox(string name,string value,double price,color clr){
-   if(price<=0.0){ObjectDelete(0,name+"_BOX");ObjectDelete(0,name+"_TEXT");return;}
+int powerRightChartPriceBox(string name,string value,double price,color clr,color textClr=clrWhite){
+   if(price<=0.0){ObjectDelete(0,name+"_BOX");ObjectDelete(0,name+"_TEXT");return 0;}
    datetime labelTime=iTime(_Symbol,PERIOD_CURRENT,0);
    if(labelTime<=0)labelTime=TimeCurrent();
    int chartX=0,chartY=0;
    if(!ChartTimePriceToXY(0,0,labelTime,price,chartX,chartY)){
-      ObjectDelete(0,name+"_BOX");ObjectDelete(0,name+"_TEXT");return;
+      ObjectDelete(0,name+"_BOX");ObjectDelete(0,name+"_TEXT");return 0;
    }
    int chartHeight=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
    if(chartY<0||chartY>=chartHeight){
-      ObjectDelete(0,name+"_BOX");ObjectDelete(0,name+"_TEXT");return;
+      ObjectDelete(0,name+"_BOX");ObjectDelete(0,name+"_TEXT");return 0;
    }
    int y=MathMax(1,MathMin(chartHeight-22,chartY-10));
+   int textW=(int)(StringLen(value)*6.0);
+   int boxW=(int)MathMax(64.0,StringLen(value)*6.6+16.0);
    string boxName=name+"_BOX",textName=name+"_TEXT";
-   if(ObjectFind(0,boxName)<0&&!ObjectCreate(0,boxName,OBJ_RECTANGLE_LABEL,0,0,0))return;
+   if(ObjectFind(0,boxName)<0&&!ObjectCreate(0,boxName,OBJ_RECTANGLE_LABEL,0,0,0))return 0;
    ObjectSetInteger(0,boxName,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
    ObjectSetInteger(0,boxName,OBJPROP_XDISTANCE,5);
    ObjectSetInteger(0,boxName,OBJPROP_YDISTANCE,y);
-   ObjectSetInteger(0,boxName,OBJPROP_XSIZE,154);
+   ObjectSetInteger(0,boxName,OBJPROP_XSIZE,boxW);
    ObjectSetInteger(0,boxName,OBJPROP_YSIZE,21);
    ObjectSetInteger(0,boxName,OBJPROP_BGCOLOR,clr);
    ObjectSetInteger(0,boxName,OBJPROP_COLOR,clr);
    ObjectSetInteger(0,boxName,OBJPROP_BORDER_TYPE,BORDER_FLAT);
-   // Keep the price box in the chart foreground so the MT5 price-scale layer
-   // cannot paint over it. Preserve its right-edge/price-scale position.
-   ChartSetInteger(0,CHART_FOREGROUND,false);
    ObjectSetInteger(0,boxName,OBJPROP_BACK,false);
    ObjectSetInteger(0,boxName,OBJPROP_ZORDER,2147483647);
    ObjectSetInteger(0,boxName,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,boxName,OBJPROP_SELECTED,false);
    ObjectSetInteger(0,boxName,OBJPROP_HIDDEN,true);
-   if(ObjectFind(0,textName)<0&&!ObjectCreate(0,textName,OBJ_LABEL,0,0,0))return;
+   if(ObjectFind(0,textName)<0&&!ObjectCreate(0,textName,OBJ_LABEL,0,0,0))return 0;
    ObjectSetInteger(0,textName,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
    ObjectSetInteger(0,textName,OBJPROP_ANCHOR,ANCHOR_RIGHT_UPPER);
-   ObjectSetInteger(0,textName,OBJPROP_XDISTANCE,11);
-   ObjectSetInteger(0,textName,OBJPROP_YDISTANCE,y+3);
-   ObjectSetInteger(0,textName,OBJPROP_COLOR,clrWhite);
+   ObjectSetInteger(0,textName,OBJPROP_XDISTANCE,5+(boxW+textW)/2);
+   ObjectSetInteger(0,textName,OBJPROP_YDISTANCE,y+4);
+   ObjectSetInteger(0,textName,OBJPROP_COLOR,textClr);
    ObjectSetInteger(0,textName,OBJPROP_FONTSIZE,8);
-   ObjectSetString(0,textName,OBJPROP_FONT,"Arial Bold");
+   ObjectSetString(0,textName,OBJPROP_FONT,"Arial Black");
    ObjectSetString(0,textName,OBJPROP_TEXT,value);
    ObjectSetInteger(0,textName,OBJPROP_BACK,false);
    ObjectSetInteger(0,textName,OBJPROP_ZORDER,2147483647);
-   ChartRedraw(0);
    ObjectSetInteger(0,textName,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,textName,OBJPROP_SELECTED,false);
    ObjectSetInteger(0,textName,OBJPROP_HIDDEN,true);
+   return boxW;
+}
+// ===== Build 232: info box lot + P/L proyeksi + tombol × (tutup posisi) =====
+string ryMoneyLite(double value){
+   double a=MathAbs(value);
+   long whole=(long)MathFloor(a+1e-9);
+   int cents=(int)MathRound((a-(double)whole)*100.0);
+   if(cents>=100){whole+=1;cents-=100;}
+   string ws=IntegerToString(whole);
+   string g="";
+   for(int i=0;i<(int)StringLen(ws);i++){
+      g+=StringSubstr(ws,i,1);
+      int rem=(int)StringLen(ws)-i-1;
+      if(rem>0&&rem%3==0)g+=",";
+   }
+   return (value<0.0?"-":"+")+"$"+g+"."+(cents<10?"0":"")+IntegerToString(cents);
+}
+void ryInfoBoxDraw(string base,double price,color clr,string text,color textClr,string &keepNames[],int &keepCount){
+   datetime labelTime=iTime(_Symbol,PERIOD_CURRENT,0);
+   if(labelTime<=0)labelTime=TimeCurrent();
+   int chartX=0,chartY=0;
+   if(!ChartTimePriceToXY(0,0,labelTime,price,chartX,chartY))return;
+   int chartHeight=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
+   if(chartY<0||chartY>=chartHeight)return;
+   int y=MathMax(1,MathMin(chartHeight-22,chartY-10));
+   int priceW=(int)MathMax(64.0,StringLen(DoubleToString(price,(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS)))*6.6+16.0);
+   int textW=(int)(StringLen(text)*8.2);
+   int infoW=textW+30;
+   int xInfoRight=5+priceW+6+infoW;
+   string ib=base+"_IBOX",lb=base+"_LBL",bt=base+"_BTN";
+   if(ObjectFind(0,ib)<0&&!ObjectCreate(0,ib,OBJ_RECTANGLE_LABEL,0,0,0))return;
+   ObjectSetInteger(0,ib,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
+   ObjectSetInteger(0,ib,OBJPROP_XDISTANCE,xInfoRight);
+   ObjectSetInteger(0,ib,OBJPROP_YDISTANCE,y);
+   ObjectSetInteger(0,ib,OBJPROP_XSIZE,infoW);
+   ObjectSetInteger(0,ib,OBJPROP_YSIZE,20);
+   ObjectSetInteger(0,ib,OBJPROP_BGCOLOR,clr);
+   ObjectSetInteger(0,ib,OBJPROP_COLOR,clr);
+   ObjectSetInteger(0,ib,OBJPROP_BORDER_TYPE,BORDER_FLAT);
+   ObjectSetInteger(0,ib,OBJPROP_BACK,false);
+   ObjectSetInteger(0,ib,OBJPROP_ZORDER,2147483647);
+   ObjectSetInteger(0,ib,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,ib,OBJPROP_SELECTED,false);
+   ObjectSetInteger(0,ib,OBJPROP_HIDDEN,true);
+   if(ObjectFind(0,lb)<0&&!ObjectCreate(0,lb,OBJ_LABEL,0,0,0))return;
+   ObjectSetInteger(0,lb,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
+   ObjectSetString(0,lb,OBJPROP_ANCHOR,ANCHOR_RIGHT_UPPER);
+   ObjectSetInteger(0,lb,OBJPROP_XDISTANCE,xInfoRight-24);
+   ObjectSetInteger(0,lb,OBJPROP_YDISTANCE,y+4);
+   ObjectSetInteger(0,lb,OBJPROP_COLOR,textClr);
+   ObjectSetInteger(0,lb,OBJPROP_FONTSIZE,8);
+   ObjectSetString(0,lb,OBJPROP_FONT,"Arial Black");
+   ObjectSetString(0,lb,OBJPROP_TEXT,text);
+   ObjectSetInteger(0,lb,OBJPROP_BACK,false);
+   ObjectSetInteger(0,lb,OBJPROP_ZORDER,2147483647);
+   ObjectSetInteger(0,lb,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,lb,OBJPROP_SELECTED,false);
+   ObjectSetInteger(0,lb,OBJPROP_HIDDEN,true);
+   if(ObjectFind(0,bt)<0&&!ObjectCreate(0,bt,OBJ_BUTTON,0,0,0))return;
+   ObjectSetInteger(0,bt,OBJPROP_CORNER,CORNER_RIGHT_UPPER);
+   ObjectSetInteger(0,bt,OBJPROP_XDISTANCE,xInfoRight-20);
+   ObjectSetInteger(0,bt,OBJPROP_YDISTANCE,y+1);
+   ObjectSetInteger(0,bt,OBJPROP_XSIZE,18);
+   ObjectSetInteger(0,bt,OBJPROP_YSIZE,18);
+   ObjectSetInteger(0,bt,OBJPROP_BGCOLOR,clr);
+   ObjectSetInteger(0,bt,OBJPROP_COLOR,textClr);
+   ObjectSetInteger(0,bt,OBJPROP_BORDER_TYPE,BORDER_FLAT);
+   ObjectSetInteger(0,bt,OBJPROP_FONTSIZE,11);
+   ObjectSetString(0,bt,OBJPROP_FONT,"Arial Black");
+   ObjectSetString(0,bt,OBJPROP_TEXT,"×");
+   ObjectSetInteger(0,bt,OBJPROP_STATE,false);
+   ObjectSetInteger(0,bt,OBJPROP_BACK,false);
+   ObjectSetInteger(0,bt,OBJPROP_ZORDER,2147483647);
+   ObjectSetInteger(0,bt,OBJPROP_SELECTABLE,true);
+   ObjectSetInteger(0,bt,OBJPROP_HIDDEN,false);
+   ObjectSetString(0,bt,OBJPROP_TOOLTIP,"Tutup posisi");
+   ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=ib;
+   ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=lb;
+   ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=bt;
+}
+void ryStackRightBoxes(){
+   string suf[5]={"_IBOX","_LBL","_BTN","_BOX","_TEXT"};
+   string unitBase[]; int unitY[]; int unitCount=0;
+   int total=ObjectsTotal(0,0,-1);
+   for(int i=total-1;i>=0;i--){
+      string nm=ObjectName(0,i,0,-1);
+      if(StringFind(nm,"RAYYAN_RIGHT_PRICE_")!=0)continue;
+      if(StringFind(nm,"_LINE")>=0)continue;
+      string base="";
+      for(int k=0;k<5;k++){
+         int sl=(int)StringLen(suf[k]); int p=(int)StringLen(nm)-sl;
+         if(p>0&&StringSubstr(nm,p)==suf[k]){base=StringSubstr(nm,0,p);break;}
+      }
+      if(StringLen(base)==0)continue;
+      int idx=-1;
+      for(int q=0;q<unitCount;q++)if(unitBase[q]==base){idx=q;break;}
+      if(idx<0){
+         idx=unitCount;
+         ArrayResize(unitBase,unitCount+1); ArrayResize(unitY,unitCount+1);
+         unitBase[idx]=base; unitY[idx]=(int)ObjectGetInteger(0,nm,OBJPROP_YDISTANCE);
+         unitCount++;
+      }
+   }
+   if(unitCount==0)return;
+   for(int a=0;a<unitCount-1;a++)for(int b=a+1;b<unitCount;b++)
+      if(unitY[b]<unitY[a]){int ty=unitY[a];unitY[a]=unitY[b];unitY[b]=ty;string tb=unitBase[a];unitBase[a]=unitBase[b];unitBase[b]=tb;}
+   int chartH=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
+   int prev=0;
+   for(int a=0;a<unitCount;a++){
+      if(a==0)unitY[a]=MathMax(1,unitY[a]);else unitY[a]=MathMax(unitY[a],prev+23);
+      prev=unitY[a];
+   }
+   if(unitY[unitCount-1]>chartH-22){
+      int sh=unitY[unitCount-1]-(chartH-22);
+      for(int a=0;a<unitCount;a++)unitY[a]=MathMax(1,unitY[a]-sh);
+   }
+   for(int a=0;a<unitCount;a++){
+      string base=unitBase[a]; int ny=unitY[a];
+      for(int k=0;k<5;k++){
+         string nm=base+suf[k];
+         int sl=(int)StringLen(suf[k]);
+         int off=(suf[k]=="_LBL"?4:(suf[k]=="_BTN"?1:(suf[k]=="_TEXT"?3:0)));
+         if(ObjectFind(0,nm)<0)continue;
+         ObjectSetInteger(0,nm,OBJPROP_YDISTANCE,ny+off);
+      }
+   }
 }
 // Build 209 (owner directive): every right-axis price tag gets a full-width
 // horizontal line in the tag color, matching the owner-approved mockup.
@@ -1000,7 +1124,7 @@ void ryChartSRDraw(string symbol,string &keepNames[],int &keepCount){
       }
       rySrWiped=true;
    }
-   color supColor=C'37,99,235',resColor=C'234,88,12';
+   color supColor=C'47,107,255',resColor=C'255,139,0'; // palet screenshot: support biru, resistance oranye
    // --- M15 & H1: S/R DINAMIS (swing terkonfirmasi, rolling). Cache per bar.
    ENUM_TIMEFRAMES dynTfs[2]={PERIOD_M15,PERIOD_H1};
    string dynNames[2]={"M15","H1"};
@@ -1042,6 +1166,15 @@ void ryChartSRDraw(string symbol,string &keepNames[],int &keepCount){
       ObjectSetInteger(0,resName,OBJPROP_ZORDER,5000);
       ObjectSetInteger(0,resName,OBJPROP_SELECTABLE,false);
       ObjectSetInteger(0,resName,OBJPROP_HIDDEN,false);
+      if(srReady){
+         int dig=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+         string tagS="RAYYAN_RIGHT_PRICE_SR_"+dynNames[st]+"_S";
+         string tagR="RAYYAN_RIGHT_PRICE_SR_"+dynNames[st]+"_R";
+         powerRightChartPriceBox(tagS,DoubleToString(srSupport,dig),srSupport,supColor,clrWhite);
+         powerRightChartPriceBox(tagR,DoubleToString(srResistance,dig),srResistance,resColor,C'15,24,39');
+         ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=tagS;
+         ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=tagR;
+      }
    }
    // --- H4: extreme rolling (tidak berubah)
    {
@@ -1054,6 +1187,12 @@ void ryChartSRDraw(string symbol,string &keepNames[],int &keepCount){
       else{
          ryHLine(supName,srSupport,supColor,2,true,5000);
          ryHLine(resName,srResistance,resColor,2,true,5000);
+         int dig4=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+         string tagS="RAYYAN_RIGHT_PRICE_SR_H4_S",tagR="RAYYAN_RIGHT_PRICE_SR_H4_R";
+         powerRightChartPriceBox(tagS,DoubleToString(srSupport,dig4),srSupport,supColor,clrWhite);
+         powerRightChartPriceBox(tagR,DoubleToString(srResistance,dig4),srResistance,resColor,C'15,24,39');
+         ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=tagS;
+         ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=tagR;
       }
    }
    double m15Low[],m15High[];
@@ -1135,6 +1274,11 @@ int OnInit(){
       Print("RAYYAN CHART: template 'Green on Black.tpl' tidak ditemukan — warna = default terminal");
    // Build 231 (owner directive): kembalikan background chart ke default MT5 berlatar hitam.
    ChartSetInteger(0,CHART_COLOR_BACKGROUND,clrBlack);
+   // Build 232 (owner directive): candle CUSTOM merah & hijau (palet screenshot).
+   ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,C'35,195,167');
+   ChartSetInteger(0,CHART_COLOR_CANDLE_BEAR,C'242,67,74');
+   ChartSetInteger(0,CHART_COLOR_CHART_UP,C'35,195,167');
+   ChartSetInteger(0,CHART_COLOR_CHART_DOWN,C'242,67,74');
    ChartSetInteger(0,CHART_COLOR_FOREGROUND,clrLime);
    ChartSetInteger(0,CHART_COLOR_GRID,clrDimGray);
    ChartSetInteger(0,CHART_MODE,CHART_CANDLES);
@@ -3644,18 +3788,21 @@ for(int i=PositionsTotal()-1;i>=0;i--){
       double layerVol=PositionGetDouble(POSITION_VOLUME);
       double layerPnl=PositionGetDouble(POSITION_PROFIT)+PositionGetDouble(POSITION_SWAP);
       string layerTag="L"+IntegerToString(layerNo);
-      string pnlText=(layerPnl>=0.0?"+$":"-$")+DoubleToString(MathAbs(layerPnl),2);
-      powerRightChartPriceBox(entryRightLabel,
-         layerTag+" "+(isBuy?"BUY":"SELL")+" "+DoubleToString(layerVol,2)+" "+pnlText,
-         entry,(isBuy?clrLimeGreen:clrTomato));
-      powerRightChartPriceBox(slRightLabel,"SL "+layerTag+" #"+suffix+" @"+DoubleToString(posSl,digits),posSl,clrCrimson);
+      color C_ENTRY=C'47,107,255',C_TP=C'35,195,167',C_SL=C'255,139,0',C_DARK=C'15,24,39';
+      double contractSize=SymbolInfoDouble(chartSymbol,SYMBOL_TRADE_CONTRACT_SIZE);
+      string volTxt=DoubleToString(layerVol,2);
+      powerRightChartPriceBox(entryRightLabel,DoubleToString(entry,digits),entry,C_ENTRY,clrWhite);
+      ryInfoBoxDraw(entryRightLabel,entry,C_ENTRY,"ENTRY "+layerTag+"  "+volTxt+"  "+ryMoneyLite(layerPnl),clrWhite,keepNames,keepCount);
+      double projSl=(posSl-entry)*contractSize*layerVol*(isBuy?1.0:-1.0);
+      powerRightChartPriceBox(slRightLabel,DoubleToString(posSl,digits),posSl,C_SL,C_DARK);
+      ryInfoBoxDraw(slRightLabel,posSl,C_SL,"SL "+layerTag+"  "+volTxt+"  "+ryMoneyLite(projSl),C_DARK,keepNames,keepCount);
       // Full-width colored lines for entry and SL tags (foreground 2px).
       string entryLineName=entryRightLabel+"_LINE";
       string slLineName=slRightLabel+"_LINE";
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=entryLineName;
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=slLineName;
-      powerDrawTagLine(entryLineName,entry,(isBuy?clrLimeGreen:clrTomato),2,true,5000);
-      powerDrawTagLine(slLineName,posSl,clrCrimson,2,true,5000);
+      powerDrawTagLine(entryLineName,entry,C_ENTRY,2,true,5000);
+      powerDrawTagLine(slLineName,posSl,C_SL,2,true,5000);
 
       string activeKey="PW_TP_ACTIVE_"+suffix;
       if(!GlobalVariableCheck(activeKey)||GlobalVariableGet(activeKey)<0.5)continue;
@@ -3681,15 +3828,15 @@ for(int i=PositionsTotal()-1;i>=0;i--){
       string tp2RightLabel="RAYYAN_RIGHT_PRICE_TP2_"+suffix;
       string names[4]={tp1Line,tp2Line,tp1RightLabel,tp2RightLabel};
       for(int n=0;n<4;n++){ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=names[n];}
-      powerRightChartPriceBox(tp1RightLabel,
-         "TP1 "+layerTag+" @"+DoubleToString(tp1Price,digits),tp1Price,
-         (isBuy?clrLimeGreen:clrTomato));
-      powerRightChartPriceBox(tp2RightLabel,
-         "TP2 "+layerTag+" @"+DoubleToString(tp2Price,digits)+(frozen?" FZN":""),tp2Price,
-         (isBuy?clrDeepSkyBlue:clrOrange));
+      double projTp1=(tp1Price-entry)*contractSize*layerVol*(isBuy?1.0:-1.0);
+      double projTp2=(tp2Price-entry)*contractSize*layerVol*(isBuy?1.0:-1.0);
+      powerRightChartPriceBox(tp1RightLabel,DoubleToString(tp1Price,digits),tp1Price,C_TP,C_DARK);
+      ryInfoBoxDraw(tp1RightLabel,tp1Price,C_TP,"TP1 "+layerTag+"  "+volTxt+"  "+ryMoneyLite(projTp1),C_DARK,keepNames,keepCount);
+      powerRightChartPriceBox(tp2RightLabel,DoubleToString(tp2Price,digits),tp2Price,C_TP,C_DARK);
+      ryInfoBoxDraw(tp2RightLabel,tp2Price,C_TP,"TP2 "+layerTag+"  "+volTxt+"  "+ryMoneyLite(projTp2),C_DARK,keepNames,keepCount);
       double levels[2]={tp1Price,tp2Price};
       string lineNames[2]={tp1Line,tp2Line};
-      color lineColors[2]={(isBuy?clrLimeGreen:clrTomato),(isBuy?clrDeepSkyBlue:clrOrange)};
+      color lineColors[2]={C_TP,C_TP};
       for(int q=0;q<2;q++){
          if(ObjectFind(0,lineNames[q])<0){
             if(!ObjectCreate(0,lineNames[q],OBJ_HLINE,0,0,levels[q])){
@@ -3721,10 +3868,17 @@ for(int i=PositionsTotal()-1;i>=0;i--){
       string objectName=ObjectName(0,j,0,-1);
       bool ours=(StringFind(objectName,prefix)==0||StringFind(objectName,"RAYYAN_PROFIT_LOCK_")==0||StringFind(objectName,"RAYYAN_RIGHT_PRICE_")==0);
       if(!ours)continue;
+      string objBase=objectName;
+      string sufs[5]={"_IBOX","_LBL","_BTN","_BOX","_TEXT"};
+      for(int k=0;k<5;k++){
+         int sl=(int)StringLen(sufs[k]); int pp=(int)StringLen(objBase)-sl;
+         if(pp>0&&StringSubstr(objBase,pp)==sufs[k]){objBase=StringSubstr(objBase,0,pp);break;}
+      }
       bool keep=false;
-      for(int k=0;k<keepCount;k++)if(keepNames[k]==objectName){keep=true;break;}
+      for(int k=0;k<keepCount;k++)if(keepNames[k]==objBase||keepNames[k]==objectName){keep=true;break;}
       if(!keep){if(ObjectDelete(0,objectName))changed=true;}
    }
+   ryStackRightBoxes();
    if(changed||keepCount>0)ChartRedraw(0);
 }
 
@@ -4022,3 +4176,20 @@ void managePowerfullSymbol(int index){
 }
 
 // Build trigger: compile the Open-to-live-extreme BACKUP module on RAYYAN.
+
+// ===== Build 232: tombol × pada tag posisi -> tutup posisi =====
+void OnChartEvent(const int id,const long &lparam,const double &dparam,const string &sparam){
+   if(id!=CHARTEVENT_OBJECT_CLICK)return;
+   if(StringFind(sparam,"RAYYAN_RIGHT_PRICE_")!=0)return;
+   if(StringLen(sparam)<5)return;
+   if(StringSubstr(sparam,StringLen(sparam)-4)!="_BTN")return;
+   string core=StringSubstr(sparam,0,StringLen(sparam)-4);
+   int us=(int)StringLen(core)-1;
+   while(us>0&&StringGetCharacter(core,us)!='_')us--;
+   ulong ticket=(ulong)StringToInteger(StringSubstr(core,us+1));
+   if(ticket==0)return;
+   if(!PositionSelectByTicket(ticket)){ObjectDelete(0,sparam);return;}
+   Print("RAYYAN CHART X -> close position ticket=",ticket);
+   powerClosePosition(ticket,"CHART_X_BUTTON");
+   ChartRedraw(0);
+}
