@@ -774,3 +774,32 @@ di lapisan atas."
 - Verifikasi: slice entry IDENTIK; braces 512/512.
 
 Build bump 232 -> 233.
+
+## 38. Build 234 — tag kanan tersegmentasi menutup skala (revisi total #233) — 2026-12-06
+
+Owner: pratinjau mockup build234_preview.png disetujui ("ya sudah sesuai").
+
+- Revisi: kembali ke perilaku build <=232 (kotak harga DI ATAS skala, XDISTANCE=2,
+  kotak opaque menutup angka skala). Build 233 (inset kiri) ditolak.
+- Kotak harga + sel info tersegmentasi + tombol × dibangun dalam SATU fungsi
+  `ryDrawTag` (geometri satu sumber) — bug #232/#233 (teks melayang/terpotong)
+  dihilangkan secara desain. `powerRightChartPriceBox`, `ryInfoBoxDraw`,
+  `ryRightInset` DIHAPUS.
+- Sel per tag (Arial Black, tinggi 24px):
+  ENTRY: `ENTRY Ln` (putih/gelap) → lot (putih/biru) → P/L float posisi
+  (teal/merah) → × ;  SL: lot (navy/oranye) → P/L proyeksi (merah) → × ;
+  TP1: `TP1 Ln lot` (teal/gelap) → proyeksi (teal/merah) → × ;
+  TP2: lot (putih/teal) → proyeksi (teal/merah) → × ;  S/R: kotak harga saja
+  (support biru teks putih, resistance oranye teks navy). `×` = OBJ_BUTTON
+  (tutup seluruh posisi, OnChartEvent CHARTEVENT_OBJECT_CLICK -> powerClosePosition).
+  Sel "50%" (TP1) & "1:1" (Entry) DIHAPUS/diganti (EA tidak partial-close; tanpa R:R tetap).
+- P/L proyeksi = (level-entry)*SYMBOL_TRADE_CONTRACT_SIZE*vol*arah.
+- Garis posisi DI DEPAN candle (BACK=false): Entry biru 3px, TP1 teal DASHDOT 3px,
+  TP2 teal solid 3px, SL oranye 3px. S/R & M15 hi/lo juga depan candle.
+- Chart: teks skala C'232,232,232' (bukan lime), grid C'38,46,58',
+  volume histogram DIHILANGKAN (CHART_SHOW_VOLUMES=CHART_VOLUME_HIDE).
+- De-collision vertikal dipertahankan (ryStackRightBoxes + ryTagBase/
+  ryTagSuffixOffset, min gap RY_TAG_H+3).
+- Verifikasi: braces 515/515; slice entry rules IDENTIK byte vs RAYYAN; compile CI wajib 0 errors.
+
+Build bump 233 -> 234.
