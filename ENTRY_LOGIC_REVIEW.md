@@ -713,7 +713,7 @@ mt5 yang bewarna hitam."
   ryPanelRefresh/ryPanelStats/ryPanelRange/ryPanelSwing/ryMoney dihapus;
   panggilan timer & forward decl dibersihkan (-13.8 KB).
 - Sisa objek panel build <=230 disapu sekali per attach (OnInit:
-  ControllersDeleteAll RY2B_ / RY2_P_ / RAYYAN_DASH_) — detach lama juga
+  ObjectsDeleteAll RY2B_ / RY2_P_ / RAYYAN_DASH_) — detach lama juga
   menyapu (OnDeinit).
 - Background chart dipaksa kembali ke default MT5 berlatar HITAM:
   CHART_COLOR_BACKGROUND=clrBlack, CHART_COLOR_FOREGROUND=clrLime,
