@@ -757,3 +757,20 @@ Permintaan owner + jawaban ask_user:
 6. Candles shadow ikut warna bull/bear; candle line tidak di-override lagi di tempat lain.
 
 Build bump 231 -> 232. Slice entry IDENTIK; braces 511/511.
+
+## 37. Build 233 — tag harga digeser ke KIRI skala harga — 2026-12-06
+
+Owner: "label garis masih tertutupi di belakang skala harga. perbaiki agar
+di lapisan atas."
+
+- Fakta MT5: skala harga (price axis kanan) digambar engine terminal DI ATAS
+  objek chart apa pun (ZORDER hanya prioritas klik). Objek TIDAK BISA berada
+  di atas skala harga.
+- Solusi: semua tag kanan (kotak harga S/R + Entry/SL/TP1/TP2 + info box +
+  tombol x) digeser ke tepat di KIRI tepi skala harga. Inset dihitung dinamis
+  dari lebar teks bid (7.5px/karakter + 20px, min 64px) — adaptif per simbol
+  (XAU/BTC/NAS100) dan per digit harga.
+- CHART_FOREGROUND=false tetap di-set di OnInit (objek di depan chart).
+- Verifikasi: slice entry IDENTIK; braces 512/512.
+
+Build bump 232 -> 233.
