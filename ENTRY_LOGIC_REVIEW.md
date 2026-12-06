@@ -484,3 +484,17 @@ di repo (RayyanD1Standalone*, Rayyan4GatewayEA) DIPERTAHANKAN karena dirujuk
 workflow CI artifact.
 
 Slice entry IDENTIK (byte compare vs /tmp/ea_pre220.mq5); braces 512/512.
+
+## 24. Chart Warna = Bawaan MT5 #221
+
+Owner 2026-12-06: "kembalikan background chart mt5 ke default. sebelumnya
+berwarna hitam. pastikan warna background bawaan mt5."
+
+Sejak #208 EA MEMAKSA warna chart (putih #208, hitam #216, putih #217).
+#221: SEMUA override warna dihapus (background/grid/candle/foreground).
+EA menerapkan template bawaan MT5 "Green on Black.tpl" (background hitam)
+saat init — file bawaan terminal; jika tidak ada, warna = default terminal.
+EA tidak lagi melukis chart; template/warna yang dipilih user tidak dilawan.
+Slice entry IDENTIK; braces 512/512. CHART_FOREGROUND=false dipertahankan
+(bukan warna; menjaga garis BACK=true tetap tampak di belakang candle... —
+objek S/R RY2_SR_ tetap BACK=false/zorder 5000 di foreground).
