@@ -195,6 +195,7 @@ double powerRoundToTick(string symbol,double price);
 bool powerConfigFresh(int index);
 void ryChartSRDraw(string symbol,string &keepNames[],int &keepCount);
 bool powerHasPendingOnBar(string symbol,datetime barTime);
+bool powerLatestSwingLevels(string symbol,ENUM_TIMEFRAMES tf,double &support,double &resistance,double &lastClose);
 // Build 238: globals statistik panel (dari build 201) + forward declarations.
 uint powerDashboardStatsCalcMs[3];
 datetime powerDashboardStatsSession[3];
@@ -1079,12 +1080,12 @@ void ryStackRightBoxes(){
 }
 // Build 209 (owner directive): every right-axis price tag gets a full-width
 // horizontal line in the tag color, matching the owner-approved mockup.
-void powerDrawTagLine(string name,double price,color clr,int width=2,bool back=false,int zorder=5000){
+void powerDrawTagLine(string name,double price,color clr,int width=2,bool back=false,int zorder=5000,int lineStyle=STYLE_SOLID){ // Build 239: gaya garis opsional (pending = DASH)
    if(price<=0.0){ObjectDelete(0,name);return;}
    if(ObjectFind(0,name)<0&&!ObjectCreate(0,name,OBJ_HLINE,0,0,price))return;
    ObjectSetDouble(0,name,OBJPROP_PRICE,price);
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
-   ObjectSetInteger(0,name,OBJPROP_STYLE,STYLE_SOLID);
+   ObjectSetInteger(0,name,OBJPROP_STYLE,lineStyle);
    ObjectSetInteger(0,name,OBJPROP_WIDTH,width);
    ObjectSetInteger(0,name,OBJPROP_BACK,back);
    ObjectSetInteger(0,name,OBJPROP_ZORDER,zorder);
@@ -1184,7 +1185,10 @@ void ryChartSRDraw(string symbol,string &keepNames[],int &keepCount){
       if(dynBar[st]==curBar){
          srSupport=dynSup[st];srResistance=dynRes[st];srReady=dynOk[st];
       }else{
-         srReady=rySwingLevels(symbol,dynTfs[st],dynLookback[st],srSupport,srResistance);
+         double dynLC=0.0;
+         // Build 239 (owner directive): S/R = level swing terkonfirmasi terbaru — sumber yang SAMA dengan exit dinamis TP di strategi.
+         srReady=powerLatestSwingLevels(symbol,dynTfs[st],srSupport,srResistance,dynLC);
+         if(!srReady)srReady=rySwingLevels(symbol,dynTfs[st],dynLookback[st],srSupport,srResistance); // fallback lama
          dynBar[st]=curBar;dynSup[st]=srSupport;dynRes[st]=srResistance;dynOk[st]=srReady;
       }
       string srBase=RY2_SR_PREFIX+dynNames[st]+"_";
@@ -1224,7 +1228,9 @@ void ryChartSRDraw(string symbol,string &keepNames[],int &keepCount){
    // --- H4: extreme rolling (tidak berubah)
    {
       double srSupport=0.0,srResistance=0.0;
-      bool srReady=ryRecentExtremes(symbol,PERIOD_H4,60,srSupport,srResistance);
+      double h4LC=0.0;
+      bool srReady=powerLatestSwingLevels(symbol,PERIOD_H4,srSupport,srResistance,h4LC); // Build 239: selaras strategi
+      if(!srReady)srReady=ryRecentExtremes(symbol,PERIOD_H4,60,srSupport,srResistance); // fallback lama
       string supName=RY2_SR_PREFIX+"H4_S",resName=RY2_SR_PREFIX+"H4_R";
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=supName;
       ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=resName;
@@ -3792,8 +3798,10 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
 }
 
 void powerUpdateTrailingTPChart(){
-   // Per-layer virtual TP1/TP2 chart guides. These lines mirror the exact
-   // per-ticket levels used by powerManageDynamicTP; they are not broker TPs.
+   // Per-layer virtual TP1/TP2 chart guides + ENTRY/SL lines (terisi) dan PENDING
+   // LIMIT entry/SL (belum terisi). Garis TP dicerminkan dari powerManageDynamicTP;
+   // bukan broker TP. Build 239: garis TP1/TP2 aktif sejak entry, S/R disinkronkan
+   // dengan level yang dipakai strategi, pending LIMIT kini tergambar.
    string prefix="RAYYAN_DYNAMIC_TP";
    string keepNames[];
    int keepCount=0;
@@ -3809,6 +3817,48 @@ void powerUpdateTrailingTPChart(){
     // S/R dibangun ulang dari nol (RY2): garis saja, tanpa kotak nilai.
     ryChartSRDraw(chartSymbol,keepNames,keepCount);
 
+   // --- Build 239 (owner directive): pending LIMIT (entry belum terisi) tampil di chart ---
+   // Garis ENTRY (biru, DASH) + garis SL broker (oranye, DASH) + tag bertuliskan PENDING.
+   // Hilang otomatis saat order terisi/dibatalkan (sweep RAYYAN_RIGHT_PRICE_* di bawah membersihkan sendiri).
+   // Pending LIMIT memang TANPA TP di broker (TP dikelola virtual setelah fill) — tidak digambar.
+   for(int pi=OrdersTotal()-1;pi>=0;pi--){
+      ulong pticket=OrderGetTicket(pi);
+      if(pticket==0)continue;
+      if((long)OrderGetInteger(ORDER_MAGIC)!=POWERFULL_MAGIC)continue;
+      if(OrderGetString(ORDER_SYMBOL)!=chartSymbol)continue;
+      ENUM_ORDER_TYPE ptype=(ENUM_ORDER_TYPE)OrderGetInteger(ORDER_TYPE);
+      if(ptype!=ORDER_TYPE_BUY_LIMIT&&ptype!=ORDER_TYPE_SELL_LIMIT)continue;
+      bool pendBuy=(ptype==ORDER_TYPE_BUY_LIMIT);
+      double pendEntry=OrderGetDouble(ORDER_PRICE_OPEN);
+      double pendSl=OrderGetDouble(ORDER_SL);
+      double pendVol=OrderGetDouble(ORDER_VOLUME_CURRENT);
+      if(pendEntry<=0.0)continue;
+      string pSuffix="PEND_"+IntegerToString((long)pticket);
+      string pEntryTag="RAYYAN_RIGHT_PRICE_"+pSuffix+"_ENTRY";
+      string pSlTag="RAYYAN_RIGHT_PRICE_"+pSuffix+"_SL";
+      string pEntryLine="RAYYAN_RIGHT_PRICE_"+pSuffix+"_ENTRY_LINE";
+      string pSlLine="RAYYAN_RIGHT_PRICE_"+pSuffix+"_SL_LINE";
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=pEntryTag;
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=pSlTag;
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=pEntryLine;
+      ArrayResize(keepNames,keepCount+1);keepNames[keepCount++]=pSlLine;
+      color pendEntryClr=C'47,107,255',pendSlClr=C'255,139,0',pendDark=C'15,24,39',pendPanel=C'10,14,20',pendGold=C'255,196,0';
+      RyCell pec[];ArrayResize(pec,4);
+      pec[0].text=(pendBuy?"BUY LIMIT":"SELL LIMIT");pec[0].fg=clrWhite;pec[0].bg=pendPanel;
+      pec[1].text=DoubleToString(pendVol,2);pec[1].fg=clrWhite;pec[1].bg=pendEntryClr;
+      pec[2].text="PENDING";pec[2].fg=pendGold;pec[2].bg=pendPanel;
+      pec[3].text="X";pec[3].fg=clrWhite;pec[3].bg=pendPanel;
+      ryDrawTag(pEntryTag,pendEntry,pendEntryClr,clrWhite,pec,true,clrWhite);
+      powerDrawTagLine(pEntryLine,pendEntry,pendEntryClr,2,false,5000,STYLE_DASH);
+      if(pendSl>0.0){
+         RyCell psc[];ArrayResize(psc,3);
+         psc[0].text=DoubleToString(pendVol,2);psc[0].fg=pendDark;psc[0].bg=pendSlClr;
+         psc[1].text="SL";psc[1].fg=pendSlClr;psc[1].bg=pendPanel;
+         psc[2].text="X";psc[2].fg=pendSlClr;psc[2].bg=pendPanel;
+         ryDrawTag(pSlTag,pendSl,pendSlClr,pendDark,psc,true,pendSlClr);
+         powerDrawTagLine(pSlLine,pendSl,pendSlClr,2,false,5000,STYLE_DASH);
+      }
+   }
 for(int i=PositionsTotal()-1;i>=0;i--){
       ulong ticket=PositionGetTicket(i);
       if(ticket==0||!PositionSelectByTicket(ticket))continue;
@@ -3860,16 +3910,16 @@ for(int i=PositionsTotal()-1;i>=0;i--){
       powerDrawTagLine(entryLineName,entry,C_ENTRY,3,false,5000);
       powerDrawTagLine(slLineName,posSl,C_SL,3,false,5000);
 
-      string activeKey="PW_TP_ACTIVE_"+suffix;
-      if(!GlobalVariableCheck(activeKey)||GlobalVariableGet(activeKey)<0.5)continue;
+      // Build 239 (owner directive): garis TP1/TP2 AKTIF sejak entry — tidak menunggu pergerakan favorit.
+      // Rumus strategi TIDAK berubah; hanya gerbang penggambaran yang dihapus.
+      // tp1 = entry + 0,65 x favourableMove (turun-naik mengikuti puncak); tp2 = trail 1,50 / frozen.
       MqlTick quote;
       if(entry<=0.0||tickSize<=0.0||!SymbolInfoTick(chartSymbol,quote))continue;
       double executable=(isBuy?quote.bid:quote.ask);
       if(executable<=0.0)continue;
       string peakKey="PW_TP1_PEAK_PRICE_"+suffix;
       double peakPrice=(GlobalVariableCheck(peakKey)?GlobalVariableGet(peakKey):entry);
-      double favourableMove=(isBuy?peakPrice-entry:entry-peakPrice);
-      if(favourableMove<=0.0)continue;
+      double favourableMove=MathMax(0.0,(isBuy?peakPrice-entry:entry-peakPrice));
       double tp1Price=entry+(isBuy?1.0:-1.0)*favourableMove*0.65;
       string frozenFlagKey="PW_TP2_FROZEN_FLAG_"+suffix;
       string frozenPriceKey="PW_TP2_FROZEN_"+suffix;
