@@ -976,3 +976,17 @@ update EA — build ini menyapunya otomatis pada saat attach / awal sesi ALGO ON
 Untuk sapu instan tanpa menunggu: matikan/hidupkan Algo Trading atau re-attach EA setelah
 menginstal build 240. Terminal -> Tools -> Global Variables dapat diverifikasi manual.
 Build bump 239 -> 240.
+
+## 45. Build 241 — FIX Build 240 (CI compile gagal) — 2026-12-07
+
+Build 240 (PR #63, run 47733792581) **GAGAL compile MetaEditor** dan TIDAK boleh dipakai:
+satu baris `powerSweepSessionGarbage();` terlanjur disisipkan DI ANTARA `if (StandaloneD1Mode) Print(...)`
+dan `else Print(...)` — `else` menjadi tanpa `if` (metaeditor error). Deteksi kesalahan saya sendiri:
+braces 558/558 dan LOCKED slice identik TIDAK cukup menangkap kesalahan struktural ini.
+
+Perbaikan Build 241 (PR baru): sweep dipanggil tepat SETELAH statement if/else di OnInit.
+Seluruh isi Build 240 (powerSweepSessionGarbage, cleanup per-ticket 32→10, penghapusan
+legacyRescueKeys & blok Profit Lock per-ticket) dipertahankan apa adanya.
+Pelajaran dicatat: pengecekan "braces seimbang" ≠ validasi sintaks; untuk sisipan antar-statement
+wajib inspeksi konteks pemanggil (CI adalah verifikator sebenarnya — jangan klaim sebelum hijau).
+Build bump 240 -> 241.
