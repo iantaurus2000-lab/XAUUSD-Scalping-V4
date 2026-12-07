@@ -911,3 +911,36 @@ Yang TIDAK ikut dipulihkan / tidak diubah (batasan owner: HANYA panel kontrol; c
 - Panel 201 dipanggil seperti aslinya: powerDashboardRefresh(powerDashboardNeedsRefresh)
   dari OnTimer/OnInit path — refresh 100 ms, bukan di jalur tick transaksi.
 Build bump 237 -> 238.
+
+## 43. Build 239 — Sinkronisasi data live: pending LIMIT digambar, TP1/TP2 aktif sejak entry, S/R selaras strategi — 2026-12-07
+
+Owner (2026-12-07): "sekarang kita lanjut sinkronkan semua data live ketika algo on.
+support dan resisten dinamis M15 H1. dan garis entry TP1 TP2 SERTA SL aktif ketika ada entry."
+
+Perubahan (HANYA di area chart/penggambaran — strategi LOCKED tidak disentuh, slice entry IDENTIK):
+- **Pending LIMIT kini tergambar di chart**: garis ENTRY (biru, DASH 2px) + garis SL broker (oranye,
+  DASH 2px) + tag bertuliskan "BUY/SELL LIMIT" + "PENDING" + volume. Tag punya tombol x (hapus manual).
+  Hilang otomatis saat order terisi/dibatalkan (sweep RAYYAN_RIGHT_PRICE_* yang sudah ada).
+  Pending LIMIT memang TANPA TP di broker (TP virtual setelah fill) — tidak dipaksakan.
+- **Garis TP1/TP2 AKTIF sejak entry** (sebelumnya: baru muncul setelah favourableMove>0, yaitu
+  setelah harga bergerak menguntungkan minimal 1 tick). Rumus strategi TIDAK berubah:
+  tp1 = entry + 0,65 x favourableMove (mengikuti puncak), tp2 = trail 1,50 (POWERFULL_TP2_TRAIL_PRICE_DISTANCE) / frozen.
+  Sebelum ada pergerakan favorit, garis TP1 berada tepat di harga entry (dash-dot teal); TP2 selalu tergambar.
+  Gerbang PW_TP_ACTIVE_ hanya dihapus dari penggambaran; GV itu tetap ditulis seperti sebelumnya.
+- **S/R dinamis M15 & H1 (dan H4) disinkronkan dengan strategi**: sumber level kini
+  powerLatestSwingLevels() — fractal 2-2 terkonfirmasi terbaru, window 100 bar — fungsi yang SAMA
+  yang dipakai exit dinamis TP (dynamicLevelBroken) dan konfirmasi struktur. Fallback ke implementasi
+  lama (rySwingLevels / ryRecentExtremes) bila swing tidak ditemukan.
+- Semua tetap refresh di timer 50 ms (OnTimer StandaloneD1Mode: manage → powerUpdateTrailingTPChart → dashboard),
+  jadi data chart selalu live selama chart berjalan — ALGO ON maupun OFF (posisi/pending yang masih terbuka
+  tetap terlihat saat ALGO OFF; panel & sesi tetap di-reset pada tepi ALGO ON seperti biasa).
+- powerDrawTagLine kini menerima parameter gaya garis opsional (default STYLE_SOLID; pending = STYLE_DASH).
+- powerLatestSwingLevels di-forward-declare sebelum ryChartSRDraw.
+- TIDAK: strategi entry, LOCKED slice, TP/SL, panel, dan chart LOCKED tidak diubah (slice entry IDENTIK byte vs RAYYAN).
+
+Catatan strategi (BELUM dikerjakan — menunggu persetujuan per item, lihat BUILD_201_REVIEW.md Temuan A–K):
+paling relevan untuk "perbaiki strategi EA" dari daftar tersebut: B (tiebreak SL pasca-fill, di dalam LOCKED),
+E (beban komputasi per-tick di jalur manajemen + cache per-candle), I (recovery gate dihitung tak dipakai),
+K (retry close TP1/TP2 tanpa throttle), J (akumulasi GlobalVariable), A (dead code/purge chart di OnDeinit).
+Item K dan E saya rekomendasikan pertama; item di dalam LOCKED tidak akan disentuh tanpa izin eksplisit.
+Build bump 238 -> 239.
