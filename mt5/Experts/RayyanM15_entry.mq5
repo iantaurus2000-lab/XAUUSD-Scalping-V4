@@ -305,7 +305,59 @@ void powerSessionWriteSummary(string folder,datetime started,datetime ended,long
    int a=FileOpen(folder+"\\LOSS_ANALYSIS.html",FILE_WRITE|FILE_TXT|FILE_ANSI);
    if(a!=INVALID_HANDLE){FileWriteString(a,html);FileClose(a);}
 }
+// ======================================================================
+// Build 240 (owner directive): hapus jejak LOSS_RESCUE + sampah GlobalVariable menumpuk.
+// - Prefix mati (tidak pernah di-set EA ini): PW_LR_ / PW_RISK_ / PW_A5_ /
+//   PW_HBAR_ / PW_PROFIT_FLOOR_ / PW_TP_ACTIVATION_PRICE_ -> dihapus tanpa syarat.
+//   (PW_HMODE_ TETAP: kunci live per-posisi — TREND_HOLD 1; dibersihkan di close.)
+// - PW_SID_ / PW_SID_SEQ_ / PW_TCTX_<pid>: disimpan HANYA untuk posisi POWERFULL yang
+//   masih terbuka; sisanya (sesi lama / posisi tertutup) dihapus — laporan sesi lama
+//   sudah ditulis saat powerSessionFinish.
+// - PW_DEAL_<deal>: dedup transaksi, lebih tua dari 30 hari -> dihapus.
+// Dipanggil sekali saat attach dan setiap awal sesi (powerSessionStartNew).
+// ======================================================================
+void powerSweepSessionGarbage(){
+   string openIds[];
+   for(int p=PositionsTotal()-1;p>=0;p--){
+      ulong ticket=PositionGetTicket(p);
+      if(ticket==0||!PositionSelectByTicket(ticket))continue;
+      if((long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
+      string pid=(string)(ulong)PositionGetInteger(POSITION_IDENTIFIER);
+      bool dup=false;
+      for(int q=0;q<ArraySize(openIds);q++)if(openIds[q]==pid){dup=true;break;}
+      if(!dup){ArrayResize(openIds,ArraySize(openIds)+1);openIds[ArraySize(openIds)-1]=pid;}
+   }
+   int total=GlobalVariablesTotal();
+   int removed=0;
+   for(int i=total-1;i>=0;i--){
+      string name=GlobalVariableName(i);
+      if(StringFind(name,"PW_LR_")==0||StringFind(name,"PW_RISK_")==0||StringFind(name,"PW_A5_")==0||
+         StringFind(name,"PW_HBAR_")==0||
+         StringFind(name,"PW_PROFIT_FLOOR_")==0||StringFind(name,"PW_TP_ACTIVATION_PRICE_")==0){
+         GlobalVariableDel(name);removed++;continue;
+      }
+      if(StringFind(name,"PW_DEAL_")==0){
+         datetime stamp=(datetime)GlobalVariableGet(name);
+         if(stamp>0&&(long)(TimeCurrent()-stamp)>(long)(30*24*3600)){GlobalVariableDel(name);removed++;}
+         continue;
+      }
+      string pid="";
+      if(StringFind(name,"PW_SID_SEQ_")==0)pid=StringSubstr(name,11);
+      else if(StringFind(name,"PW_SID_")==0)pid=StringSubstr(name,7);
+      else if(StringFind(name,"PW_TCTX_")==0){
+         int u=StringLen(name)-1;
+         while(u>=0&&StringGetCharacter(name,u)!='_')u--;
+         pid=(u>=0?StringSubstr(name,u+1):"");
+      }else continue;
+      if(pid=="")continue;
+      bool stillOpen=false;
+      for(int q=0;q<ArraySize(openIds);q++)if(openIds[q]==pid){stillOpen=true;break;}
+      if(!stillOpen){GlobalVariableDel(name);removed++;}
+   }
+   if(removed>0)Print("RAYYAN GV SWEEP hapus=",removed," sisa=",GlobalVariablesTotal());
+}
 void powerSessionStartNew(){
+   powerSweepSessionGarbage(); // Build 240: sweep sampah GV sebelum sesi baru dimulai
    powerSessionStart=TimeCurrent(); powerSessionEnd=0;
    powerSessionSequence=(GlobalVariableCheck("PW_SESSION_SEQUENCE")?(long)GlobalVariableGet("PW_SESSION_SEQUENCE")+1:1);
    GlobalVariableSet("PW_SESSION_SEQUENCE",(double)powerSessionSequence);
@@ -1351,6 +1403,7 @@ int OnInit(){
    applyAll();
    if(!EventSetMillisecondTimer(50)) EventSetTimer(MathMax(1,PollSeconds));
    if(StandaloneD1Mode) Print("RAYYAN D1 STANDALONE READY: no Gateway/WebRequest calls will be made.");
+   powerSweepSessionGarbage(); // Build 240: sweep sekali saat attach
    else Print("RAYYAN4 START Gateway=",GatewayUrl," Symbol=",AllowedSymbol,
          " trade queue=/next indicator queue=/indicator_next");
    if(StandaloneD1Mode){if(EnableEAReports)FolderCreate(POWERFULL_REPORT_DIR);powerSessionRefresh();}
@@ -3490,12 +3543,10 @@ bool powerClosePosition(ulong ticket,string reason){
       // Retain per-ticket peak and mode state if the broker filled only part of the close.
       if(!remains||remainingVolume<=0.0){
          string suffix=IntegerToString((long)ticket);
-         string keys[32]={"PW_HMODE_","PW_HBAR_","PW_PEAK_","PW_PEAK_NET_","PW_LR_WAS_NEG_",
-            "PW_LR_PEAK_NET_","PW_RISK_ARM_","PW_RISK_ADVERSE_","PW_RISK_RECOVERY_",
-            "PW_RISK_LASTPX_","PW_RISK_REC_TICKS_","PW_A5_ARM_","PW_A5_ADVERSE_COUNT_",
-            "PW_A5_LAST_BAR_","PW_A5_COOLDOWN_","PW_LR_ADVERSE_TICKS_","PW_LR_LOG_MS_","PW_NET_LIVE_","PW_NET_HISTORY_WARN_",
-            "PW_LR_PHASE_","PW_LR_ADVERSE_","PW_LR_RB1_","PW_LR_PULLBACK_","PW_LR_RB2_","PW_LR_ADVERSE_BREAK_",
-            "PW_PROFIT_FLOOR_","PW_TP_ACTIVE_","PW_TP1_PEAK_PRICE_","PW_TP2_PRICE_","PW_TP2_FROZEN_","PW_TP_ACTIVATION_PRICE_","PW_TP2_FROZEN_FLAG_"};
+         // Build 240: kunci legacy mati dihapus menyeluruh oleh powerSweepSessionGarbage.
+         // Di sini hanya kunci per-ticket yang memang dipakai EA ini (termasuk PW_HMODE_ live).
+         string keys[10]={"PW_HMODE_","PW_PEAK_","PW_PEAK_NET_","PW_NET_LIVE_","PW_NET_HISTORY_WARN_",
+            "PW_TP_ACTIVE_","PW_TP1_PEAK_PRICE_","PW_TP2_PRICE_","PW_TP2_FROZEN_","PW_TP2_FROZEN_FLAG_"};
          for(int k=0;k<ArraySize(keys);k++){string key=keys[k]+suffix;if(GlobalVariableCheck(key))GlobalVariableDel(key);}
       }else Print("POWERFULL CLOSE RESIDUAL POSITION symbol=",symbol," ticket=",ticket,
          " remaining_volume=",DoubleToString(remainingVolume,8)," action=keep_peak_and_tp_state");
@@ -3744,10 +3795,8 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
          powerClosePosition(ticket,"HARD_LOSS_GUARD");continue;
       }
 
-      // Legacy $2-$20 and stepped Profit Lock floors are retired. Remove any
-      // persisted floor from an earlier EA so it cannot interfere with TP1/TP2.
-      string oldFloorKey="PW_PROFIT_FLOOR_"+suffix;
-      if(GlobalVariableCheck(oldFloorKey))GlobalVariableDel(oldFloorKey);
+      // Build 240: PW_PROFIT_FLOOR_ (Profit Lock lama, sudah retired) dihapus global
+      // oleh powerSweepSessionGarbage — tidak perlu cek per-ticket lagi.
 
       // Build 204 (owner directive, option C): defensive structure exit. When the
       // confirmed M15 structure no longer supports this position, price has
@@ -3773,19 +3822,11 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
          }
       }
 
-      // Build 204 (owner directive): LOSS_RESCUE and the +$3 activation gate are
-      // removed. Every layer enters TREND_HOLD immediately after the fill; TP1/TP2
-      // are managed by powerManageDynamicTP and only act once price has moved in
-      // the position's favour.
+      // Build 240: sisa jejak LOSS_RESCUE dihapus. Setiap layer masuk TREND_HOLD
+      // segera setelah fill; TP1/TP2 dikelola powerManageDynamicTP dan baru bertindak
+      // setelah harga bergerak searah posisi. (LOSS_RESCUE dihapus di Build 204, owner directive.)
       if(!tpActive){
          GlobalVariableSet("PW_TP_ACTIVE_"+suffix,1.0);
-         string legacyRescueKeys[8]={"PW_LR_PHASE_","PW_LR_ADVERSE_","PW_LR_RB1_",
-            "PW_LR_PULLBACK_","PW_LR_RB2_","PW_LR_ADVERSE_BREAK_","PW_LR_WAS_NEG_",
-            "PW_LR_LOG_MS_"};
-         for(int k=0;k<ArraySize(legacyRescueKeys);k++){
-            string legacyKey=legacyRescueKeys[k]+suffix;
-            if(GlobalVariableCheck(legacyKey))GlobalVariableDel(legacyKey);
-         }
          Print("POWERFULL TREND_HOLD ACTIVATED symbol=",symbol," ticket=",ticket,
                " side=",(isBuy?"BUY":"SELL"),
                " projected_net=",DoubleToString(currentNet,2),
