@@ -944,3 +944,35 @@ E (beban komputasi per-tick di jalur manajemen + cache per-candle), I (recovery 
 K (retry close TP1/TP2 tanpa throttle), J (akumulasi GlobalVariable), A (dead code/purge chart di OnDeinit).
 Item K dan E saya rekomendasikan pertama; item di dalam LOCKED tidak akan disentuh tanpa izin eksplisit.
 Build bump 238 -> 239.
+
+## 44. Build 240 — Hapus jejak LOSS_RESCUE + sapu sampah GlobalVariable — 2026-12-07
+
+Owner (2026-12-07): "perbaiki semuanya hapus jejak loss_rescue dan hapus sampah menumpuk."
+
+Perubahan (hygiene; tanpa sentuh strategi — LOCKED slice IDENTIK byte vs RAYYAN):
+- FUNGSI BARU powerSweepSessionGarbage() — dipanggil sekali saat attach dan pada setiap
+  powerSessionStartNew(). Menghapus:
+  (1) SEMUA GlobalVariable dengan prefix mekanisme mati (tidak pernah di-set EA ini):
+      PW_LR_* (LOSS_RESCUE), PW_RISK_*, PW_A5_*, PW_HBAR_, PW_PROFIT_FLOOR_ (Profit Lock lama),
+      PW_TP_ACTIVATION_PRICE_.
+  (2) PW_SID_<pid> / PW_SID_SEQ_<pid> / PW_TCTX_<pid> HANYA untuk positionId yang TIDAK
+      sedang terbuka (posisi yang masih terbuka tetap dipakai laporan; sesi lama/tertutup
+      tidak lagi menumpuk — laporan sesi lama sudah ditulis saat finish).
+  (3) PW_DEAL_<deal> yang lebih tua dari 30 hari (nilai = TimeCurrent() deal saat transaksi).
+- powerClosePosition: daftar per-ticket cleanup dipangkas dari 32 kunci legacy menjadi 10 kunci
+  yang memang dipakai EA ini (termasuk PW_HMODE_ live TREND_HOLD — sebelumnya sempat keliru
+  dimasukkan ke sweep, sudah diperbaiki: PW_HMODE_ TIDAK disapu global).
+- powerManagePositions: blok penghapusan legacyRescueKeys (8 kunci PW_LR_* per ticket) DIHAPUS —
+  digantikan sapu global; komentar Build 204/240 dikoreksi. Blok "Legacy $2-$20 Profit Lock"
+  per-ticket juga dihapus (disapu global).
+- Prefix objek chart RAYYAN_PROFIT_LOCK_ di sweeper powerUpdateTrailingTPChart DIPERTAHANKAN
+  (itu pembersih objek Profit Lock sisa build lama — bukan fitur).
+- PW_PEAK_<ticket> dibaca (laporan) tapi tidak pernah di-set — dibiarkan; dihapus per-ticket
+  saat close (harmless exact-match; tidak disapu prefix karena bentrok dengan PW_PEAK_NET_ live).
+- Status: braces 558/558; tidak ada double-definition; LOCKED slice IDENTIK byte vs RAYYAN.
+
+Catatan jujur: GlobalVariable yang SUDAH menumpuk di terminal Anda TIDAK hilang hanya dengan
+update EA — build ini menyapunya otomatis pada saat attach / awal sesi ALGO ON berikutnya.
+Untuk sapu instan tanpa menunggu: matikan/hidupkan Algo Trading atau re-attach EA setelah
+menginstal build 240. Terminal -> Tools -> Global Variables dapat diverifikasi manual.
+Build bump 239 -> 240.
