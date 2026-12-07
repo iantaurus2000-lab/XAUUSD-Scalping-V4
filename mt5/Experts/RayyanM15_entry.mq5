@@ -1403,9 +1403,9 @@ int OnInit(){
    applyAll();
    if(!EventSetMillisecondTimer(50)) EventSetTimer(MathMax(1,PollSeconds));
    if(StandaloneD1Mode) Print("RAYYAN D1 STANDALONE READY: no Gateway/WebRequest calls will be made.");
-   powerSweepSessionGarbage(); // Build 240: sweep sekali saat attach
    else Print("RAYYAN4 START Gateway=",GatewayUrl," Symbol=",AllowedSymbol,
          " trade queue=/next indicator queue=/indicator_next");
+   powerSweepSessionGarbage(); // Build 241: sweep sekali saat attach (posisi tepat SETELAH if/else — Build 240 sempat menaruhnya di tengah dan CI gagal: else tanpa if)
    if(StandaloneD1Mode){if(EnableEAReports)FolderCreate(POWERFULL_REPORT_DIR);powerSessionRefresh();}
    return(INIT_SUCCEEDED);
 }
