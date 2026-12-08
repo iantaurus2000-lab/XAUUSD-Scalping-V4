@@ -1109,3 +1109,23 @@ Jeda waktu / 1-candle penuh retrace TIDAK ditambahkan.
 
 Jalur LOCKED (false) tidak berubah vs Build 242.
 Build bump 245 -> 246.
+
+## 51. Build 247 — TEST MODE syarat 6: layer 2+ WAJIB flip warna candle + pelemahan adaptive — 2026-12-08
+
+Owner (2026-12-08): "saya mau harus ada pelemahan candle untuk entry layer selanjutnya.
+dan ini kan sudah saya minta sebelumnya..kamu paham tidak."
+
+Koreksi terhadap Build 246 (warna flip saja — TIDAK cukup): layer 2+ sekarang WAJIB
+  (a) candle M15 hidup BERBALIK ARAH melawan posisi basket (BUY=RED / SELL=GREEN), DAN
+  (b) harga melemah dari fill terakhir minimal sebesar adaptiveWeakeningDistance
+      (ceil(0,25% x live M15 range / tickSize), min 1, maks 4 tick) —
+      metrik PELEMAHAN CANDLE yang sama, manajemen tick, bukan retrace 1 candle penuh,
+      bukan jeda waktu.
+Layer 1 tetap bebas (struktur H4/H1/M15 searah).
+
+Kronologi jujur: 245 = jarak adaptive saja; 246 = flip warna saja; 247 = keduanya
+(ini permintaan owner yang konsisten sejak awal). Catatan tersimpan agar tidak
+diulang: artefak-dokumen 247 di atas menjelaskan kenapa nomor build tidak kontigu.
+
+Jalur LOCKED (TestDisableLiveCandleGates=false) tidak berubah vs Build 242.
+Build bump 246 -> 247.

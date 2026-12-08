@@ -18,7 +18,7 @@ input bool EnablePowerfullExtremeOpenEntry=true; // ON/OFF for the replacement l
 input int PowerfullWeakeningMinTicks=1; // Minimum adaptive pullback confirmation: one tradable tick.
 input int PowerfullWeakeningMaxTicks=4; // Adaptive weakening is capped at four tradable ticks.
 input double PowerfullWeakeningRangePercent=0.25; // Adaptive pullback uses one quarter of the former 1.0% live-M5-range setting.
-input bool TestDisableLiveCandleGates=true; // TEST MODE (owner 2026-12-08, syarat 2+5): true = LAPIS 4 dimatikan KECUALI layer 2+ WAJIB candle M15 hidup BERBALIK ARAH melawan posisi (BUY=merah / SELL=hijau). Layer 1 bebas (struktur). false = perilaku LOCKED normal.
+input bool TestDisableLiveCandleGates=true; // TEST MODE (owner 2026-12-08, syarat 2+6): true = LAPIS 4 dimatikan KECUALI layer 2+ WAJIB (a) candle M15 hidup BERBALIK ARAH melawan posisi DAN (b) harga melemah >= adaptive weakening dari fill terakhir. Layer 1 bebas (struktur). false = perilaku LOCKED normal.
 // POWERFULL final: no time-based entry warm-up.
 input int PollSeconds=1;
 // After TP1 is reached, close on a confirmed M1 reversal before TP2.
@@ -3170,13 +3170,18 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    if(TestDisableLiveCandleGates){
       // TEST MODE: LAPIS 4 dimatikan. Entry boleh saat struktur searah + gerbang risiko lolos;
       // weakening/wick-touch tetap memakai mesin LAPIS 5 (kandidat terpasang setiap tick).
-      // Owner 2026-12-08 (syarat 3+5): layer 2+ HANYA saat candle M15 hidup
-      // BERBALIK ARAH melawan posisi basket (BUY=RED live candle / SELL=GREEN live candle).
-      // Layer 1 bebas (struktur searah). Warna live hanya menjadi syarat layer 2+.
-      bool buyGap=(buyN==0||entryM15Direction<0);
-      bool sellGap=(sellN==0||entryM15Direction>0);
-      bool buyCont=buyGap;
-      bool sellCont=sellGap;
+      // Owner 2026-12-08 (syarat 3+6): layer 2+ WAJIB DUA hal —
+      //  (a) candle M15 hidup BERBALIK ARAH melawan posisi basket (BUY=RED / SELL=GREEN), DAN
+      //  (b) harga melemah >= adaptiveWeakeningDistance dari fill terakhir
+      //      (metrik PELEMAHAN CANDLE yang sama; manajemen tick; min 1 maks 4 tick).
+      // Layer 1 bebas (struktur searah).
+      double gapDist=adaptiveWeakeningDistance;
+      bool buyWeakened=(buyN==0||(entryM15Direction<0&&latestBuyLayerEntry>0.0&&
+         tick.ask<=latestBuyLayerEntry-gapDist));
+      bool sellWeakened=(sellN==0||(entryM15Direction>0&&latestSellLayerEntry>0.0&&
+         tick.bid>=latestSellLayerEntry+gapDist));
+      bool buyCont=buyWeakened;
+      bool sellCont=sellWeakened;
       buyAtLiveWick=(entryDirection>0&&buyN<cap&&buyCont&&tick.bid<=candleLow+ts*0.5);
       sellAtLiveWick=(entryDirection<0&&sellN<cap&&sellCont&&tick.bid>=candleHigh-ts*0.5);
       buyReady=(entryDirection>0&&powerEntryTrailBuyArmed[index]&&buyWickWeakening&&buyCont&&buyN<cap);
