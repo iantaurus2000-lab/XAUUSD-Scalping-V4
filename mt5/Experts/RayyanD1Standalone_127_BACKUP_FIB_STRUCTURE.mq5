@@ -11,12 +11,10 @@ input bool DemoOnly=true;
 input bool StandaloneD1Mode=true;
 input string StandaloneSymbol="";
 input double StandaloneLot=0.01;
-input double StandalonePipSize=0.10; // XAUUSDm 2-digit: 1 PIP = 0.10 price = 10 points.
-input double PowerfullStopLossPips=0.0; // Fixed POWERFULL SL distance in PIP; zero blocks new entries.
+input double PowerfullStopLossMoney=0.0; // Fixed POWERFULL SL risk per position in account $; zero blocks new entries.
 input bool EnableEAReports=true; // ON/OFF: HTML, CSV and entry-candle screenshot reports only.
 input int StandaloneMaxLayers=5; // configurable 1..5; A6 default allows five layers
 input bool EnablePowerfullExtremeOpenEntry=true; // ON/OFF for the replacement live M5 Open-to-extreme market-entry module.
-input int PowerfullMinExtremeDistancePoints=1000; // Activate live extreme weakening trail only after M5 Open-to-extreme distance reaches this many broker points.
 input int PowerfullWeakeningMinTicks=1; // Minimum adaptive pullback confirmation: one tradable tick.
 input int PowerfullWeakeningMaxTicks=4; // Adaptive weakening is capped at four tradable ticks.
 input double PowerfullWeakeningRangePercent=0.25; // Adaptive pullback uses one quarter of the former 1.0% live-M5-range setting.
@@ -67,6 +65,7 @@ input int PowerfullFridayCloseMinute=30;
 #define POWERFULL_MAGIC 4104451
 #define POWERFULL_MODE_TREND_HOLD 1
 #define POWERFULL_MODE_LOSS_RESCUE 2
+#define POWERFULL_TP2_TRAIL_PRICE_DISTANCE 1.50
 #define POWERFULL_HISTORY_LIMIT 105120
 #define POWERFULL_M15_RESCUE_EXTREME_POINTS 3000.0
 #define POWERFULL_CONFIG_TIMEOUT_MS 300
@@ -189,7 +188,11 @@ void powerRecordTrendContext(ulong deal);
 void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double candleOpen,
                           bool candleJustChanged,bool hasPreviousTick,double previousBid,double previousAsk);
 bool powerManageLossRescue(int index,const MqlTick &tick,bool hasPreviousTick,double previousBid,double previousAsk);
+bool powerManageDynamicTP(int index,ulong ticket,const MqlTick &tick,bool isBuy,double entry,
+                          int m15Structure,int h1Structure,int h4Structure,
+                          bool hasPreviousTick,double previousBid,double previousAsk);
 void powerUpdateTrailingTPChart();
+void powerUpdateDynamicTPChart();
 void powerRefreshAnalysisReports();
 void powerWriteAnalysisReport(string targetPath,datetime sessionStart=0);
 void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
@@ -410,7 +413,7 @@ void powerAppendDealRecord(ulong deal){
    if(h==INVALID_HANDLE){Print("POWERFULL REPORT CSV OPEN FAILED err=",GetLastError());return;}
    if(FileSize(h)==0)
       FileWrite(h,"time","deal_ticket","position_id","symbol","entry_type","side","volume","price",
-                "sl_pips_setting","sl_price_distance","actual_sl_price","sl_state",
+                "sl_money_setting","sl_price_distance","actual_sl_price","sl_state",
                 "deal_profit","swap","commission","fee","net","reason","comment");
    FileSeek(h,0,SEEK_END);
    ulong rowStartSize=FileSize(h);
@@ -422,7 +425,7 @@ void powerAppendDealRecord(ulong deal){
       EnumToString(entry),powerReportSide(type),
       DoubleToString(HistoryDealGetDouble(deal,DEAL_VOLUME),8),
       DoubleToString(HistoryDealGetDouble(deal,DEAL_PRICE),digits),
-      DoubleToString(PowerfullStopLossPips,2),
+      DoubleToString(PowerfullStopLossMoney,2),
       (actualSL>0.0?DoubleToString(MathAbs(HistoryDealGetDouble(deal,DEAL_PRICE)-actualSL),digits):""),
       (actualSL>0.0?DoubleToString(actualSL,digits):""),
       slState,DoubleToString(profit,2),DoubleToString(swap,2),
@@ -1416,11 +1419,12 @@ int OnInit(){
          Print("D1 STANDALONE CONFIG ERROR: symbol unavailable: ",directSymbol);
          return(INIT_FAILED);
       }
-      powerCfg[0].enabled=(StandaloneLot>0.0&&PowerfullStopLossPips>0.0&&StandalonePipSize>0.0
+      powerCfg[0].enabled=(StandaloneLot>0.0&&PowerfullStopLossMoney>0.0
           &&StandaloneMaxLayers>=1&&StandaloneMaxLayers<=5);
       powerCfg[0].lot=StandaloneLot;
-      powerCfg[0].pipSize=StandalonePipSize;
-      powerCfg[0].stopPips=PowerfullStopLossPips;
+      double initPoint=SymbolInfoDouble(directSymbol,SYMBOL_POINT);
+      powerCfg[0].pipSize=(initPoint>0.0?10.0*initPoint:0.10);
+      powerCfg[0].stopPips=0.0; // legacy APK-config SL only; standalone SL uses $ money
       powerCfg[0].lotStep=SymbolInfoDouble(directSymbol,SYMBOL_VOLUME_STEP);
       powerCfg[0].usePointStops=false;
       powerCfg[0].slEntry1Points=0;
@@ -1436,11 +1440,10 @@ int OnInit(){
       double symbolPoint=SymbolInfoDouble(directSymbol,SYMBOL_POINT);
       Print("D1 STANDALONE MODE symbol=",directSymbol," lot=",DoubleToString(StandaloneLot,2),
          " Digits=",symbolDigits," Point=",DoubleToString(symbolPoint,symbolDigits+2),
-         " PIP_SIZE=",DoubleToString(StandalonePipSize,8),
-          " SL_PIPS_per_position=",DoubleToString(PowerfullStopLossPips,2),
+         " SL_MONEY_per_position=$",DoubleToString(PowerfullStopLossMoney,2),
           " maxLayers=",StandaloneMaxLayers," enabled=",powerCfg[0].enabled,
           " reports=",(EnableEAReports?"ON":"OFF"),
-          " | SL uses fixed PIP price distance");
+          " | SL uses fixed $ MONEY per position");
    }else{
       for(int i=0;i<ArraySize(powerSymbols);i++){
          if(powerSymbols[i]=="")continue;
@@ -1490,7 +1493,8 @@ void OnDeinit(const int r){
    for(int oldObj=ObjectsTotal(0,0,-1)-1;oldObj>=0;oldObj--){
       string oldName=ObjectName(0,oldObj,0,-1);
       if(StringFind(oldName,"RAYYAN_HARM_")==0 ||
-         StringFind(oldName,"RAYYAN8_FIBO_ZONE_")==0 || oldName=="RAYYAN8_FIBO") ObjectDelete(0,oldName);
+         StringFind(oldName,"RAYYAN8_FIBO_ZONE_")==0 || oldName=="RAYYAN8_FIBO"||
+         StringFind(oldName,"RAYYAN_DYNAMIC_")==0) ObjectDelete(0,oldName);
    }
    deleteEmaSegments("RAYYAN_EMA50_SEG_");
    deleteEmaSegments("RAYYAN_EMA200_SEG_");
@@ -1535,6 +1539,7 @@ void OnTimer(){
        powerEntryMarkersRefresh();
       // Legacy TP drawings are removed once only; no full chart-object scan on every tick.
       powerUpdateTrailingTPChart();
+      powerUpdateDynamicTPChart();
       return;
    }
    // Fast quote path: publish changed MT5 ticks without waiting for the OHLC batch.
@@ -1556,6 +1561,7 @@ void OnTimer(){
    // POWERFULL still evaluates fresh ticks in OnTick; this timer only handles housekeeping/config.
    managePowerfullAllMarkets(true);
    powerUpdateTrailingTPChart();
+   powerUpdateDynamicTPChart();
 }
 
 void processTradeQueue(){
@@ -2972,8 +2978,8 @@ double powerAtrPrice(int index){
 bool powerPlacePendingSide(int index,bool buySide,datetime barTime,const MqlTick &tick,double target){
    if(index<0||index>=ArraySize(powerSymbols))return false;
    string symbol=powerSymbols[index];
-   double pip=powerCfg[index].pipSize,lot=powerCfg[index].lot,stopPips=powerCfg[index].stopPips;
-   if(!powerModelGood[index]||pip<=0.0||powerForecastRangePips[index]<=0.0||target<=0.0)return false;
+   double lot=powerCfg[index].lot;
+   if(!powerModelGood[index]||powerForecastRangePips[index]<=0.0||target<=0.0)return false;
    if(powerHasPendingSide(symbol,buySide))return true;
    ENUM_ACCOUNT_MARGIN_MODE marginMode=(ENUM_ACCOUNT_MARGIN_MODE)AccountInfoInteger(ACCOUNT_MARGIN_MODE);
    bool hedgeAllowed=(AccountInfoInteger(ACCOUNT_HEDGE_ALLOWED)!=0);
@@ -2990,7 +2996,6 @@ bool powerPlacePendingSide(int index,bool buySide,datetime barTime,const MqlTick
    double point=SymbolInfoDouble(symbol,SYMBOL_POINT);
    double tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
    double stopPoints=(double)SymbolInfoInteger(symbol,SYMBOL_TRADE_STOPS_LEVEL);
-   double brokerMin=stopPoints*point;
    if(point<=0.0||tickSize<=0.0){
       powerPublishState(index,"BLOCKED_SYMBOL_SPEC","SYMBOL_POINT/TICK_SIZE invalid",barTime);
       return false;
@@ -3001,12 +3006,6 @@ bool powerPlacePendingSide(int index,bool buySide,datetime barTime,const MqlTick
    double entry=(buySide?powerFloorToTick(symbol,target):powerCeilToTick(symbol,target));
    if(entry<=0.0||(buySide&&entry>=tick.ask-gap)||(!buySide&&entry<=tick.bid+gap)){
       powerPublishState(index,"BLOCKED_ENTRY_GEOMETRY","Projected LIMIT level crossed or inside broker minimum distance",barTime);
-      return false;
-   }
-   int configuredSLPoints=(buySide?powerCfg[index].slEntry1Points:powerCfg[index].slEntry2Points);
-   double stopDistance=(powerCfg[index].usePointStops?(double)configuredSLPoints*point:stopPips*pip);
-   if(stopDistance>0.0&&stopDistance+1e-10<brokerMin+tickSize){
-      powerPublishState(index,"BLOCKED_SL_TOO_CLOSE","Broker stop level exceeds configured POWERFULL loss guard",barTime);
       return false;
    }
    double minLot=SymbolInfoDouble(symbol,SYMBOL_VOLUME_MIN);
@@ -3022,8 +3021,14 @@ bool powerPlacePendingSide(int index,bool buySide,datetime barTime,const MqlTick
       powerPublishState(index,"BLOCKED_LOT","rounded volume below broker minimum",barTime);
       return false;
    }
-   double sl=0.0;
-   if(stopDistance>0.0)sl=(buySide?powerFloorToTick(symbol,entry-stopDistance):powerCeilToTick(symbol,entry+stopDistance));
+   double sl=0.0,slDistPending=0.0;string slDetPending="";
+   if(PowerfullStopLossMoney>0.0){
+      if(!powerBuildMoneyStopLoss(symbol,(buySide?1:-1),entry,tick,PowerfullStopLossMoney,
+                                  lot,sl,slDistPending,slDetPending)){
+         powerPublishState(index,"BLOCKED_SL_MONEY",slDetPending,barTime);
+         return false;
+      }
+   }
    datetime expiry=barTime+PeriodSeconds(PERIOD_M5);
    if(expiry<=TimeCurrent()){
       powerPublishState(index,"BLOCKED_EXPIRY","M5 candle expired before LIMIT placement",barTime);
@@ -3057,34 +3062,39 @@ bool powerPlacePendingSide(int index,bool buySide,datetime barTime,const MqlTick
    powerPublishState(index,"PENDING_PLACED",EnumToString(type)+" at projected range level; expires at M5 close",barTime);
    return true;
 }
-// Build a fixed PIP-distance SL; PIP size is explicitly configured per symbol.
-bool powerBuildPipStopLoss(string symbol,int side,double entryPrice,const MqlTick &tick,
-                           double requestedPips,double pipSize,double &slPrice,double &slDistance,string &detail){
+// Build a fixed MONEY-distance SL; $ risk is converted with broker tick value at this lot.
+bool powerBuildMoneyStopLoss(string symbol,int side,double entryPrice,const MqlTick &tick,
+                             double requestedMoney,double lot,double &slPrice,double &slDistance,string &detail){
    slPrice=0.0;slDistance=0.0;detail="";
    double point=SymbolInfoDouble(symbol,SYMBOL_POINT),tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
-   if(point<=0.0||tickSize<=0.0||entryPrice<=0.0||tick.bid<=0.0||tick.ask<tick.bid||
-      !MathIsValidNumber(requestedPips)||requestedPips<=0.0||!MathIsValidNumber(pipSize)||pipSize<=0.0){
-      detail="Invalid PIP input, quote, or broker tick geometry";return false;
+   double tickValue=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_VALUE);
+   if(point<=0.0||tickSize<=0.0||tickValue<=0.0||entryPrice<=0.0||tick.bid<=0.0||tick.ask<tick.bid||
+      !MathIsValidNumber(requestedMoney)||requestedMoney<=0.0||!MathIsValidNumber(lot)||lot<=0.0){
+      detail="Invalid money input, lot, quote, or broker tick geometry";return false;
    }
-   double requestedDistance=requestedPips*pipSize;
-   if(!MathIsValidNumber(requestedDistance)||requestedDistance<=0.0){detail="Requested PIP distance is invalid";return false;}
+   double valuePerPrice=(tickValue/tickSize)*lot;
+   if(!MathIsValidNumber(valuePerPrice)||valuePerPrice<=0.0){detail="Broker tick value cannot convert money to price distance";return false;}
+   double requestedDistance=requestedMoney/valuePerPrice;
+   if(!MathIsValidNumber(requestedDistance)||requestedDistance<=0.0){detail="Converted SL price distance is invalid";return false;}
    long distanceTicks=(long)MathFloor(requestedDistance/tickSize+1e-10);
-   if(distanceTicks<1){detail="Requested PIP distance is smaller than one tradable tick";return false;}
+   if(distanceTicks<1){detail="Converted SL price distance is smaller than one tradable tick";return false;}
    slPrice=(side>0?powerFloorToTick(symbol,entryPrice-(double)distanceTicks*tickSize):
                     powerCeilToTick(symbol,entryPrice+(double)distanceTicks*tickSize));
-   if(slPrice<=0.0||!MathIsValidNumber(slPrice)){detail="Could not align PIP stop to broker tick size";return false;}
+   if(slPrice<=0.0||!MathIsValidNumber(slPrice)){detail="Could not align money stop to broker tick size";return false;}
    slDistance=MathAbs(entryPrice-slPrice);
    double tolerance=tickSize*0.01;
-   if(slDistance<=0.0||slDistance>requestedDistance+tolerance){detail="Tick-aligned SL exceeds requested PIP distance";return false;}
+   if(slDistance<=0.0||slDistance>requestedDistance+tolerance){detail="Tick-aligned SL exceeds converted money distance";return false;}
    double minStop=(double)SymbolInfoInteger(symbol,SYMBOL_TRADE_STOPS_LEVEL)*point;
    bool valid=(side>0?slPrice<=tick.bid-minStop+tolerance:slPrice>=tick.ask+minStop-tolerance);
    if(!valid){
-      detail="Requested PIP SL is inside broker minimum stop distance; entry blocked without widening SL. requested="+
-         DoubleToString(requestedPips,2)+" PIP, broker minimum="+
+      detail="Converted SL is inside broker minimum stop distance; entry blocked without widening SL. requested="+
+         DoubleToString(requestedMoney,2)+" money, price distance="+
+         DoubleToString(requestedDistance,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
+         ", broker minimum="+
          DoubleToString(minStop,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+" price";
       slPrice=0.0;slDistance=0.0;return false;
    }
-   detail="SL="+DoubleToString(requestedPips,2)+" PIP | pipSize="+DoubleToString(pipSize,8)+
+   detail="SL="+DoubleToString(requestedMoney,2)+" money | lot="+DoubleToString(lot,2)+
       " | price distance="+DoubleToString(slDistance,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+" | broker stop validated";
    return true;
 }
@@ -3161,10 +3171,9 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       powerPublishState(index,"D1_WAIT_M15_STRUCTURE","Entry BLOCKED: M15 structure/BOS direction conflict",barTime);return;
    }
 
-   if(!MathIsValidNumber(PowerfullStopLossPips)||PowerfullStopLossPips<=0.0||
-      !MathIsValidNumber(StandalonePipSize)||StandalonePipSize<=0.0){
-      powerPublishState(index,"BLOCKED_SL_PIPS",
-         "Set valid PowerfullStopLossPips and StandalonePipSize in MT5 Inputs; zero PIP disables new POWERFULL entries",barTime);
+   if(!MathIsValidNumber(PowerfullStopLossMoney)||PowerfullStopLossMoney<=0.0){
+      powerPublishState(index,"BLOCKED_SL_MONEY",
+         "Set valid PowerfullStopLossMoney (account $ per position) in MT5 Inputs; zero disables new POWERFULL entries",barTime);
       return;
    }
 
@@ -3208,8 +3217,6 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // Every layer requires a distinct live M5 extreme and a trailing weakening
    // confirmation from that newest candidate. No one-entry-per-candle restriction.
    // A later extreme replaces the candidate and restarts its weakening trail.
-   int minExtremePoints=MathMax(1,PowerfullMinExtremeDistancePoints);
-   double minExtremeDistance=minExtremePoints*point;
    if(powerEntryTrailBar[index]!=barTime){
       powerEntryTrailBar[index]=barTime;
       powerEntryTrailBuyLow[index]=0.0;
@@ -3223,11 +3230,9 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
                        candleLow<powerMomentumLastBuyLow[index]-ts*0.5);
    bool sellNewExtreme=(powerMomentumLastSellHigh[index]<=0.0||
                         candleHigh>powerMomentumLastSellHigh[index]+ts*0.5);
-   bool buyExtremeDistanceReached=(candleOpen-candleLow>=minExtremeDistance);
-   bool sellExtremeDistanceReached=(candleHigh-candleOpen>=minExtremeDistance);
    // Arm/re-arm only on a qualifying new extreme beyond the last successfully
    // filled same-side layer. The trail is anchored to that exact candidate.
-   if(buyNewExtreme&&buyExtremeDistanceReached&&candleLow<candleOpen){
+   if(buyNewExtreme&&candleLow<candleOpen){
       if(!powerEntryTrailBuyArmed[index]||
          candleLow<powerEntryTrailBuyLow[index]-ts*0.5){
          powerEntryTrailBuyLow[index]=candleLow;
@@ -3235,7 +3240,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
          powerEntryTrailBuyTVRelief[index]=0;
       }
    }
-   if(sellNewExtreme&&sellExtremeDistanceReached&&candleHigh>candleOpen){
+   if(sellNewExtreme&&candleHigh>candleOpen){
       if(!powerEntryTrailSellArmed[index]||
          candleHigh>powerEntryTrailSellHigh[index]+ts*0.5){
          powerEntryTrailSellHigh[index]=candleHigh;
@@ -3320,7 +3325,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       tick.bid>=powerEntryTrailBuyLow[index]+adaptiveWeakeningDistance);
    bool sellWickWeakening=(powerEntryTrailSellArmed[index]&&
       tick.bid<=powerEntryTrailSellHigh[index]-adaptiveWeakeningDistance);
-   // The 1,000-point minimum qualifies the stored extreme candidate only.
+   // Adaptive weakening qualifies the stored extreme candidate (no fixed-point minimum).
    // Do not recheck distance from the executable quote after pullback: that would
    // invalidate the very weakening confirmation required for entry.
    // LOCKED USER RULE: BUY = actual M5 RED + actual H1 GREEN;
@@ -3330,11 +3335,9 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // required again on the execution tick.
    bool buyReady=(entryM5Direction<0&&entryDirection>0&&
                   powerEntryTrailBuyArmed[index]&&buyWickWeakening&&
-                  (candleOpen-powerEntryTrailBuyLow[index]>=minExtremeDistance)&&
                   candleLow<candleOpen&&buyN<cap);
    bool sellReady=(entryM5Direction>0&&entryDirection<0&&
                    powerEntryTrailSellArmed[index]&&sellWickWeakening&&
-                   (powerEntryTrailSellHigh[index]-candleOpen>=minExtremeDistance)&&
                    candleHigh>candleOpen&&sellN<cap);
 
    // Keep a single basket direction; never add an opposite-side hedge.
@@ -3344,7 +3347,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       powerPublishState(index,"D1_OPEN_EXTREME_WAIT",
           "Waiting for a NEW live M5 extreme | BUY=M5 RED + H1 GREEN at Low | SELL=M5 GREEN + H1 RED at High"+
           " | next layer requires lower BUY Low / higher SELL High than last successful extreme"+
-          " | 1000-point Open-to-extreme activation then adaptive "+IntegerToString(adaptiveWeakeningTicks)+"-tick weakening trail; same-candle layers allowed"+
+          " | adaptive "+IntegerToString(adaptiveWeakeningTicks)+"-tick weakening trail; same-candle layers allowed"+
           " | live M5 Tick Volume="+(liveTickVolumeAvailable?(string)liveTickVolume:"N/A")+
           " | TV impulse="+tickVolumeImpulseState+" rate="+DoubleToString(liveTickRate,2)+"/s"+
           " | layers="+IntegerToString(total)+"/"+IntegerToString(cap)+
@@ -3362,15 +3365,15 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
       return;
    }
 
-   // Market execution after weakening from the stored candidate extreme; the stored extreme itself must be >=1,000 points from M5 Open.
+   // Market execution after weakening from the stored candidate extreme.
    double px=(side>0?tick.ask:tick.bid);
    double sl=0.0,slDist=0.0;string slDetail="";
-   if(!powerBuildPipStopLoss(symbol,side,px,tick,PowerfullStopLossPips,StandalonePipSize,
-                             sl,slDist,slDetail)){
-      powerPublishState(index,"BLOCKED_SL_PIPS",slDetail,barTime);
+   if(!powerBuildMoneyStopLoss(symbol,side,px,tick,PowerfullStopLossMoney,
+                             powerCfg[index].lot,sl,slDist,slDetail)){
+      powerPublishState(index,"BLOCKED_SL_MONEY",slDetail,barTime);
       Print("D1 OPEN-EXTREME SL BLOCK symbol=",symbol," side=",(side>0?"BUY":"SELL"),
-            " requestedPips=",DoubleToString(PowerfullStopLossPips,2),
-            " pipSize=",DoubleToString(StandalonePipSize,8)," reason=",slDetail);
+            " requestedMoney=",DoubleToString(PowerfullStopLossMoney,2),
+            " reason=",slDetail);
       return;
    }
 
@@ -3490,7 +3493,7 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
             " execution=",DoubleToString(px,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " M5=",entryM5Direction>0?"GREEN":"RED",
             " H1=",entryDirection>0?"GREEN":"RED",
-            " SL_PIPS=",DoubleToString(PowerfullStopLossPips,2),
+            " SL_MONEY=$",DoubleToString(PowerfullStopLossMoney,2),
             " SL_price=",DoubleToString(sl,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
             " TV_rate=",DoubleToString(liveTickRate,2),
             " TV_impulse=",tickVolumeImpulseState,
@@ -3996,6 +3999,95 @@ int powerCachedConsensusStructure(int index,string symbol){
 }
 
 
+// === TREND_HOLD TP1/TP2 (ported verbatim from RayyanM15_entry.mq5, owner directive 2026-12-08):
+// TP1 closes at 35% retracement from the favourable peak (65% of favourable move).
+// TP2 trails POWERFULL_TP2_TRAIL_PRICE_DISTANCE behind live price and freezes only when
+// weak live M15 momentum AND confirmed H4/H1/M15 or dynamic S/R failure coincide.
+bool powerManageDynamicTP(int index,ulong ticket,const MqlTick &tick,bool isBuy,double entry,
+                          int m15Structure,int h1Structure,int h4Structure,
+                          bool hasPreviousTick,double previousBid,double previousAsk){
+   if(ticket==0||!PositionSelectByTicket(ticket))return false;
+   string symbol=PositionGetString(POSITION_SYMBOL);
+   string suffix=IntegerToString((long)ticket);
+   int side=(isBuy?1:-1);
+   double executable=(isBuy?tick.bid:tick.ask);
+   double tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
+   double pipSize=(index>=0&&index<ArraySize(powerCfg)&&powerCfg[index].pipSize>0.0?
+                   powerCfg[index].pipSize:10.0*SymbolInfoDouble(symbol,SYMBOL_POINT));
+   if(executable<=0.0||entry<=0.0||tickSize<=0.0||pipSize<=0.0)return false;
+
+   string peakKey="PW_TP1_PEAK_PRICE_"+suffix;
+   if(!GlobalVariableCheck(peakKey))GlobalVariableSet(peakKey,executable);
+   double peakPrice=GlobalVariableGet(peakKey);
+   if(isBuy?executable>peakPrice:executable<peakPrice){
+      peakPrice=executable;
+      GlobalVariableSet(peakKey,peakPrice);
+   }
+   double favourableMove=(isBuy?peakPrice-entry:entry-peakPrice);
+   if(favourableMove<=0.0)return false;
+   double tp1Price=entry+(isBuy?1.0:-1.0)*favourableMove*0.65;
+
+   string frozenFlagKey="PW_TP2_FROZEN_FLAG_"+suffix;
+   string frozenPriceKey="PW_TP2_FROZEN_"+suffix;
+   string tp2PriceKey="PW_TP2_PRICE_"+suffix;
+   bool tp2Frozen=(GlobalVariableCheck(frozenFlagKey)&&GlobalVariableGet(frozenFlagKey)>=0.5);
+   double tp2Price=(tp2Frozen&&GlobalVariableCheck(frozenPriceKey)?
+      GlobalVariableGet(frozenPriceKey):executable+(isBuy?1.0:-1.0)*POWERFULL_TP2_TRAIL_PRICE_DISTANCE);
+   if(!tp2Frozen){
+      GlobalVariableSet(tp2PriceKey,tp2Price);
+   }else{
+      tp2Price=GlobalVariableGet(frozenPriceKey);
+   }
+
+   // TP2 exits only when weakening live M15 momentum and a confirmed
+   // H4/H1/M15 structure or dynamic support/resistance failure coincide.
+   int liveM15Direction=powerLiveCandleDirection(symbol,PERIOD_M15);
+   bool adverseTick=false;
+   if(hasPreviousTick){
+      adverseTick=(isBuy?tick.bid<previousBid:tick.ask>previousAsk);
+   }
+   bool momentumWeakening=(liveM15Direction==-side&&adverseTick);
+   bool structureChanged=(m15Structure==-side||h1Structure!=side||h4Structure!=side);
+   bool dynamicLevelBroken=false;
+   double support=0.0,resistance=0.0,lastClose=0.0;
+   if(powerLatestSwingLevels(symbol,PERIOD_M15,support,resistance,lastClose)){
+      if(isBuy&&support>0.0&&executable<support-tickSize*0.1)dynamicLevelBroken=true;
+      if(!isBuy&&resistance>0.0&&executable>resistance+tickSize*0.1)dynamicLevelBroken=true;
+   }
+   if(powerLatestSwingLevels(symbol,PERIOD_H1,support,resistance,lastClose)){
+      if(isBuy&&support>0.0&&executable<support-tickSize*0.1)dynamicLevelBroken=true;
+      if(!isBuy&&resistance>0.0&&executable>resistance+tickSize*0.1)dynamicLevelBroken=true;
+   }
+   if(powerLatestSwingLevels(symbol,PERIOD_H4,support,resistance,lastClose)){
+      if(isBuy&&support>0.0&&executable<support-tickSize*0.1)dynamicLevelBroken=true;
+      if(!isBuy&&resistance>0.0&&executable>resistance+tickSize*0.1)dynamicLevelBroken=true;
+   }
+   structureChanged=(structureChanged||dynamicLevelBroken);
+   if(tp2Frozen||(momentumWeakening&&structureChanged)){
+      if(!tp2Frozen){
+         GlobalVariableSet(frozenFlagKey,1.0);
+         GlobalVariableSet(frozenPriceKey,tp2Price);
+         Print("POWERFULL TP2 FROZEN symbol=",symbol," ticket=",ticket,
+            " side=",(isBuy?"BUY":"SELL")," tp2_price=",DoubleToString(tp2Price,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
+            " momentum_weakening=",momentumWeakening," structure_changed=",structureChanged,
+            " dynamic_sr_broken=",dynamicLevelBroken);
+      }
+      Print("POWERFULL TP2 CLOSE REQUEST symbol=",symbol," ticket=",ticket,
+         " net=",DoubleToString(powerProjectedNet(ticket),2),
+         " reason=LIVE_M15_MOMENTUM_WEAKENING_AND_H4_H1_M15_STRUCTURE_FAILURE");
+      if(powerClosePosition(ticket,"TP2_TREND_WEAKENING_MTF_STRUCTURE"))return true;
+      return false;
+   }
+
+   if(isBuy?executable<=tp1Price:executable>=tp1Price){
+      Print("POWERFULL TP1 CLOSE REQUEST symbol=",symbol," ticket=",ticket,
+         " side=",(isBuy?"BUY":"SELL")," peak_price=",DoubleToString(peakPrice,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
+         " tp1_price=",DoubleToString(tp1Price,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS)),
+         " retracement=35.0%"," net=",DoubleToString(powerProjectedNet(ticket),2));
+      if(powerClosePosition(ticket,"TP1_35_PERCENT_PEAK_RETRACEMENT"))return true;
+   }
+   return false;
+}
 
 void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double candleOpen,
                           bool candleJustChanged,bool hasPreviousTick,double previousBid,double previousAsk){
@@ -4081,7 +4173,11 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
       GlobalVariableSet("PW_NET_LIVE_"+suffix,currentNet);
       int slPts=(isBuy?powerCfg[index].slEntry1Points:powerCfg[index].slEntry2Points);
       double brokerSL=PositionGetDouble(POSITION_SL);
-      double legacyHard=(powerCfg[index].usePointStops?slPts*point:powerCfg[index].stopPips*powerCfg[index].pipSize);
+      double tickValueHard=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_VALUE);
+      double tickSizeHard=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
+      double valuePerPriceHard=(tickSizeHard>0.0?(tickValueHard/tickSizeHard)*powerCfg[index].lot:0.0);
+      double legacyHard=(powerCfg[index].usePointStops?slPts*point
+         :(valuePerPriceHard>0.0?PowerfullStopLossMoney/valuePerPriceHard:0.0));
       double hard=(brokerSL>0.0?MathAbs(entry-brokerSL):legacyHard);
       double adverse=(isBuy?entry-executable:executable-entry);
       if(hard>0.0&&adverse+point*0.1>=hard){
@@ -4171,6 +4267,10 @@ void powerManagePositions(int index,const MqlTick &tick,datetime barTime,double 
          continue;
       }
       if(mode==POWERFULL_MODE_TREND_HOLD){
+         int h1StructureNowTP=powerConfirmedSwingStructure(symbol,PERIOD_H1);
+         int h4StructureNowTP=powerConfirmedSwingStructure(symbol,PERIOD_H4);
+         if(powerManageDynamicTP(index,ticket,tick,isBuy,entry,m15Structure,h1StructureNowTP,h4StructureNowTP,
+                                  hasPreviousTick,previousBid,previousAsk))continue;
          if(rescueRequired){
             GlobalVariableSet(modeKey,(double)POWERFULL_MODE_LOSS_RESCUE);
             if(GlobalVariableCheck(adverseKey))GlobalVariableDel(adverseKey);
@@ -4330,6 +4430,108 @@ void powerUpdateTrailingTPChart(){
       }
    }
    if(changed||keepCount>0)ChartRedraw(0);
+}
+
+// Visual guides ONLY (never closes anything):
+// TP1 = 35% retracement from the favourable peak; TP2 = 1.50 trail / frozen price when frozen;
+// SL  = the broker stop attached to the position. Lines are HLINE + price labels.
+void powerUpdateDynamicTPChart(){
+   string prefix="RAYYAN_DYNAMIC_";
+   string chartSymbol=_Symbol;
+   int digits=(int)SymbolInfoInteger(chartSymbol,SYMBOL_DIGITS);
+   double tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_TRADE_TICK_SIZE);
+   if(tickSize<=0.0)tickSize=SymbolInfoDouble(chartSymbol,SYMBOL_POINT);
+   if(tickSize<=0.0)return;
+   datetime labelTime=iTime(chartSymbol,PERIOD_CURRENT,0);
+   if(labelTime<=0)labelTime=TimeCurrent();
+
+   string keepNames[];
+   int keepCount=0;
+
+   for(int i=PositionsTotal()-1;i>=0;i--){
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0)continue;
+      if(PositionGetString(POSITION_SYMBOL)!=chartSymbol||
+         (long)PositionGetInteger(POSITION_MAGIC)!=POWERFULL_MAGIC)continue;
+      if(!PositionSelectByTicket(ticket))continue;
+      bool isBuy=((ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY);
+      int side=(isBuy?1:-1);
+      double entry=PositionGetDouble(POSITION_PRICE_OPEN);
+      double slPrice=PositionGetDouble(POSITION_SL);
+      MqlTick quote;
+      if(entry<=0.0||!SymbolInfoTick(chartSymbol,quote))continue;
+      double executable=(isBuy?quote.bid:quote.ask);
+      if(executable<=0.0)continue;
+      string suffix=IntegerToString((long)ticket);
+
+      // TP1 price: entry + side*0.65*favourableMove; peak defaults to entry (line at entry until price moves).
+      string peakKey="PW_TP1_PEAK_PRICE_"+suffix;
+      double peakPrice=(GlobalVariableCheck(peakKey)?GlobalVariableGet(peakKey):executable);
+      if(isBuy?executable>peakPrice:executable<peakPrice)peakPrice=executable;
+      double favourableMove=(isBuy?peakPrice-entry:entry-peakPrice);
+      double tp1=(favourableMove>0.0?entry+(isBuy?1.0:-1.0)*favourableMove*0.65:entry);
+      tp1=NormalizeDouble(MathRound(tp1/tickSize)*tickSize,digits);
+
+      // TP2 price: frozen price when frozen; otherwise live trail at executable +side*1.50.
+      bool tp2FrozenFlag=(GlobalVariableCheck("PW_TP2_FROZEN_FLAG_"+suffix)&&GlobalVariableGet("PW_TP2_FROZEN_FLAG_"+suffix)>=0.5);
+      double tp2FrozenPrice=(GlobalVariableCheck("PW_TP2_FROZEN_"+suffix)?GlobalVariableGet("PW_TP2_FROZEN_"+suffix):0.0);
+      double tp2=(tp2FrozenFlag&&tp2FrozenPrice>0.0?tp2FrozenPrice:executable+(isBuy?1.0:-1.0)*POWERFULL_TP2_TRAIL_PRICE_DISTANCE);
+      tp2=NormalizeDouble(MathRound(tp2/tickSize)*tickSize,digits);
+
+      string names[4]={prefix+"TP1_"+suffix,prefix+"TP2_"+suffix,prefix+"SL_"+suffix,prefix+"ENTRY_"+suffix};
+      string labels[4]={prefix+"TP1L_"+suffix,prefix+"TP2L_"+suffix,prefix+"SLL_"+suffix,prefix+"ENTRYL_"+suffix};
+      double prices[4]={tp1,tp2,slPrice,entry};
+      color colors[4]={clrDodgerBlue,clrOrangeRed,clrOrange,clrGold};
+      string tags[4]={"TP1","TP2","SL","ENTRY"};
+      for(int k=0;k<4;k++){
+         ArrayResize(keepNames,keepCount+1);
+         keepNames[keepCount++]=names[k];
+         ArrayResize(keepNames,keepCount+1);
+         keepNames[keepCount++]=labels[k];
+         double price=prices[k];
+         if(price<=0.0){
+            if(ObjectFind(0,names[k])>=0)ObjectDelete(0,names[k]);
+            if(ObjectFind(0,labels[k])>=0)ObjectDelete(0,labels[k]);
+            continue;
+         }
+         if(ObjectFind(0,names[k])<0){
+            if(!ObjectCreate(0,names[k],OBJ_HLINE,0,0,price)){continue;}
+         }
+         ObjectSetDouble(0,names[k],OBJPROP_PRICE,price);
+         ObjectSetInteger(0,names[k],OBJPROP_COLOR,colors[k]);
+         ObjectSetInteger(0,names[k],OBJPROP_STYLE,(k==3?STYLE_SOLID:STYLE_DASH));
+         ObjectSetInteger(0,names[k],OBJPROP_WIDTH,(k==2?2:1));
+         ObjectSetInteger(0,names[k],OBJPROP_BACK,false);
+         ObjectSetInteger(0,names[k],OBJPROP_SELECTABLE,false);
+         ObjectSetInteger(0,names[k],OBJPROP_HIDDEN,false);
+         ObjectSetString(0,names[k],OBJPROP_TOOLTIP,
+            "RAYYAN "+tags[k]+" | Ticket "+suffix+" | "+DoubleToString(price,digits));
+         if(ObjectFind(0,labels[k])<0){
+            if(ObjectCreate(0,labels[k],OBJ_TEXT,0,labelTime,price)){
+               ObjectSetInteger(0,labels[k],OBJPROP_ANCHOR,ANCHOR_LEFT);
+               ObjectSetInteger(0,labels[k],OBJPROP_FONTSIZE,8);
+               ObjectSetString(0,labels[k],OBJPROP_FONT,"Arial");
+               ObjectSetInteger(0,labels[k],OBJPROP_BACK,false);
+               ObjectSetInteger(0,labels[k],OBJPROP_SELECTABLE,false);
+               ObjectSetInteger(0,labels[k],OBJPROP_HIDDEN,false);
+            }
+         }
+         if(ObjectFind(0,labels[k])>=0){
+            ObjectMove(0,labels[k],0,labelTime,price);
+            ObjectSetInteger(0,labels[k],OBJPROP_COLOR,colors[k]);
+            ObjectSetString(0,labels[k],OBJPROP_TEXT,
+               " "+tags[k]+" #"+suffix+" | "+DoubleToString(price,digits));
+         }
+      }
+   }
+   // Sweep stale RAYYAN_DYNAMIC_* objects for tickets no longer open
+   for(int oi=ObjectsTotal(0,0,-1)-1;oi>=0;oi--){
+      string on=ObjectName(0,oi,0,-1);
+      if(StringFind(on,prefix)!=0)continue;
+      bool keep=false;
+      for(int k=0;k<keepCount;k++)if(keepNames[k]==on){keep=true;break;}
+      if(!keep)ObjectDelete(0,on);
+   }
 }
 
 void powerPublishState(int index,string status,string detail,datetime barTime){

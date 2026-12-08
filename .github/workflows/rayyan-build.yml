@@ -13,6 +13,7 @@ on:
       - 'mt5/Experts/RayyanD1Standalone.mq5'
       - 'mt5/Experts/RayyanD1Standalone_127_BACKUP.mq5'
       - 'mt5/Experts/RayyanM15_entry.mq5'
+      - 'mt5/Experts/RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5'
       - 'mt5/Resources/**'
       - '.github/workflows/rayyan-build.yml'
       - 'app/rayyan4-debug.keystore.b64'
@@ -21,7 +22,7 @@ on:
       ea_build_number:
         description: 'Nomor revisi EA (bukan nomor run GitHub Actions)'
         required: true
-        default: '247'
+        default: '248'
         type: string
 
 permissions:
@@ -226,7 +227,7 @@ jobs:
           $source = (Resolve-Path 'mt5/Experts/RayyanM15_entry.mq5').Path
           $terminalSource = Join-Path $experts 'RayyanM15_entry.mq5'
           Copy-Item $source $terminalSource -Force
-          # Build 247: TEST MODE syarat 6 — layer 2+ WAJIB (a) candle M15 hidup BERLAWANAN + (b) harga melemah >= adaptive weakening dari fill terakhir — tanpa aset eksternal
+          # Build 248: (M15_entry tidak berubah) + compile FIB_STRUCTURE EA pertama kalinya — PIP->$, hapus 1000-poin, TREND_HOLD TP1/TP2, chart TP1/TP2/SL/ENTRY — tanpa aset eksternal
           $log = Join-Path $env:RUNNER_TEMP 'RayyanM15_entry-compile.log'
           Remove-Item $log -Force -ErrorAction SilentlyContinue
           $args = "/compile:`"$terminalSource`" /log:`"$log`""
@@ -263,10 +264,69 @@ jobs:
             throw
           }
 
+      - name: Compile FIB_STRUCTURE EA
+        shell: pwsh
+        run: |
+          try {
+          New-Item -ItemType Directory -Force -Path build\ea-fib | Out-Null
+          $mt5Root = $env:MT5ROOT
+          if (-not $mt5Root -or -not (Test-Path (Join-Path $mt5Root 'MQL5\Include\Trade\Trade.mqh'))) {
+            throw "MT5 installation root or standard Trade.mqh not found: $mt5Root"
+          }
+          $dataRoot = Join-Path $env:APPDATA 'MetaQuotes\Terminal'
+          $dataCandidates = @(Get-ChildItem $dataRoot -Directory -ErrorAction SilentlyContinue |
+            Where-Object { Test-Path (Join-Path $_.FullName 'MQL5') })
+          if ($dataCandidates.Count -eq 0) {
+            $fallback = Join-Path $dataRoot 'D0E8209F77C8CF37AD8BF550E51FF075'
+            $dataCandidates = @(Get-Item $fallback)
+            Write-Host "Using fallback data profile: $fallback"
+          }
+          $dataFolder = $dataCandidates | Select-Object -First 1
+          $experts = Join-Path $dataFolder.FullName 'MQL5\Experts'
+          New-Item -ItemType Directory -Force -Path $experts | Out-Null
+          Write-Host "::notice::data profile: $($dataFolder.FullName)"
+          $source = (Resolve-Path 'mt5/Experts/RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5').Path
+          $terminalSource = Join-Path $experts 'RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5'
+          Copy-Item $source $terminalSource -Force
+          # Build 248: PIP -> $ conversion, 1000-point minimum removed, TREND_HOLD TP1/TP2 ported from M15_entry, chart TP1/TP2/SL/ENTRY guides
+          $log = Join-Path $env:RUNNER_TEMP 'RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE-compile.log'
+          Remove-Item $log -Force -ErrorAction SilentlyContinue
+          $args = "/compile:`"$terminalSource`" /log:`"$log`""
+          Write-Host "::notice::launching MetaEditor: $env:METAEDITOR"
+          $process = Start-Process -FilePath $env:METAEDITOR -ArgumentList $args -PassThru -Wait
+          Start-Sleep -Seconds 2
+          Write-Host "::notice::MetaEditor exit code: $($process.ExitCode)"
+          if (-not (Test-Path $log)) { throw "MetaEditor did not create FIB_STRUCTURE compile log; exit code $($process.ExitCode)." }
+          Get-Content $log
+          '### FIB_STRUCTURE compile log' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          Get-Content $log | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          foreach ($line in @(Get-Content $log)) {
+            if ($line -match '(?i)error|warning|result:') { Write-Host "::error file=mt5/Experts/RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5::$($line.Trim())" }
+          }
+          $compileLog = Get-Content $log -Raw
+          if ($compileLog -match '(?im)\b[1-9]\d* errors?\b') { throw 'MetaEditor reported compile errors for FIB_STRUCTURE.' }
+          if ($compileLog -match '(?im)\b[1-9]\d* warnings?\b') { throw 'MetaEditor reported compile warnings for FIB_STRUCTURE.' }
+          $binary = Join-Path $experts 'RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.ex5'
+          if (-not (Test-Path $binary)) { throw "EA compile did not produce $binary." }
+          Copy-Item $binary 'build\ea-fib\RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.ex5' -Force
+          Copy-Item $source 'build\ea-fib\RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5' -Force
+          Copy-Item $log 'build\ea-fib\RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.log' -Force
+          } catch {
+            $ex = $_.Exception
+            $ln = $_.InvocationInfo.ScriptLineNumber
+            $msg = ($ex.Message -replace "`r?`n", ' | ')
+            Write-Host "::error::COMPILE STEP EXCEPTION at line ${ln}: $msg"
+            Write-Host "::error::MT5ROOT=$env:MT5ROOT METAEDITOR=$env:METAEDITOR"
+            if ($experts) { Get-ChildItem $experts -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "::error::DIR $($_.FullName)" } }
+            throw
+          }
+
       - name: Create concise RAYYAN_REPORT and EA package
         shell: pwsh
         env:
-          EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '247' }}
+          EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '248' }}
         run: |
           $eaBuild = "$env:EA_BUILD_NUMBER".Trim()
           if ($eaBuild -notmatch '^[0-9]+$') { throw "Invalid EA build number: $eaBuild" }
@@ -306,8 +366,16 @@ jobs:
       - name: Upload M15 EA package only
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ format('RAYYAN-M15-ENTRY-EA-BUILD-{0}', inputs.ea_build_number || '247') }}
+          name: ${{ format('RAYYAN-M15-ENTRY-EA-BUILD-{0}', inputs.ea_build_number || '248') }}
           path: build/ea/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload FIB_STRUCTURE EA package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ format('RAYYAN-FIB-STRUCTURE-EA-BUILD-{0}', inputs.ea_build_number || '248') }}
+          path: build/ea-fib/*
           if-no-files-found: error
           retention-days: 14
 
@@ -317,5 +385,14 @@ jobs:
         with:
           name: RayyanM15-compile-log-failure
           path: ${{ runner.temp }}/RayyanM15_entry-compile.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload FIB_STRUCTURE compile log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RayyanD1Standalone-FIBStructure-compile-log-failure
+          path: ${{ runner.temp }}/RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE-compile.log
           if-no-files-found: warn
           retention-days: 7
