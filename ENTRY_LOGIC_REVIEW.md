@@ -1044,3 +1044,26 @@ Verifikasi: braces 564/564; tidak ada double-definition; tidak ada variabel tak 
 Catatan jujur: slice LOCKED BERUBAH kali ini — perubahan diblok dengan if(TestDisableLiveCandleGates)
 sehingga jalur normal tetap tertulis asli; bukan IDENTIK vs RAYYAN by design.
 Build bump 242 -> 243.
+
+## 48. Build 244 — TEST MODE syarat 3: manajemen tick #198 utk layer 2+ dikembalikan — 2026-12-08
+
+Owner (2026-12-08): "saya mau entry lebih baik ... CATATAN: SAYA MINTA MASIH GUNAKAN MANAJEMEN
+TICK UNTUK LAYER SELANJUTNYA."
+
+Koreksi terhadap Build 243: di mode uji, layer 2+ sekarang WAJIB melewati manajemen tick #198
+(ask lebih rendah >=0,5 tick utk BUY / bid lebih tinggi utk SELL dari entry terakhir same-side).
+Layer 1 bebas (seperti mode uji). Warna candle M15 & syarat extreme live TETAP nonaktif (seperti
+permintaan sebelumnya). Jalur LOCKED normal (TestDisableLiveCandleGates=false) tidak berubah sama
+se kali vs Build 242.
+
+Logika mode uji sekarang (read-only):
+  buyReady  = struktur==+1 && armed && buyWickWeakening && (buyN==0 || buyLayerPriceImproved) && buyN<cap
+  sellReady = struktur==-1 && armed && sellWickWeakening && (sellN==0 || sellLayerPriceImproved) && sellN<cap
+
+Trade-off jujur: layer berikutnya hanya boleh terbuka bila harga memberi jarak >=0,5 tick lebih
+baik dari fill sebelumnya — tidak lagi stack di harga sama; tetap bisa berturut-turut cepat di
+fast market (itu sifat <> manajemen tick #198 yang memang per-tick). Kalau owner mau jarak minimum
+antar-layer lebih besar atau jeda waktu minimum antar-layer, itu syarat baru yang butuh perintah.
+
+Verifikasi: braces 564/564 (tidak ada blok baru); perintah owner didokumentasikan.
+Build bump 243 -> 244.
