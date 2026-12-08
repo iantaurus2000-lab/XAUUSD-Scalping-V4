@@ -1017,3 +1017,30 @@ Tahapan berikutnya MENUNGGU arah owner — item strategi lainnya (Temuan A/B/E/I
 membutuhkan persetujuan per item; syarat ini tidak menyentuh satupun dari mereka.
 Build bump 241 -> 242 (annotations only; .ex5 identik perilakunya — re-attach TIDAK wajib
 kecuali owner ingin nomor build seragam).
+
+## 47. Build 243 — TEST MODE syarat 2: LAPIS 4 (kandidat live / warna candle) dinonaktifkan — 2026-12-08
+
+Owner (2026-12-08): "non aktifkan dulu ini saya mau uji tanpa ini: LAPIS 4 — Kandidat live (extreme & warna candle)".
+
+Saklar baru: input bool TestDisableLiveCandleGates=true (default untuk uji).
+false = perilaku LOCKED normal (tidak ada perilaku tersembunyi; kedua jalur ada di kode).
+
+Yang DINONAKTIFKAN di mode uji (hanya jika TestDisableLiveCandleGates=true):
+- Kandidat extreme live tidak lagi menjadi syarat: BUY arm di candleLow / SELL arm di candleHigh
+  setiap tick (perlu untuk mesin weakening LAPIS 5 tetap bekerja), tanpa syarat "extreme baru",
+  tanpa syarat harga lebih baik (layer 2+), tanpa syarat candleLow<candleOpen (BUY) / candleHigh>candleOpen (SELL).
+- Warna candle M15 hidup tidak lagi syarat: BUY tidak perlu MERAH, SELL tidak perlu HIJAU.
+- buyAtLiveWick/sellAtLiveWick: hanya direction + cap + half-tick touch.
+
+Yang TETAP AKTIF (tidak disentuh): struktur H4/H1/M15 terkonfirmasi (syarat 1, OWNER-LOCKED),
+blackout 40 dtk terakhir M15, DemoOnly, hedging, PowerfullStopLossMoney>0, layer cap,
+basket satu arah, retry suppression 2000 ms, SL conversion gate, seluruh manajemen exit TP1/TP2/SL,
+panel, chart.
+
+PERINGATAN UJI: tanpa syarat harga lebih baik, layer 2+ bisa di-stack berturut-turut
+pada harga hampir sama — bila ingin uji konservatif, set StandaloneMaxLayers=1 dulu.
+
+Verifikasi: braces 564/564; tidak ada double-definition; tidak ada variabel tak terpakai.
+Catatan jujur: slice LOCKED BERUBAH kali ini — perubahan diblok dengan if(TestDisableLiveCandleGates)
+sehingga jalur normal tetap tertulis asli; bukan IDENTIK vs RAYYAN by design.
+Build bump 242 -> 243.
