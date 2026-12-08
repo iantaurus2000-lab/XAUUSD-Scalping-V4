@@ -3595,6 +3595,13 @@ bool powerA6StructureBreak(string symbol,ENUM_TIMEFRAMES tf,bool isBuy,int lookb
 }
 // Confirmed market structure: two closed candles on each side of a swing pivot.
 // Returns +1 for HH+HL, -1 for LH+LL, 0 when structure is mixed/not confirmed.
+// OWNER-LOCKED 2026-12-08 (owner directive, syarat 1 — SELESAI):
+// The market structure MUST read historical CLOSED bars loaded from MT5
+// (CopyRates shift=1, up to 180 bars back). It must NEVER wait for candles
+// that form after algo ON — an H4 structure that waited for a new H4 candle
+// could take days and is not acceptable. The 180 is only a search cap; the
+// scan stops as soon as 2+2 confirmed pivots are found. Changing this
+// behavior requires explicit owner approval.
 int powerConfirmedSwingStructure(string symbol,ENUM_TIMEFRAMES tf){
    MqlRates rates[]; ArraySetAsSeries(rates,true);
    int copied=CopyRates(symbol,tf,1,180,rates);
@@ -3648,6 +3655,11 @@ bool powerLatestSwingLevels(string symbol,ENUM_TIMEFRAMES tf,double &support,dou
    }
    return (haveSupport&&haveResistance);
 }
+// OWNER-LOCKED 2026-12-08 (syarat 1 — SELESAI): H1/H4 structure is read from
+// completed historical bars and refreshed only when a NEW H1/H4 bar exists.
+// On attach/algo ON the cached result is computed from MT5 history immediately —
+// no wait for a new H4 (or H1) candle to form. M15 is live-scanned on every call,
+// likewise from completed history. Do not convert this to "wait for new candle".
 int powerCachedConsensusStructure(int index,string symbol){
    if(index<0||index>=ArraySize(powerSymbols))return 0;
    datetime h1Bar=iTime(symbol,PERIOD_H1,0),h4Bar=iTime(symbol,PERIOD_H4,0);
