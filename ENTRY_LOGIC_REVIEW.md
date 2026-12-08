@@ -1088,3 +1088,24 @@ butuh perintah eksplisit. Jarak ini tetap per-tick (manajemen tick) tapi LEBIH B
 sebelumnya dan adaptif: di volatilitas besar jaraknya ikut besar (sampai 4 tick).
 
 Verifikasi: braces 564/564. Build bump 244 -> 245.
+
+## 50. Build 246 — TEST MODE syarat 5: layer 2+ HANYA saat candle M15 hidup berbalik arah — 2026-12-08
+
+Owner (2026-12-08): "mis. candle harus berubah warna, atau retrace 1 candle penuh sebelum layer
+berikutnya) — jelaskan, itu baru. LAYER PERTAMA SUDAH OPEN (M15 H1 H4 STRUKTUR MENDUKUNG).
+KETIKA M15 CANDLE AKTUAL BERUBAH BERLAWANAN ARAH BARU TERJADI LAYER 2 DAN SETERUSNYA."
+
+Perubahan mode uji (TestDisableLiveCandleGates=true): layer 2+ sekarang diwajibkan
+LIVE M15 CANDLE BERLAWANAN ARAH terhadap basket:
+  BUY basket (buyN>=1): live candle M15 harus MERAH  (entryM15Direction < 0)
+  SELL basket (sellN>=1): live candle M15 harus HIJAU (entryM15Direction > 0)
+Layer 1 tetap bebas (struktur searah saja). Warna LIVE hanya menjadi syarat layer 2+;
+masih tanpa jarak (adaptive gap Build 245 DIHAPUS — digantikan aturan flip ini).
+
+Semantik jujur "berubah berlawanan arah": dinilai dari candle live saat evaluasi tick
+(copy rate candle live). Tidak ada histori "kapan warna berubah" — kalau candle live hijau
+-> merah paruhjalan, layer 2 langsung boleh (itulah pelemahan candle yang dimaksud owner).
+Jeda waktu / 1-candle penuh retrace TIDAK ditambahkan.
+
+Jalur LOCKED (false) tidak berubah vs Build 242.
+Build bump 245 -> 246.

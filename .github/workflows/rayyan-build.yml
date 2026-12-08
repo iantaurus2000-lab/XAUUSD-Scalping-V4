@@ -21,7 +21,7 @@ on:
       ea_build_number:
         description: 'Nomor revisi EA (bukan nomor run GitHub Actions)'
         required: true
-        default: '245'
+        default: '246'
         type: string
 
 permissions:
@@ -226,7 +226,7 @@ jobs:
           $source = (Resolve-Path 'mt5/Experts/RayyanM15_entry.mq5').Path
           $terminalSource = Join-Path $experts 'RayyanM15_entry.mq5'
           Copy-Item $source $terminalSource -Force
-          # Build 245: TEST MODE syarat 4 — layer 2+ WAJIB jarak pelemahan candle adaptive (0,25% live range, 1-4 tick) dari fill terakhir — tanpa aset eksternal
+          # Build 246: TEST MODE syarat 5 — layer 2+ HANYA saat candle M15 hidup BERBALIK ARAH melawan posisi (BUY=merah / SELL=hijau) — tanpa aset eksternal
           $log = Join-Path $env:RUNNER_TEMP 'RayyanM15_entry-compile.log'
           Remove-Item $log -Force -ErrorAction SilentlyContinue
           $args = "/compile:`"$terminalSource`" /log:`"$log`""
@@ -266,7 +266,7 @@ jobs:
       - name: Create concise RAYYAN_REPORT and EA package
         shell: pwsh
         env:
-          EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '245' }}
+          EA_BUILD_NUMBER: ${{ inputs.ea_build_number || '246' }}
         run: |
           $eaBuild = "$env:EA_BUILD_NUMBER".Trim()
           if ($eaBuild -notmatch '^[0-9]+$') { throw "Invalid EA build number: $eaBuild" }
@@ -306,7 +306,7 @@ jobs:
       - name: Upload M15 EA package only
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ format('RAYYAN-M15-ENTRY-EA-BUILD-{0}', inputs.ea_build_number || '245') }}
+          name: ${{ format('RAYYAN-M15-ENTRY-EA-BUILD-{0}', inputs.ea_build_number || '246') }}
           path: build/ea/*
           if-no-files-found: error
           retention-days: 14
