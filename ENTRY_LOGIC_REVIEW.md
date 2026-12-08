@@ -1067,3 +1067,24 @@ antar-layer lebih besar atau jeda waktu minimum antar-layer, itu syarat baru yan
 
 Verifikasi: braces 564/564 (tidak ada blok baru); perintah owner didokumentasikan.
 Build bump 243 -> 244.
+
+## 49. Build 245 — TEST MODE syarat 4: layer 2+ WAJIB jarak pelemahan candle adaptive — 2026-12-08
+
+Owner (2026-12-08): "gunakan pelemahan candle" sebagai jarak minimum antar-layer
+(konteks: jarak minimum antar-layer lebih besar / jeda waktu minimum antar-layer — owner
+memilih varian jarak yang digerakkan oleh pelemahan candle; jeda waktu TIDAK ditambahkan).
+
+Perubahan mode uji (TestDisableLiveCandleGates=true): layer 2+ SEKARANG memerlukan
+  BUY : tick.ask <= latestBuyLayerEntry - adaptiveWeakeningDistance
+  SELL: tick.bid >= latestSellLayerEntry + adaptiveWeakeningDistance
+adaptiveWeakeningDistance = ceil(0,25% x live M15 range / tickSize) tick — metrik yang SAMA
+dengan trail weakening (minimum 1 tick, maksimum 4 tick). Layer 1 tetap bebas.
+Warna candle & syarat extreme live tetap NONAKTIF di mode uji.
+Jalur LOCKED (false) tidak berubah vs Build 242.
+
+Tafsir jujur: "pelemahan candle" saya artikan sebagai pelemahan HARGA adaptive dari fill terakhir
+(bukan jeda detik, bukan jarak $ tetap). Jeda waktu minimum antar-layer BELUM ada — kalau mau,
+butuh perintah eksplisit. Jarak ini tetap per-tick (manajemen tick) tapi LEBIH BESAR dari 0,5 tick
+sebelumnya dan adaptif: di volatilitas besar jaraknya ikut besar (sampai 4 tick).
+
+Verifikasi: braces 564/564. Build bump 244 -> 245.

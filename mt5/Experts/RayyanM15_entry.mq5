@@ -18,7 +18,7 @@ input bool EnablePowerfullExtremeOpenEntry=true; // ON/OFF for the replacement l
 input int PowerfullWeakeningMinTicks=1; // Minimum adaptive pullback confirmation: one tradable tick.
 input int PowerfullWeakeningMaxTicks=4; // Adaptive weakening is capped at four tradable ticks.
 input double PowerfullWeakeningRangePercent=0.25; // Adaptive pullback uses one quarter of the former 1.0% live-M5-range setting.
-input bool TestDisableLiveCandleGates=true; // TEST MODE (owner 2026-12-08, syarat 2+3): true = LAPIS 4 dimatikan KECUALI manajemen tick layer 2+ (harga harus lebih baik >=0.5 tick dari entry terakhir). Warna candle & extreme live tetap OFF. false = perilaku LOCKED normal.
+input bool TestDisableLiveCandleGates=true; // TEST MODE (owner 2026-12-08, syarat 2+4): true = LAPIS 4 dimatikan KECUALI spacing layer 2+ dihitung dari pelemahan candle (adaptive weakening) dari fill terakhir. Warna candle & extreme live tetap OFF. false = perilaku LOCKED normal.
 // POWERFULL final: no time-based entry warm-up.
 input int PollSeconds=1;
 // After TP1 is reached, close on a confirmed M1 reversal before TP2.
@@ -3170,11 +3170,14 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    if(TestDisableLiveCandleGates){
       // TEST MODE: LAPIS 4 dimatikan. Entry boleh saat struktur searah + gerbang risiko lolos;
       // weakening/wick-touch tetap memakai mesin LAPIS 5 (kandidat terpasang setiap tick).
-      // Owner 2026-12-08 (syarat 3): layer 2+ TETAP dengan manajemen tick #198
-      // (ask/bid lebih baik >=0.5 tick dari entry terakhir same-side).
+      // Owner 2026-12-08 (syarat 3+4): layer 2+ WAJIB jarak pelemahan candle adaptive
+      // dari fill terakhir (bid/ask melemah >= adaptiveWeakeningDistance tick).
       // Warna candle & syarat extreme live tetap NONAKTIF di mode uji.
-      bool buyCont=(buyN==0||buyLayerPriceImproved);
-      bool sellCont=(sellN==0||sellLayerPriceImproved);
+      double gapDist=adaptiveWeakeningDistance;
+      bool buyGap=(buyN==0||(latestBuyLayerEntry>0.0&&tick.ask<=latestBuyLayerEntry-gapDist));
+      bool sellGap=(sellN==0||(latestSellLayerEntry>0.0&&tick.bid>=latestSellLayerEntry+gapDist));
+      bool buyCont=buyGap;
+      bool sellCont=sellGap;
       buyAtLiveWick=(entryDirection>0&&buyN<cap&&buyCont&&tick.bid<=candleLow+ts*0.5);
       sellAtLiveWick=(entryDirection<0&&sellN<cap&&sellCont&&tick.bid>=candleHigh-ts*0.5);
       buyReady=(entryDirection>0&&powerEntryTrailBuyArmed[index]&&buyWickWeakening&&buyCont&&buyN<cap);
