@@ -1129,3 +1129,25 @@ diulang: artefak-dokumen 247 di atas menjelaskan kenapa nomor build tidak kontig
 
 Jalur LOCKED (TestDisableLiveCandleGates=false) tidak berubah vs Build 242.
 Build bump 246 -> 247.
+
+## 52. Build 248 — FIB_STRUCTURE: PIP->$, 1000-poin dihapus, TREND_HOLD TP1/TP2, chart ENTRY/TP1/TP2/SL; CI compile pertama — 2026-12-08
+
+Owner (2026-12-08): "tambahkan [entry line]. jika selesai di terapkan semua lanjut build EA
+RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE.mq5".
+
+Perubahan pada RayyanD1Standalone_127_BACKUP_FIB_STRUCTURE (EA cadangan, arsip backup lineage #127):
+1. Semua input PIP dihapus -> PowerfullStopLossMoney (SL $ per posisi, 0 = blok entry;
+   konversi $->jarak harga via tick value x volume, sama seperti RayyanM15_entry Build 207+).
+2. Gerbang "Open->extreme minimum 1000 poin" DIHAPUS sepenuhnya (input
+   PowerfullMinExtremeDistancePoints, syarat arming, dan re-check di buyReady/sellReady).
+3. TREND_HOLD memiliki TP1 & TP2 — port verbatim dari RayyanM15_entry.mq5 (TP1 = close penuh
+   35% retracement dari puncak; TP2 = trail 1.50 di belakang harga / frozen saat M15 melemah
+   + struktur gagal; keys PW_TP1_PEAK_PRICE_/PW_TP2_* sama). Aktif dari cabang
+   mode==POWERFULL_MODE_TREND_HOLD; LOSS_RESCUE state machine TIDAK disentuh.
+4. Chart: garis ENTRY (gold, solid), TP1 (biru, dash), TP2 (oranye-merah; pindah ke frozen
+   price saat frozen), SL (oranye; dari POSITION_SL di broker) + label harga; sweep stale.
+5. CI: FIB_STRUCTURE pertama kali dikompilasi MetaEditor di workflow ini (warnings = failure);
+   artifact baru RAYYAN-FIB-STRUCTURE-EA-BUILD-<n>. M15_entry.mq5 TIDAK berubah.
+
+Verifikasi lokal: braces 563/563; tidak ada double-definition. CI adalah verifikator.
+Catatan jujur: file ini sebelumnya TIDAK pernah dikompilasi di CI; potensi error/warning ada.
