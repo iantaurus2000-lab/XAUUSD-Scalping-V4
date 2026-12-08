@@ -990,3 +990,30 @@ legacyRescueKeys & blok Profit Lock per-ticket) dipertahankan apa adanya.
 Pelajaran dicatat: pengecekan "braces seimbang" ≠ validasi sintaks; untuk sisipan antar-statement
 wajib inspeksi konteks pemanggil (CI adalah verifikator sebenarnya — jangan klaim sebelum hijau).
 Build bump 240 -> 241.
+
+## 46. Build 242 — OWNER-LOCK struktur membaca histori tertutup (syarat 1, owner 2026-12-08) — 2026-12-08
+
+Owner (2026-12-08): "saya minta kamu (kunci) struktur M15 H1 H4 karna membaca riwayat candle di mt5.
+bukan menunggu dulu candle yang akan terbentuk setelah algo on. dan itu bisa membutuhkan waktu
+beberapa hari jika H4 menunggu candle baru terbentuk. saya minta ini pastikan terkunci.
+1 syarat ini sudah selesai. kita lanjut tahap berikut ya."
+
+Status: SYARAT 1 = SELESAI / TERKUNCI. Tidak ada perubahan perilaku — hanya penanda OWNER-LOCK
+di kode + dokumentasi ini. Verifikasi: LOCKED entry slice IDENTIK byte vs RAYYAN; braces 558/558.
+
+Aturan yang DIKUNCI (tidak boleh diubah tanpa persetujuan eksplisit owner):
+- powerConfirmedSwingStructure(symbol, tf) membaca MAKSIMAL 180 candle TERTUTUP
+  (CopyRates shift=1; candle live tidak ikut). Loop berhenti begitu 2+2 pivot terkonfirmasi.
+  Nilai 180 hanya pagar atas pencarian, bukan target tunggu.
+- M15 dihitung live pada tiap pemanggilan dari histori tertutup; H1/H4 di-cache per bar H1/H4
+  dan langsung tersedia saat attach/ALGO ON dari data historis (syarat Bars>=20 & SERIES_SYNCHRONIZED).
+- DILARANG mengubah semantik menjadi "tunggu candle baru setelah algo ON" (H4 menunggu formasi
+  candle baru bisa berhari-hari — ditolak owner).
+- Jika histori terminal belum tersereal dari broker (mis. terminal baru/jaringan lambat), struktur
+  mengembalikan 0 (belum terkonfirmasi) sampai data historis tiba — itu satu-satunya "menunggu",
+  dan itu menunggu data lama, bukan candle baru.
+
+Tahapan berikutnya MENUNGGU arah owner — item strategi lainnya (Temuan A/B/E/I/J/K) tetap
+membutuhkan persetujuan per item; syarat ini tidak menyentuh satupun dari mereka.
+Build bump 241 -> 242 (annotations only; .ex5 identik perilakunya — re-attach TIDAK wajib
+kecuali owner ingin nomor build seragam).
