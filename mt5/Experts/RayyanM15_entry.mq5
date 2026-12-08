@@ -18,6 +18,7 @@ input bool EnablePowerfullExtremeOpenEntry=true; // ON/OFF for the replacement l
 input int PowerfullWeakeningMinTicks=1; // Minimum adaptive pullback confirmation: one tradable tick.
 input int PowerfullWeakeningMaxTicks=4; // Adaptive weakening is capped at four tradable ticks.
 input double PowerfullWeakeningRangePercent=0.25; // Adaptive pullback uses one quarter of the former 1.0% live-M5-range setting.
+input bool TestDisableLiveCandleGates=true; // TEST MODE (owner 2026-12-08, syarat 2): true = LAPIS 4 dinonaktifkan untuk pengujian (entry hanya dari struktur + gerbang risiko; tanpa syarat extreme live/warna candle/harga lebih baik). false = perilaku LOCKED normal.
 // POWERFULL final: no time-based entry warm-up.
 input int PollSeconds=1;
 // After TP1 is reached, close on a confirmed M1 reversal before TP2.
@@ -3048,21 +3049,29 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
                        candleLow<powerMomentumLastBuyLow[index]-ts*0.5);
    bool sellNewExtreme=(powerMomentumLastSellHigh[index]<=0.0||
                         candleHigh>powerMomentumLastSellHigh[index]+ts*0.5);
-   // Build 206: layer 1 requires only a distinct live extreme (no minimum distance).
-   // Layer 2+ retains #198 cross-candle continuation while price is weaker
-   // than the latest same-side fill, and arms at the current live M15 wick.
-   bool buyLayerContinuationAtWick=(buyN>0&&buyLayerPriceImproved&&entryM15Direction<0&&
-      candleLow<candleOpen&&tick.bid<=candleLow+ts*0.5);
-   bool sellLayerContinuationAtWick=(sellN>0&&sellLayerPriceImproved&&entryM15Direction>0&&
-      candleHigh>candleOpen&&tick.bid>=candleHigh-ts*0.5);
-   if(((buyN==0&&buyNewExtreme)||buyLayerContinuationAtWick)&&candleLow<candleOpen){
-      if(!powerEntryTrailBuyArmed[index]||candleLow<powerEntryTrailBuyLow[index]-ts*0.5){
-         powerEntryTrailBuyLow[index]=candleLow;powerEntryTrailBuyArmed[index]=true;powerEntryTrailBuyTVRelief[index]=0;
+   if(TestDisableLiveCandleGates){
+      // TEST MODE (owner 2026-12-08): candidate selalu "terpasang" di extreme M15 live
+      // agar mesin weakening (LAPIS 5) tetap berfungsi; extreme/harga/warna bukan lagi
+      // syarat entry. BUY arm di candleLow; SELL arm di candleHigh.
+      if(entryDirection>0){powerEntryTrailBuyLow[index]=candleLow;powerEntryTrailBuyArmed[index]=true;}
+      if(entryDirection<0){powerEntryTrailSellHigh[index]=candleHigh;powerEntryTrailSellArmed[index]=true;}
+   }else{
+      // Build 206: layer 1 requires only a distinct live extreme (no minimum distance).
+      // Layer 2+ retains #198 cross-candle continuation while price is weaker
+      // than the latest same-side fill, and arms at the current live M15 wick.
+      bool buyLayerContinuationAtWick=(buyN>0&&buyLayerPriceImproved&&entryM15Direction<0&&
+         candleLow<candleOpen&&tick.bid<=candleLow+ts*0.5);
+      bool sellLayerContinuationAtWick=(sellN>0&&sellLayerPriceImproved&&entryM15Direction>0&&
+         candleHigh>candleOpen&&tick.bid>=candleHigh-ts*0.5);
+      if(((buyN==0&&buyNewExtreme)||buyLayerContinuationAtWick)&&candleLow<candleOpen){
+         if(!powerEntryTrailBuyArmed[index]||candleLow<powerEntryTrailBuyLow[index]-ts*0.5){
+            powerEntryTrailBuyLow[index]=candleLow;powerEntryTrailBuyArmed[index]=true;powerEntryTrailBuyTVRelief[index]=0;
+         }
       }
-   }
-   if(((sellN==0&&sellNewExtreme)||sellLayerContinuationAtWick)&&candleHigh>candleOpen){
-      if(!powerEntryTrailSellArmed[index]||candleHigh>powerEntryTrailSellHigh[index]+ts*0.5){
-         powerEntryTrailSellHigh[index]=candleHigh;powerEntryTrailSellArmed[index]=true;powerEntryTrailSellTVRelief[index]=0;
+      if(((sellN==0&&sellNewExtreme)||sellLayerContinuationAtWick)&&candleHigh>candleOpen){
+         if(!powerEntryTrailSellArmed[index]||candleHigh>powerEntryTrailSellHigh[index]+ts*0.5){
+            powerEntryTrailSellHigh[index]=candleHigh;powerEntryTrailSellArmed[index]=true;powerEntryTrailSellTVRelief[index]=0;
+         }
       }
    }
    int minWeakeningTicks=MathMax(1,PowerfullWeakeningMinTicks);
@@ -3157,22 +3166,32 @@ void powerTryD1ExtremeEntry(int index,const MqlTick &tick,datetime barTime,
    // Layer 1 requires only a distinct live extreme (Build 206: the 1000-point
    // minimum is removed); layers 2+ keep the better-price continuation
    // requirement. All other gates still apply.
-   bool buyAtLiveWick=(entryM15Direction<0&&entryDirection>0&&candleLow<candleOpen&&buyN<cap&&
-      (buyN==0?buyNewExtreme:buyLayerPriceImproved)&&
-      tick.bid<=candleLow+ts*0.5);
-   bool sellAtLiveWick=(entryM15Direction>0&&entryDirection<0&&candleHigh>candleOpen&&sellN<cap&&
-      (sellN==0?sellNewExtreme:sellLayerPriceImproved)&&
-      tick.bid>=candleHigh-ts*0.5);
-   bool buyReady=(buyAtLiveWick||
-      (entryM15Direction<0&&entryDirection>0&&powerEntryTrailBuyArmed[index]&&
-      buyWickWeakening&&
-      candleLow<candleOpen&&buyN<cap&&
-      (buyN==0||buyLayerPriceImproved)));
-   bool sellReady=(sellAtLiveWick||
-      (entryM15Direction>0&&entryDirection<0&&powerEntryTrailSellArmed[index]&&
-      sellWickWeakening&&
-      candleHigh>candleOpen&&sellN<cap&&
-      (sellN==0||sellLayerPriceImproved)));
+   bool buyAtLiveWick,sellAtLiveWick,buyReady,sellReady;
+   if(TestDisableLiveCandleGates){
+      // TEST MODE: LAPIS 4 dimatikan. Entry boleh saat struktur searah + gerbang risiko lolos;
+      // weakening/wick-touch tetap memakai mesin LAPIS 5 (kandidat terpasang setiap tick).
+      buyAtLiveWick=(entryDirection>0&&buyN<cap&&tick.bid<=candleLow+ts*0.5);
+      sellAtLiveWick=(entryDirection<0&&sellN<cap&&tick.bid>=candleHigh-ts*0.5);
+      buyReady=(entryDirection>0&&powerEntryTrailBuyArmed[index]&&buyWickWeakening&&buyN<cap);
+      sellReady=(entryDirection<0&&powerEntryTrailSellArmed[index]&&sellWickWeakening&&sellN<cap);
+   }else{
+      buyAtLiveWick=(entryM15Direction<0&&entryDirection>0&&candleLow<candleOpen&&buyN<cap&&
+         (buyN==0?buyNewExtreme:buyLayerPriceImproved)&&
+         tick.bid<=candleLow+ts*0.5);
+      sellAtLiveWick=(entryM15Direction>0&&entryDirection<0&&candleHigh>candleOpen&&sellN<cap&&
+         (sellN==0?sellNewExtreme:sellLayerPriceImproved)&&
+         tick.bid>=candleHigh-ts*0.5);
+      buyReady=(buyAtLiveWick||
+         (entryM15Direction<0&&entryDirection>0&&powerEntryTrailBuyArmed[index]&&
+         buyWickWeakening&&
+         candleLow<candleOpen&&buyN<cap&&
+         (buyN==0||buyLayerPriceImproved)));
+      sellReady=(sellAtLiveWick||
+         (entryM15Direction>0&&entryDirection<0&&powerEntryTrailSellArmed[index]&&
+         sellWickWeakening&&
+         candleHigh>candleOpen&&sellN<cap&&
+         (sellN==0||sellLayerPriceImproved)));
+   }
 
    // Keep a single basket direction; never add an opposite-side hedge.
    if(buyN>0)sellReady=false;
